@@ -69,7 +69,7 @@ export function guideCaption(s: SessionState, g: Guide) {
   }
 }
 
-type View = Guide & { enabled: boolean; context?: AudioContext }
+type View = Guide & { enabled: boolean; context?: AudioContext; micOn?: boolean }
 type Callbacks = {
   view: () => View
   started: (text: string) => void
@@ -113,26 +113,43 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
   const praise = new Reinforcement()
   let chimedEntry = ''
   let planKey = ''
-  let ahead: AbortController | undefined
+  let ahead: { controller: AbortController; language: Language; line: Line } | undefined
   let queue: Line[] | undefined
+  const warmedRetry = new Set<Language>()
 
-  // Background decoding never acquires the mutex. Work one request at a
-  // time and yield to foreground speech instead of making it wait on a miss.
+  // Background decoding never acquires the playback ticket. Promote matching
+  // work with its original cache signal and cancel it if the ticket is revoked.
   function stopPrefetch() {
-    ahead?.abort()
+    ahead?.controller.abort()
     ahead = undefined
+  }
+  function foregroundSignal(ticket: Ticket, language: Language, line: Line) {
+    if (ahead && ahead.language === language && ahead.line.text === line.text && ahead.line.clip === line.clip) {
+      const { controller } = ahead
+      ahead = undefined
+      queue?.shift()
+      ticket.signal.addEventListener('abort', () => controller.abort(), { once: true })
+      return controller.signal
+    }
+    stopPrefetch()
+    return ticket.signal
   }
   function warm(s: SessionState, view: View) {
     const { context, language } = view
     if (!context || ahead || player.automaticPending || player.inTurn ||
         (s.lifecycle.phase !== 'settling' && s.lifecycle.phase !== 'active')) return
     queue ??= upcomingLines(s, view)
+    // Only spend idle time on a recovery line, after the upcoming cues.
+    if (!queue.length && view.micOn && s.lifecycle.phase === 'active' && !warmedRetry.has(language)) {
+      warmedRetry.add(language)
+      queue.push({ text: coachLanguage(language).retry })
+    }
     const line = queue[0]
     if (!line) return
-    const job = ahead = new AbortController()
+    const job = ahead = { controller: new AbortController(), language, line }
     const load = line.clip
-      ? prefetchCue(context, language, line.clip, job.signal)
-      : cachedSpeech(context, language, line.text, job.signal, true)
+      ? prefetchCue(context, language, line.clip, job.controller.signal)
+      : cachedSpeech(context, language, line.text, job.controller.signal, true)
     void load.catch(() => {}).finally(() => {
       if (ahead !== job) return
       ahead = undefined
@@ -220,6 +237,7 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
   }
 
   async function speak(ticket: Ticket, context: AudioContext, language: Language, id: string, line: Line) {
+    const signal = foregroundSignal(ticket, language, line)
     const boundary = ticket.kind === 'event'
     const output = async (buffer: AudioBuffer, text: string) => {
       const started = await player.play(ticket, context, buffer, text, completed => {
@@ -241,8 +259,8 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
       callbacks.started(text)
     }
     try {
-      if (line.clip) await playCue(context, language, line.clip, output, ticket.signal)
-      else await output(await cachedSpeech(context, language, line.text, ticket.signal), line.text)
+      if (line.clip) await playCue(context, language, line.clip, output, signal)
+      else await output(await cachedSpeech(context, language, line.text, signal), line.text)
     } catch {
       if (player.owns(ticket)) callbacks.unavailable(true)
     } finally {
@@ -262,6 +280,7 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
     const before = store.getState()
     const s = pulse(before, now)
     if (s !== before) store.setState(s)
+    if (praise.takeRecovery(now)) store.setState({ correctionsFixed: s.correctionsFixed + 1 })
     // Wait for the next render's beat after a change of side or pose.
     if (s.lifecycle.entry !== before.lifecycle.entry || s.paused || s.inTurn || !view.context) return
     const { beat, language, guardrails } = view
@@ -279,7 +298,6 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
       warm(s, view)
       return
     }
-    stopPrefetch()
     request = { ticket, id, language, plan: guardrails.join('|'), priority: guidancePriority(beat) }
     const line = boundary ? boundaryContent(s, view, boundary)
       : id === 'affirmation' ? { text: cueText(id, language)!, clip: id }

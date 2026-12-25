@@ -1,5 +1,6 @@
 import poseManifest from '../public/poses/manifest.json'
 
+// activeScreenSide is the movement in the unflipped instructor hold frame.
 export const poses = [
   {
     slug: 'mountain',
@@ -38,7 +39,7 @@ export const poses = [
     slug: 'warrior-ii',
     name: 'Warrior II',
     sanskrit: 'Virabhadrasana II',
-    activeScreenSide: 'RIGHT',
+    activeScreenSide: 'LEFT',
     holdSeconds: 25,
     setup: 'Step wide, bend your right knee and open both arms at shoulder height.',
     breath: 'Breathe slowly and reach gently through both arms.',
@@ -60,7 +61,7 @@ export const poses = [
     slug: 'standing-side-bend',
     name: 'Standing Side Bend',
     sanskrit: 'Parsva Tadasana',
-    activeScreenSide: 'LEFT',
+    activeScreenSide: 'RIGHT',
     holdSeconds: 20,
     setup: 'Stand tall, reach up and lean gently to the side.',
     breath: 'Breathe into the long side of your waist, staying smooth.',
@@ -71,7 +72,7 @@ export const poses = [
     slug: 'tree',
     name: 'Tree',
     sanskrit: 'Vrikshasana',
-    activeScreenSide: 'RIGHT',
+    activeScreenSide: 'LEFT',
     holdSeconds: 20,
     setup: 'Find a steady gaze, then place one foot on your standing leg.',
     breath: 'Breathe slowly and keep your gaze on one still point.',
@@ -82,7 +83,7 @@ export const poses = [
     slug: 'triangle',
     name: 'Triangle',
     sanskrit: 'Utthita Trikonasana',
-    activeScreenSide: 'RIGHT',
+    activeScreenSide: 'LEFT',
     holdSeconds: 25,
     setup: 'Step wide, reach forward, then tip sideways into a triangle.',
     breath: 'Breathe slowly, lengthening through both sides of your waist.',
@@ -104,7 +105,7 @@ export const poses = [
     slug: 'warrior-i',
     name: 'Warrior I',
     sanskrit: 'Virabhadrasana I',
-    activeScreenSide: 'RIGHT',
+    activeScreenSide: 'LEFT',
     holdSeconds: 25,
     setup: 'Step back, bend your front knee and lift your arms up.',
     breath: 'Breathe slowly, lifting your chest and grounding your feet.',
@@ -126,7 +127,7 @@ export const poses = [
     slug: 'seated-side-stretch',
     name: 'Seated Side Stretch',
     sanskrit: 'Parsva Sukhasana',
-    activeScreenSide: 'LEFT',
+    activeScreenSide: 'RIGHT',
     holdSeconds: 20,
     setup: 'Sit tall. Raise your left arm and lean gently to your right.',
     breath: 'Breathe into your side, keeping both hips on the chair.',
@@ -165,6 +166,7 @@ export const flows = [
   },
   { name: 'Morning Energizer', ids: [0, 1, 5, 2, 3], motif: 'sun' },
   { name: 'Balance & Strength', ids: [6, 3, 4, 8, 9], motif: 'leaf' },
+  { name: 'Strength & Mobility', ids: [8, 4, 9, 3], motif: 'lotus' },
   { name: 'Full 10-Asana Flow', ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], motif: 'lotus' },
 ] satisfies { name: string; ids: number[]; motif: 'leaf' | 'sun' | 'lotus'; badge?: string }[]
 export const languages = {

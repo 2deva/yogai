@@ -4,13 +4,24 @@
 
 YOGAI demonstrates each asana, checks your posture through your webcam, and guides you aloud in 11 languages. You can ask questions mid-pose without touching the screen.
 
+## 3-Minute Judge Demo
+
+Use a laptop with camera, microphone and the Sarvam endpoints enabled. Leave the voice language on **Auto-detect**.
+
+1. **Scan the Hindi physio note.** On Home, select **Try Hindi sample**. Look for **Raised Arms → Five-Pointed Star** and the shoulder comfort badge.
+2. **Ask why.** Open **Beginner Standing Surya**, allow camera and microphone access, then wait for **Listening…** after the first setup cue. Ask **“आसन क्यों बदला?”** The coach explains in Hindi why the new pose keeps your hands at or below shoulder height. Select **Next pose** to see the adapted Star, then return Home using the YOGAI logo.
+3. **Try a seated correction.** Select **Start live practice**. Stay seated with your head, shoulders and hands in view. During Seated Calm Breath, separate your palms at chest height for a few seconds after the countdown starts. Wait for the correction, then join them and hold steady.
+4. **Switch to Telugu.** During Seated Side Stretch, follow the **Comfort modification** caption and keep your hands on your thighs. Ask **“ఎంత సమయం?”** while the mic is listening. Hear the time left in Telugu and follow the next cue in Telugu.
+5. **Review your practice.** Finish the flow or choose **End session**. Check the recorded time, upper-body alignment and corrections fixed, then choose **Share / Save card** or try the recommended flow.
+
 ## What it does
 
-- **10 standing and 3 seated asanas.** Try Desk & Seated Calm or Beginner Standing Surya first. Morning Energizer, Balance & Strength and Full 10-Asana Flow are also available. The three desk poses have seated voice instructions and posture checks. Their temporary videos show standing examples, so stay seated and follow the voice cues.
-- **On-device posture tracking.** MediaPipe Pose Landmarker runs in the browser. Joint angles use 3D landmarks when available and fall back to the image for individual missing joints. A laptop camera can check the seated poses without seeing your legs. Upper-body observations count toward practice time and stay separate from full-body alignment scores.
-- **4-beat calm coaching arc.** Every asana moves through `Enter` → `Align` → `Hold` → `Release`, paced to its own hold time (15–25 s per side). Corrections are spoken only when the same drift stays for 1.5 s, one at a time; once you are aligned the coach switches to breath cues.
-- **Hands-free voice conversation.** Ask questions or give commands such as “how much longer?” or “make it easier”. Auto-detect follows the language of your latest supported question for the rest of practice. Selecting a language keeps guidance in that language. The coach remembers recent turns for follow-ups.
-- **Health Note scanner.** Upload a doctor's note or medical report and YOGAI turns it into comfort guardrails (gentle knees, gentle back, gentle shoulders, no balance holds) that adjust pose scoring and coaching. It is a comfort filter, not a medical assessment.
+- **10 standing and 3 seated asanas.** Start at your laptop with Desk & Seated Calm or choose Beginner Standing Surya. The other guided flows are Morning Energizer, Balance & Strength, Strength & Mobility and Full 10-Asana Flow. Strength & Mobility combines Chair, Goddess and both Warriors in a lower-body circuit.
+- **On-device posture tracking.** MediaPipe Pose Landmarker runs in the browser. Checks use 3D landmarks when available and fall back to the image for individual missing joints. A laptop camera can check seated poses without seeing your legs. Namaste needs both hands in view to verify the palm position.
+- **Timed coaching.** Each asana moves through Enter, Align, Hold and Release with 15–25 seconds of practice per side. A correction must persist for 1.5 seconds before the coach speaks it. The countdown pauses during questions and when the camera loses the required landmarks.
+- **Hands-free conversation.** Auto-detect follows the language of your latest supported question. Selecting a language in practice keeps guidance in that language. Timing questions and common commands are handled locally after transcription. Open questions go to Sarvam 105B with recent conversation and practice context. A nine-second limit covers transcription through reply audio startup. A localized caption remains available if speech fails.
+- **Comfort preferences.** Uploads use automatic document language detection. The built-in sample uses Hindi. Shoulder comfort replaces Raised Arms with Five-Pointed Star. When a recording shows a higher reach, follow the low-arm variation in the video overlay and spoken setup. Balance support replaces Tree with Mountain, so there are no single-leg balance holds. Knee and back preferences relax selected scoring thresholds. **Clear** on Home restores the original poses and cues. These adjustments are for comfort only and do not provide medical advice.
+- **Practice recap.** The recap and share card show completed poses, elapsed practice time, measured alignment, aligned hold time and stable corrections fixed. Upper-body observations are labelled separately from full-body and mixed observations. The last ten live sessions with recorded practice time are stored on this device. Expand **Recent sessions** on Home for the latest three.
 
 ## Sarvam AI stack
 
@@ -50,8 +61,8 @@ npm run build
 
 ## How to use
 
-1. Choose **Start live practice**, a flow, or a single pose. Allow camera and microphone access when prompted.
-2. Keep your head and shoulders in view. Practice starts automatically once your framing is stable. **Try demo** opens a camera-free guided preview without alignment scores.
+1. Choose **Start live practice** for Desk & Seated Calm, or select another flow or a single pose. Allow camera and microphone access when prompted.
+2. Show your head, both shoulders and either both hips or two visible elbows or wrists. Practice starts when framing is stable. For standing leg checks, include your knees and ankles. **Try demo** and `?demo=1` open the same seated preview without requesting camera or microphone access. Enable spoken guidance if prompted.
 3. Tap the microphone or press Space to toggle it or interrupt the coach.
 4. Touch the opposite shoulder for about 700 ms to interrupt playback.
 5. Use **End session** for the recap. Browser Back from practice or recap returns to Home and stops any remaining audio or capture.
@@ -62,7 +73,7 @@ Refreshing `#session` or returning with Forward opens a guided preview without r
 
 Use the existing slug for both the MP4 and JPG in `public/poses/`. Each video should start and end on the same neutral frame for its standing or seated group. Set the entry, hold, release and duration times in seconds in `src/poseTimings.ts`. Choose matching frames at the two ends of the breathing loop. The player repeats only that interval for the live hold and preloads the next different pose.
 
-Update the asset metadata in `public/poses/manifest.json` and remove the seated clip's `placeholderSource` when its real demonstration is ready. Verify the unmirrored direction against `activeScreenSide` in `src/catalog.ts`.
+Update the asset metadata in `public/poses/manifest.json`. For each bilateral pose, check the unflipped hold frame against `activeScreenSide` in `src/catalog.ts` and the recorded directions in `tests/geometry.test.ts`. The field identifies the screen side of the lean, front knee or lifted leg.
 
 ## Project structure
 

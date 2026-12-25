@@ -1,5 +1,4 @@
 import { createStore } from 'zustand/vanilla'
-import type { Language } from '../catalog'
 import { vision } from '../voice/sarvamClient'
 import { savePreferences } from './guardrails'
 
@@ -14,7 +13,7 @@ async function sampleNote() {
 }
 
 // The scan can finish after the user has already started practice.
-export async function readNote(language: Language, file?: File) {
+export async function readNote(file?: File) {
   if (noteScan.getState().reading) return
   if (file && file.size > 8 * 1024 * 1024) {
     noteScan.setState({ status: 'Choose a file up to 8 MB.' })
@@ -22,7 +21,8 @@ export async function readNote(language: Language, file?: File) {
   }
   noteScan.setState({ reading: true, status: file ? 'Reading note…' : 'Reading Hindi sample…' })
   try {
-    const result = await vision(file ?? await sampleNote(), file ? language : 'hi-IN')
+    // The voice selection says nothing about the language of an upload.
+    const result = await vision(file ?? await sampleNote(), file ? 'unknown' : 'hi-IN')
     if (result.offline) throw Error('Vision unavailable')
     savePreferences(result)
     noteScan.setState({ status: result.guardrails.length || result.summary

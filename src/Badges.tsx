@@ -5,7 +5,9 @@ export function Badges() {
     <small className="comfort" key={k}>
       {k === 'shoulder-gentle'
         ? 'Adapted for shoulder comfort'
-        : k[0]?.toUpperCase() + k.slice(1)}
+        : k === 'balance-support' ? 'No balance holds'
+        : k === 'knee-gentle' ? 'Gentle knees'
+        : k === 'back-gentle' ? 'Gentle back' : k}
     </small>
   ))
 }

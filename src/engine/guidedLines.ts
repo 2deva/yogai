@@ -1,5 +1,6 @@
 import { poses, type Language, type Slug } from '../catalog'
 import type { Side } from './mirrorMath'
+import { comfortMode, modifiesArms, type ComfortMode } from './comfort'
 import { bn } from './scripts/bn'
 import { gu } from './scripts/gu'
 import { hi } from './scripts/hi'
@@ -91,11 +92,11 @@ export function inlineSideSwitch(language: Language, side: string | null) {
 export function guidedLines(
   slug: Slug,
   language: Language,
-  guardrails: readonly string[] = [],
+  guardrails: readonly string[] | ComfortMode = [],
   side: Side = 'RIGHT',
 ): Lines {
   const code = language === 'unknown' ? 'en-IN' : language
-  const gentle = guardrails.includes('shoulder-gentle')
+  const gentle = modifiesArms(slug, comfortMode(guardrails))
   const pose = script(slug, code)
   const instruction = (gentle && pose.gentle) || pose.setup
   const setup = inlineSideSwitch(code, side) +

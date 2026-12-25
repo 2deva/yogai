@@ -1,4 +1,5 @@
 import type { Slug } from '../catalog'
+import { comfortMode, type ComfortMode } from './comfort'
 import type { Side } from './mirrorMath'
 export type Point = { x: number; y: number; z?: number; visibility?: number }
 export const visible = (p?: Point) =>
@@ -17,18 +18,25 @@ export const inFrame = (p?: Point, margin = 0.02) =>
 //  full  - head, shoulders, hips, knees and ankles all in frame
 //  upper - head, shoulders and hips in frame, or head, shoulders and the arms
 //          (elbows/wrists) when the hips sit just below the frame
-//  none  - shoulders (or head) not visible
-export function detectFraming(raw: Point[]): Framing {
+//  none  - head, shoulders or enough of the arms/hips are missing
+export function inspectFraming(raw: Point[]): { framing: Framing; prompt: string } {
   const head = inFrame(raw[0])
   const shoulders = inFrame(raw[11]) && inFrame(raw[12])
-  if (!head || !shoulders) return 'none'
+  if (!head || !shoulders) return {
+    framing: 'none',
+    prompt: !head && !shoulders ? 'Bring your head and shoulders into view.'
+      : !head ? 'Bring your head into view.' : 'Show both shoulders.',
+  }
   const hips = inFrame(raw[23]) && inFrame(raw[24])
   const knees = inFrame(raw[25]) && inFrame(raw[26])
   const ankles = inFrame(raw[27]) && inFrame(raw[28])
-  if (hips && knees && ankles) return 'full'
+  if (hips && knees && ankles) return { framing: 'full', prompt: '' }
   const arms = [13, 14, 15, 16].filter((i) => inFrame(raw[i])).length >= 2
-  return hips || arms ? 'upper' : 'none'
+  return hips || arms
+    ? { framing: 'upper', prompt: '' }
+    : { framing: 'none', prompt: 'Show your elbows, hands or both hips.' }
 }
+export const detectFraming = (raw: Point[]) => inspectFraming(raw).framing
 // Poses whose defining checks are in the legs.
 export const legPoses: readonly string[] = [
   'tree', 'goddess', 'chair', 'warrior-i', 'warrior-ii',
@@ -72,7 +80,7 @@ export function evaluatePose(
   normalized: Point[] = [],
   side: Side = 'RIGHT',
   world?: Point[],
-  guardrails: readonly string[] = [],
+  guardrails: readonly string[] | ComfortMode = [],
   framing?: Framing,
   { aspectRatio = 1, easier = false } = {},
 ) {
@@ -130,10 +138,11 @@ export function evaluatePose(
   ) {
     rule(cue, [i, j, k], () => jointAngle(i, j, k), min, max)
   }
-  const gentleKnee = easier || guardrails.includes('knee-gentle')
-  const gentleShoulder = guardrails.includes('shoulder-gentle')
-  const balance = easier || guardrails.includes('balance-support')
-  const back = easier || guardrails.includes('back-gentle') ? 8 : 0
+  const comfort = comfortMode(guardrails)
+  const gentleKnee = easier || comfort.knees
+  const gentleShoulder = comfort.shoulders
+  const balance = easier || comfort.balance
+  const back = easier || comfort.back ? 8 : 0
   const both = [0, 1]
   const kneeChecks: number[] = []
   let deepKnee: string | undefined
@@ -167,21 +176,22 @@ export function evaluatePose(
     // Ease an over-bent knee before asking for more bend on the other side.
     if (check.ok === false && check.cue === ease) deepKnee ??= ease
   }
+  const shoulderLimit = 'Keep your arms at or below shoulder height'
   function limitArms() {
     both.forEach(i => {
       // A wrist above a laptop frame must not hide a raised elbow.
       const arm = [13 + i, 15 + i].filter(j => framing !== 'upper' || visible(p[j]))
       if (!arm.length) return
       rule(
-        'Keep your arms at or below shoulder height',
+        shoulderLimit,
         [11 + i, ...arm],
         () => arm.every(j => p[j].y >= p[11 + i].y - 0.02),
       )
     })
   }
   function arm(i: number, min: number, max = 180) {
-    if (gentleShoulder && min >= 130) return
-    if (gentleShoulder && min > 0) min = 35
+    // The shoulder ceiling replaces any minimum reach, including Warrior II.
+    if (gentleShoulder && max > 40) return
     const cue = max <= 40
       ? 'Relax your arms'
       : max < 130 ? 'Reach out at shoulder height' : 'Reach higher'
@@ -216,6 +226,24 @@ export function evaluatePose(
   // Shoulder span is a visible scale reference even when the desk hides
   // both hips. Projected height and lean keep their on-screen direction.
   const span = () => Math.abs(p[11].x - p[12].x)
+  function chairHinge() {
+    // Smaller z is closer to the camera. A forward hinge moves the shoulder
+    // midpoint towards us even though it may stay directly above the hips in x.
+    for (const q of [world, normalized]) {
+      if (!q || !torso.every(i => visible(q[i]) && Number.isFinite(q[i].z))) continue
+      const height = q[23].y + q[24].y - q[11].y - q[12].y
+      const depth = q[23].z! + q[24].z! - q[11].z! - q[12].z!
+      // World axes share units. Image z uses the width, whereas y uses height.
+      const forward = q === world ? depth : depth * aspectRatio
+      if (height || forward) return Math.atan2(forward, height) * 180 / Math.PI
+    }
+    // Without depth, estimate foreshortening relative to an upright torso
+    // of roughly 1.5 shoulder widths. A sideways shift alone is not a hinge.
+    const upright = 1.5 * span()
+    if (!upright) return NaN
+    if (dy() <= 0) return 90
+    return Math.acos(Math.min(1, length() / upright)) * 180 / Math.PI
+  }
   function sitTall() {
     rule('Sit tall', torso, () => torsoTilt(false), 0, 12 + back)
     rule('Relax and level your shoulders', [11, 12], () =>
@@ -309,7 +337,8 @@ export function evaluatePose(
       // Both knees bend in Chair. Picking only the nearer leg can hide an
       // over-bend on the other side while asking for a deeper squat.
       both.forEach((i) => knee(i, 95, 145))
-      tilt(10, 50)
+      rule('Lean forward slightly from your hips', torso, chairHinge,
+        10 - back, 50 + back, 'Lift your chest a little')
       both.forEach((i) => arm(i, 130))
       break
     case 'warrior-i':
@@ -378,8 +407,12 @@ export function evaluatePose(
   const seen = rules.filter((r) => r.ok !== null)
   const missingLegs =
     legPoses.includes(slug) && kneeChecks.some((i) => rules[i].ok === null)
+  // Level shoulders alone cannot verify Namaste. The easier variation
+  // deliberately rests hands on thighs, which may be below a desk.
+  const missingPalms = slug === 'seated-namaste' && !easier && framing !== 'none' &&
+    visible(p[11]) && visible(p[12]) && (!visible(p[15]) || !visible(p[16]))
   const observable =
-    framing !== 'none' && !missingLegs && seen.length > 0 &&
+    framing !== 'none' && !missingLegs && !missingPalms && seen.length > 0 &&
     (partial || seen.length === rules.length)
   const failed = rules.filter((r) => r.ok === false)
   const scored = partial ? seen : rules
@@ -390,7 +423,9 @@ export function evaluatePose(
       ? Math.round(100 * (1 - failed.length / scored.length))
       : null,
     isAligned: observable && !partial && !failed.length,
-    primaryCueKey: observable ? (deepKnee ?? failed[0]?.cue ?? null) : null,
+    primaryCueKey: missingPalms
+      ? (failed[0]?.cue === shoulderLimit ? shoulderLimit : 'Show both hands at chest level')
+      : observable ? (deepKnee ?? failed[0]?.cue ?? null) : null,
     side,
     jointFeedback: rules,
   }

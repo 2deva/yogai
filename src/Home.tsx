@@ -2,7 +2,9 @@ import { useStore } from 'zustand'
 import { preferences, savePreferences } from './engine/guardrails'
 import { Badges } from './Badges'
 import { noteScan, readNote } from './engine/healthNote'
-import { formatMinutes } from './duration'
+import { formatElapsed, formatMinutes } from './duration'
+import { recentSessions } from './practiceHistory'
+import { comfortMode, swapLabel } from './engine/comfort'
 import { practicePlan } from './engine/sessionMachine'
 import {
   ArrowUpRight,
@@ -17,25 +19,20 @@ import {
   Headphones,
   Video,
 } from 'lucide-react'
-import { flows, isStandingPlaceholder, poses, type Language } from './catalog'
+import { flows, isStandingPlaceholder, poses } from './catalog'
 import { Branch, Landscape, Lotus } from './Art'
-export const trial = [0, 1]
+export const trial = flows[0].ids
 const artwork = {
   sun: { Icon: Sun, tone: 0 },
   leaf: { Icon: Leaf, tone: 1 },
   lotus: { Icon: Lotus, tone: 2 },
 }
 
-export function Home({
-  start,
-  language,
-}: {
-  start: (ids: number[]) => void
-  language: Language
-}) {
+export function Home({ start }: { start: (ids: number[]) => void }) {
   const saved = useStore(preferences)
   const { reading, status } = useStore(noteScan)
-  const plan = practicePlan(trial, saved.guardrails)
+  const { swaps } = comfortMode(saved.guardrails)
+  const recent = recentSessions().slice(0, 3)
   return (
     <>
       <section className="hero">
@@ -61,7 +58,7 @@ export function Home({
           <div role="status">
             {status && <p>{status}</p>}
             <Badges />
-            {plan.adaptationReason && <p className="swap-note">Raised Arms → Five-Pointed Star</p>}
+            {swaps.map(swap => <p key={swap.from} className="swap-note">{swapLabel(swap)}</p>)}
             {(saved.summary || saved.guardrails.length > 0) && (
               <p>
                 {saved.summary} {saved.disclaimer}{' '}
@@ -80,7 +77,7 @@ export function Home({
           </div>
         </div>
         <div className="note-actions">
-          <button className="pill sample" disabled={reading} onClick={() => void readNote(language)}>
+          <button className="pill sample" disabled={reading} onClick={() => void readNote()}>
             <FileText /> Try Hindi sample
           </button>
           <label className="pill">
@@ -93,7 +90,7 @@ export function Home({
               onChange={(e) => {
                 const file = e.target.files?.[0]
                 e.target.value = ''
-                if (file) void readNote(language, file)
+                if (file) void readNote(file)
               }}
             />
           </label>
@@ -158,6 +155,20 @@ export function Home({
           })}
         </div>
       </section>
+      {recent.length > 0 && (
+        <details className="recent">
+          <summary>Recent sessions</summary>
+          <ul>
+            {recent.map(({ date, flow, duration, correctionsFixed }, i) => (
+              <li key={date + i}>
+                <time dateTime={date}>{new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</time>
+                <strong>{flow}</strong>
+                <span>{formatElapsed(duration)} · {correctionsFixed} {correctionsFixed === 1 ? 'correction' : 'corrections'} fixed</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <section className="quick">
         <h2>
           Quick practice <small>Single poses</small>
@@ -175,8 +186,9 @@ export function Home({
               <div className="details">
                 <strong>{p.name}</strong>
                 <p>{p.sanskrit}</p>
-                {p.slug === 'raised-arms' && plan.adaptationReason &&
-                  <p className="swap-note">Replaced by Five-Pointed Star</p>}
+                {swaps.filter(swap => swap.from === p.slug).map(swap => (
+                  <p className="swap-note" key={swap.from}>{swapLabel(swap)}</p>
+                ))}
               </div>
             </button>
           ))}

@@ -1,5 +1,6 @@
 import { createStore } from 'zustand/vanilla'
 import { poses } from '../catalog'
+import { comfortMode, modifiesArms } from './comfort'
 import { opposite, type Side } from './mirrorMath'
 import { visible, type Point } from './poseEvaluator'
 // Legacy default hold (kept for compatibility). Each asana now has its own
@@ -10,15 +11,18 @@ export const EXTEND_MS = 10000
 // Long gaps between frames (tab hidden, camera stall) never count as practice.
 const MAX_STEP = 1000
 export function practicePlan(ids: readonly number[], guardrails: readonly string[]) {
-  const replace = guardrails.includes('shoulder-gentle') &&
-    ids.some((id) => poses[id].slug === 'raised-arms')
-  const star = poses.findIndex((pose) => pose.slug === 'five-pointed-star')
-  return {
-    ids: ids.map((id) => replace && poses[id].slug === 'raised-arms' ? star : id),
-    adaptationReason: replace
-      ? 'Raised Arms was replaced with Five-Pointed Star to keep hands at or below shoulder height for shoulder comfort, based on your note.'
-      : '',
+  const comfort = comfortMode(guardrails)
+  const swaps = comfort.swaps.filter(swap => ids.some(id => poses[id].slug === swap.from))
+  const adapted = ids.map(id => {
+    const swap = swaps.find(change => change.from === poses[id].slug)
+    return swap ? poses.findIndex(p => p.slug === swap.to) : id
+  })
+  const reasons = swaps.map(swap => swap.reason)
+  if (!swaps.some(swap => swap.from === 'raised-arms') &&
+      adapted.some(id => modifiesArms(poses[id].slug, comfort))) {
+    reasons.push('For shoulder comfort, use the lower-arm variation. In standing flows, Five-Pointed Star replaces Raised Arms to keep hands at or below shoulder height.')
   }
+  return { ids: adapted, comfort, swaps, adaptationReason: reasons.join(' ') }
 }
 export type Lifecycle = {
   phase: 'settling' | 'intro' | 'active' | 'completing' | 'transition' | 'done'
@@ -32,6 +36,7 @@ export type Lifecycle = {
 function arrival(): Lifecycle {
   return { phase: 'settling', entry: 0, since: null, playingUntil: null, frozenAt: null }
 }
+const unaligned = { entered: null as number | null, locked: false, alignedAt: -Infinity }
 export function initial(ids: readonly number[], simulated = false, guardrails: readonly string[] = []) {
   return {
     ...practicePlan(ids, guardrails),
@@ -52,18 +57,21 @@ export function initial(ids: readonly number[], simulated = false, guardrails: r
     total: 0,
     points: 0,
     samples: 0,
+    upper: { total: 0, points: 0, samples: 0, ...unaligned },
+    correctionsFixed: 0,
     lifecycle: arrival(),
     paused: false,
     inTurn: false,
     last: null as number | null,
-    alignedAt: -Infinity,
-    entered: null as number | null,
-    locked: false,
+    ...unaligned,
   }
 }
 export type SessionState = ReturnType<typeof initial>
 type State = SessionState
 const zero = () => ({ LEFT: 0, RIGHT: 0 })
+function resetTracking(s: State) {
+  return { last: null, ...unaligned, upper: { ...s.upper, ...unaligned } }
+}
 // Target practice time for the current pose on a given side.
 export function targetMs(s: State, side: Side = s.side): number {
   const pose = poses[s.ids[s.index]]
@@ -93,10 +101,7 @@ export function advance(s: State, done = false): State {
     extra: zero(),
     easier: false,
     completed: s.completed + Number(done),
-    last: null,
-    alignedAt: -Infinity,
-    entered: null as number | null,
-    locked: false,
+    ...resetTracking(s),
   }
 }
 export function hasNextSide(s: State) {
@@ -110,10 +115,7 @@ export function flip(s: State): State {
     side: opposite(s.side),
     lifecycle: newEntry(s),
     easier: false,
-    last: null,
-    alignedAt: -Infinity,
-    entered: null as number | null,
-    locked: false,
+    ...resetTracking(s),
   }
 }
 // Restart the current side from the beginning (voice "repeat").
@@ -125,10 +127,7 @@ export function repeat(s: State): State {
     practice: { ...(s.practice ?? zero()), [s.side]: 0 },
     extra: { ...(s.extra ?? zero()), [s.side]: 0 },
     easier: false,
-    last: null,
-    alignedAt: -Infinity,
-    entered: null,
-    locked: false,
+    ...resetTracking(s),
   }
 }
 // "Hold longer": +10 s of practice on the current side only.
@@ -141,51 +140,70 @@ export function makeEasier(s: State): State {
 // A note started on Home may finish while the camera is opening or a pose
 // is under way. Never rewrite a pose already completed or carry its hold over.
 export function updatePlan(s: State, guardrails: readonly string[]): State {
+  if (guardrails.length === s.comfort.guardrails.length &&
+      guardrails.every((tag, i) => tag === s.comfort.guardrails[i])) return s
   const plan = practicePlan(s.requestedIds.slice(s.index), guardrails)
   const ids = [...s.ids.slice(0, s.index), ...plan.ids]
-  if (ids.every((id, i) => s.ids[i] === id)) return s
-  return {
-    ...(ids[s.index] === s.ids[s.index] ? s : repeat(s)),
-    ids,
-    adaptationReason: plan.adaptationReason,
+  const pose = poses[s.ids[s.index]]
+  let current = s
+  if (pose && s.lifecycle.phase !== 'done') {
+    if (ids[s.index] !== s.ids[s.index]) {
+      current = { ...repeat(s), side: 'RIGHT', held: zero(), practice: zero(), extra: zero() }
+    } else if (modifiesArms(pose.slug, s.comfort) !== modifiesArms(pose.slug, plan.comfort)) {
+      // The video stays the same, but a new introduction must explain the arms.
+      current = repeat(s)
+    }
   }
+  return { ...current, ...plan, ids }
 }
 export function switchedAutomatically(before: State, after: State) {
   return before.index === after.index && before.side !== after.side &&
     after.practice[before.side] >= targetMs(after, before.side)
 }
 
+export function observedAlignment(s: State) {
+  const samples = s.samples + s.upper.samples
+  const scope = s.samples ? (s.upper.samples ? 'mixed' : 'full') : s.upper.samples ? 'upper' : null
+  return {
+    scope,
+    alignment: samples ? Math.round((s.points + s.upper.points) / samples) : null,
+  } as const
+}
+
 export function tick(s: State, now: number, score: number | null, partial = false): State {
   if (s.simulated || !canPractice(s)) return s
   // Drop the baseline as well, so returning to frame cannot credit the gap.
-  if (score === null)
-    return { ...s, last: null, alignedAt: -Infinity, entered: null, locked: false }
-  const aligned = !partial && score === 100
+  if (score === null) return { ...s, ...resetTracking(s) }
+  // Even when the camera sees the legs, seated poses only check the upper body.
+  const upperOnly = partial || poses[s.ids[s.index]].slug.startsWith('seated-')
+  const previous = upperOnly ? s.upper : s
+  const aligned = score === 100
   const dt = s.last === null ? 0 : Math.max(0, now - s.last)
   // Pause credit during a wobble. After the grace window require a fresh stable entry.
   const continuous = s.last !== null && dt <= MAX_STEP
   const retained =
     continuous &&
-    s.locked &&
-    !partial &&
-    ((s.last === s.alignedAt && aligned) || now - s.alignedAt <= 800)
-  const entered = aligned ? (continuous ? (s.entered ?? now) : now) : null
+    previous.locked &&
+    ((s.last === previous.alignedAt && aligned) || now - previous.alignedAt <= 800)
+  const entered = aligned ? (continuous ? (previous.entered ?? now) : now) : null
   const locked = retained || (entered !== null && now - entered >= 600)
-  const target = targetMs(s)
   const credit =
-    aligned && retained && s.last === s.alignedAt
-      ? Math.min(target - s.practice[s.side], dt)
+    aligned && retained && s.last === previous.alignedAt
+      ? Math.min(remainingMs(s), dt)
       : 0
+  const measured = {
+    entered, locked, alignedAt: aligned ? now : previous.alignedAt,
+    points: previous.points + score,
+    samples: previous.samples + 1,
+    total: previous.total + credit,
+  }
+  // A framing change requires fresh stable entry. Upper-body holds never
+  // unlock the whole-pose milestone or add to the per-side full hold.
   return progress({
     ...s,
-    entered,
-    locked,
-    alignedAt: aligned ? now : partial ? -Infinity : s.alignedAt,
-    // Partial observations help practice, but never enter whole-pose statistics.
-    points: s.points + (partial ? 0 : score),
-    samples: s.samples + Number(!partial),
-    total: s.total + Math.max(0, credit),
-    held: { ...s.held, [s.side]: s.held[s.side] + Math.max(0, credit) },
+    ...(upperOnly ? unaligned : measured),
+    upper: upperOnly ? measured : { ...s.upper, ...unaligned },
+    held: upperOnly ? s.held : { ...s.held, [s.side]: s.held[s.side] + credit },
   }, now, continuous ? dt : 0)
 }
 

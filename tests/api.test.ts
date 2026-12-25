@@ -136,6 +136,8 @@ it('only returns allowed comfort tags after a successful job', async () => {
     summary: 'Gentle knees',
     tags: ['gentle_knees'],
   })
+  expect((calls[0][1].body as FormData).get('language')).toBe('auto')
+  expect(String(calls[4][1].body)).toContain('original language and script')
   expect(String(calls[4][1].body)).toContain('Please go gently on knees')
   expect(calls.map(([url]) => new URL(url).pathname)).toEqual([
     '/doc-ai/v1/job/parse',
@@ -214,3 +216,14 @@ it('rejects invalid speech lengths before synthesis', async () => {
     expect((await tts(request(JSON.stringify({ text })))).status).toBe(400)
   expect(calls).toHaveLength(0)
 })
+
+it.each([['unknown', 'auto'], ['auto', 'auto'], ['hi-IN', 'hi-IN']])(
+  'passes the document language hint %s to Vision as %s', async (hint, expected) => {
+    const calls = mockService({ job_id: 'scan' }, { status: 'failed' })
+    const form = new FormData()
+    form.set('file', new File(['image'], 'note.png'))
+    form.set('language_code', hint)
+    await vision(request(form))
+    expect((calls[0][1].body as FormData).get('language')).toBe(expected)
+  },
+)

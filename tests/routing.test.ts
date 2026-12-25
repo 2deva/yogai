@@ -1,6 +1,11 @@
-import { expect, it, vi } from 'vitest'
-import { practiceHistory, releaseOnExit } from '../src/practiceHistory'
+import { afterEach, expect, it, vi } from 'vitest'
+import { practiceHistory, recentSessions, releaseOnExit, saveSession, sessionFlow } from '../src/practiceHistory'
+import { flows } from '../src/catalog'
+import { initial, tick } from '../src/engine/sessionMachine'
+import { practicing } from './sessionFixture'
 import { Playback } from '../src/voice/playback'
+
+afterEach(() => vi.unstubAllGlobals())
 
 // Only traversal dispatches popstate. Back is asynchronous, just like in a
 // browser, so a second Home click can race it.
@@ -144,4 +149,61 @@ it('refreshes recap with the original totals and preserves unrelated query param
   tab.back()
   expect(tab.location.href).toBe('https://yogai.test/?lang=hi')
   expect(refreshed.current.screen).toBe('home')
+})
+
+it('opens a recommended practice from recap without stacking entries or retaining media', () => {
+  const tab = browser()
+  const nav = practiceHistory(tab)
+  nav.listen(vi.fn())
+  const first = nav.start(false)!
+  const recap = nav.finish(first, summary)!
+  const next = nav.start(false)!
+  expect(recap.exit.aborted).toBe(true)
+  expect(next.exit.aborted).toBe(false)
+  expect(next.screen).toBe('calibration')
+  expect(tab.history.state).toEqual({ yogai: true })
+  expect(tab.entries).toHaveLength(2)
+  expect(nav.finish(first, summary)).toBeUndefined()
+  tab.back()
+  expect(nav.current.screen).toBe('home')
+  expect(next.exit.aborted).toBe(true)
+})
+
+it('stores ten recent live practices in order, with totals only', () => {
+  const values = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  })
+  saveSession(initial([0]))
+  saveSession({ ...initial([0], true), elapsed: 20000 })
+  expect(recentSessions()).toEqual([])
+  const s = tick(practicing(flows[0].ids, false, ['shoulder-gentle']), 0, 80, true)
+  for (let i = 1; i <= 12; i++) {
+    saveSession({ ...s, elapsed: i * 1000, completed: 1, correctionsFixed: 1 })
+  }
+  const log = recentSessions()
+  expect(log).toHaveLength(10)
+  expect(log[0]).toEqual({
+    date: expect.any(String), flow: 'Desk & Seated Calm', duration: 12000,
+    poses: 1, alignment: 80, scope: 'upper', correctionsFixed: 1,
+  })
+  expect(log.at(-1)?.duration).toBe(3000)
+  expect(Array.from(values.values()).join('')).not.toContain('shoulder-gentle')
+  expect(sessionFlow(initial(flows[1].ids, false, ['shoulder-gentle']))).toBe('Beginner Standing Surya')
+  expect(sessionFlow(initial([1], false, ['shoulder-gentle']))).toBe('Five-Pointed Star')
+})
+
+it('keeps recap usable with damaged or blocked device history', () => {
+  const storage = {
+    getItem: vi.fn(() => 'invalid JSON'),
+    setItem: () => { throw Error('Storage is full') },
+  }
+  vi.stubGlobal('localStorage', storage)
+  expect(recentSessions()).toEqual([])
+  storage.getItem.mockReturnValue('[null, {"date":true}]')
+  expect(recentSessions()).toEqual([])
+  storage.getItem.mockImplementation(() => { throw Error('Blocked') })
+  expect(recentSessions()).toEqual([])
+  expect(() => saveSession({ ...initial([0]), elapsed: 1000 })).not.toThrow()
 })

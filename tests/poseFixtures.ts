@@ -5,6 +5,13 @@ import type { Point } from '../src/engine/poseEvaluator'
 export function position(x: number, y: number): Point {
   return { x: 0.5 + x / 24, y: (y + 10) / 24, visibility: 1 }
 }
+// Reverse both camera x and anatomical left/right landmark indices.
+export function reflectBody(p: Point[]) {
+  return p.map((q, i) => {
+    const from = i < 11 ? q : p[i % 2 ? i + 1 : i - 1]
+    return { ...from, x: 1 - from.x }
+  })
+}
 export function fixture(slug: Slug) {
   const p: Point[] = Array.from({ length: 33 }, () => ({
     x: 0.5,
@@ -16,14 +23,15 @@ export function fixture(slug: Slug) {
   const lean =
     slug === 'triangle'
       ? -4
-      : ['chair', 'standing-side-bend', 'seated-side-stretch'].includes(slug)
+      : ['standing-side-bend', 'seated-side-stretch'].includes(slug)
         ? -1.8
         : 0
   for (const i of [0, 1]) {
     const sign = i ? -1 : 1,
       x = sign + lean
     set(23 + i, sign, 0)
-    set(11 + i, x, -4)
+    // The forward hinge in front-facing Chair shortens the projected torso.
+    set(11 + i, x, slug === 'chair' ? -2.5 : -4)
     set(25 + i, sign, 3)
     set(27 + i, sign, 6)
     set(13 + i, x, -2)

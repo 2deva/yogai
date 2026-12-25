@@ -1,4 +1,5 @@
-import { type ReactElement } from 'react'
+import type { ReactElement } from 'react'
+import type { RecapSummary } from '../src/practiceHistory'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -14,10 +15,10 @@ afterEach(() => {
   root.render.mockClear()
 })
 
-async function renderRoute(path: string) {
+async function renderRoute(path: string, summary?: RecapSummary) {
   const location = new URL(path, 'https://yogai.test')
   vi.stubGlobal('location', location)
-  vi.stubGlobal('window', { location, history: { state: { yogai: true } } })
+  vi.stubGlobal('window', { location, history: { state: { yogai: true, summary } } })
   vi.stubGlobal('document', { getElementById: () => ({}) })
   await import('../src/main')
   return renderToStaticMarkup(root.render.mock.calls[0][0])
@@ -36,8 +37,12 @@ it('renders the Home route with the trial, Vision and beginner cards, without th
   expect(html).toContain('Beginner Standing Surya')
 })
 
-it('renders the camera-free session route with a silent arrival and both clips primed', async () => {
-  const html = await renderRoute('/#session')
+it.each(['/#session', '/?demo=1'])('renders a camera-free seated preview at %s with a silent arrival and both clips primed', async path => {
+  const getUserMedia = vi.fn()
+  vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
+  const html = await renderRoute(path)
+  expect(getUserMedia).not.toHaveBeenCalled()
+  expect(html).toContain('Pose 1 of 3')
   expect(html).toContain('Guided preview')
   expect(html).toContain('data-phase="settling"')
   expect(html).toContain('Take a breath')
@@ -45,9 +50,74 @@ it('renders the camera-free session route with a silent arrival and both clips p
   expect(html).toContain('data-running="false"')
   expect(html).not.toContain('Full-body alignment')
   expect(html.match(/<video /g)).toHaveLength(2)
-  expect(html).toContain('/poses/warrior-ii.mp4')
-  expect(html).toContain('/poses/tree.mp4')
+  expect(html).toContain('/poses/seated-namaste.mp4')
+  expect(html).toContain('/poses/seated-side-stretch.mp4')
   expect(html).toContain('aria-label="Voice language"')
   expect(html).toContain('Auto-detect')
   expect(html.match(/<option /g)).toHaveLength(12)
+})
+
+it('shows the full framing requirement during calibration', async () => {
+  const html = await renderRoute('/?screen=calibration')
+  expect(html).toContain('Show your head and both shoulders, plus your elbows, hands or hips.')
+  expect(html).toContain('Guided preview')
+})
+
+it('shows measured results, a recommendation and sharing on a restored recap', async () => {
+  const summary = {
+    simulated: false, flow: 'Desk & Seated Calm', date: '25 December',
+    stats: [['1 min 20 s', 'Practice time'], ['90%', 'Upper-body alignment'], ['1', 'Corrections fixed']],
+  }
+  const html = await renderRoute('/#recap', summary)
+  for (const text of ['Desk &amp; Seated Calm', '1 min 20 s', '90%', 'Upper-body alignment',
+    'Corrections fixed', 'Next recommended flow', 'Beginner Standing Surya', 'Share / Save card'])
+    expect(html).toContain(text)
+  expect(html).not.toContain('Full-body alignment')
+  expect(html).not.toContain('Voice language')
+})
+
+it('keeps both substitutions visible on Home even with the seated default', async () => {
+  const settings = JSON.stringify({
+    guardrails: ['shoulder-gentle', 'balance-support'], summary: 'आराम से अभ्यास करें।', disclaimer: '',
+  })
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => key === 'yogai-guardrails' ? settings : null,
+  })
+  const html = await renderRoute('/')
+  expect(html).toContain('Raised Arms → Five-Pointed Star')
+  expect(html).toContain('Tree → Mountain')
+  expect(html).toContain('No balance holds')
+  expect(html).toContain('Clear')
+  expect(html).not.toContain('Auto-detect')
+})
+
+it('carries the active variation into the actual practice video and setup', async () => {
+  await renderRoute('/?demo=1')
+  const { session, initial } = await import('../src/engine/sessionMachine')
+  const practice = initial([11], true, ['shoulder-gentle'])
+  practice.lifecycle.phase = 'intro'
+  session.setState(practice)
+  const html = renderToStaticMarkup(root.render.mock.calls[0][0])
+  expect(html).toContain('Comfort modification')
+  expect(html.match(/Keep your hands on your thighs and lean gently to your right\./g)).toHaveLength(2)
+  expect(html).not.toContain('Raise your left arm')
+  session.setState(initial([11], true))
+  expect(renderToStaticMarkup(root.render.mock.calls[0][0])).not.toContain('Comfort modification')
+})
+
+it.each([
+  ['Listening', true, 'Listening…'],
+  ['Listening', false, 'Mic on'],
+  ['Coaching', false, 'Speaking…'],
+] as const)('renders the microphone status during %s with active capture %s', async (state, listening, label) => {
+  vi.doMock('../src/voice/useVoice', () => ({ useVoice: () => ({ state, micOn: true, listening }) }))
+  try {
+    const html = await renderRoute('/?demo=1')
+    expect(html).toContain('aria-describedby="mic-status"')
+    expect(html).toContain('class="orb-label" aria-hidden="true">' + label)
+    expect(html).toContain('role="status" aria-live="polite">' + label)
+    if (!listening) expect(html).not.toContain('Listening…')
+  } finally {
+    vi.doUnmock('../src/voice/useVoice')
+  }
 })

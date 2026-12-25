@@ -1,4 +1,6 @@
-import type { poses, Slug } from '../catalog'
+import type { Language, poses, Slug } from '../catalog'
+import { modifiesArms, type ComfortMode } from './comfort'
+import { guidedLines } from './guidedLines'
 import { poseTiming } from '../poseTimings'
 import type { LifecyclePhase } from './conductor'
 import { shouldFlipDemo, type Side } from './mirrorMath'
@@ -13,6 +15,15 @@ export type InstructorState = {
   nextPose?: Pose
   reuseClip: boolean
   lineUntil?: number
+  comfort?: ComfortMode
+  language?: Language
+}
+
+// The recording stays the same for a modified pose. Keep its spoken setup
+// visible throughout the hold, even when the coach moves on to other cues.
+export function instructorModification({ pose, side, comfort, language = 'unknown' }: InstructorState) {
+  if (!comfort || !modifiesArms(pose.slug, comfort)) return
+  return guidedLines(pose.slug, language, comfort, side).setup
 }
 export const clipUrl = (slug: Slug) => '/poses/' + slug + '.mp4'
 export const mirror = (pose?: Pose, side: Side = 'RIGHT') =>

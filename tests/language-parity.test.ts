@@ -62,6 +62,8 @@ it.each(codes)('uses native %s captions and spoken cues from settling through re
   state.paused = true
   native(guideCaption(state, view()).text)
   native(coachLanguage(language).seated)
+  native(coachLanguage(language).retry)
+  native(coachLanguage(language).textOnly)
 })
 
 it.each(codes)('answers timing and comfort commands in %s and vetoes negation', language => {

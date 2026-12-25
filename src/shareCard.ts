@@ -1,5 +1,5 @@
 import { formatElapsed } from './duration'
-import type { SessionState } from './engine/sessionMachine'
+import { observedAlignment, type SessionState } from './engine/sessionMachine'
 
 // The recap and saved card should always report the same measurements.
 export function recapStats(s: SessionState) {
@@ -8,9 +8,14 @@ export function recapStats(s: SessionState) {
     [formatElapsed(s.elapsed), s.simulated ? 'Preview time' : 'Practice time'],
   ]
   if (!s.simulated) {
+    const { alignment, scope } = observedAlignment(s)
+    const label = scope === 'upper' ? 'Upper-body alignment'
+      : scope === 'full' ? 'Full-body alignment'
+      : scope === 'mixed' ? 'Observed alignment' : 'Alignment'
     stats.push(
-      [s.samples ? formatElapsed(s.total) : '—', 'Aligned hold'],
-      [s.samples ? Math.round(s.points / s.samples) + '%' : '—', 'Full-body alignment'],
+      [scope ? formatElapsed(s.total + s.upper.total) : '—', scope === 'upper' ? 'Upper-body hold' : 'Aligned hold'],
+      [alignment === null ? '—' : alignment + '%', label],
+      [String(s.correctionsFixed), 'Corrections fixed'],
     )
   }
   return stats
@@ -38,19 +43,23 @@ export async function shareCard(subtitle: string, stats: string[][], title = 'Pr
   ctx.fillText('Y O G A I', 600, 135)
   ctx.fillStyle = '#78675b'
   ctx.font = '28px Arial, sans-serif'
-  ctx.fillText(subtitle, 600, 200)
+  ctx.fillText(subtitle, 600, 200, 1060)
   ctx.fillStyle = '#302a25'
   ctx.font = 'italic 92px Georgia, serif'
-  ctx.fillText(title + ' complete.', 600, 350)
+  ctx.fillText(title + ' complete.', 600, 335)
   stats.forEach(([value, label], i) => {
-    const column = 1080 / stats.length
-    const x = 60 + (i + 0.5) * column
+    // Give longer durations and labels room by wrapping the live metrics.
+    const wrap = stats.length > 4
+    const secondRow = wrap && i >= 3
+    const column = 1080 / (wrap ? (secondRow ? stats.length - 3 : 3) : stats.length)
+    const x = 60 + (i - (secondRow ? 3 : 0) + 0.5) * column
+    const y = wrap ? (secondRow ? 580 : 445) : 520
     ctx.fillStyle = '#4f775c'
-    ctx.font = '64px Georgia, serif'
-    ctx.fillText(value, x, 520, column - 18)
+    ctx.font = '56px Georgia, serif'
+    ctx.fillText(value, x, y, column - 18)
     ctx.fillStyle = '#78675b'
     ctx.font = '23px Arial, sans-serif'
-    ctx.fillText(label.toUpperCase(), x, 578, column - 18)
+    ctx.fillText(label.toUpperCase(), x, y + 44, column - 18)
   })
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/png'),

@@ -53,7 +53,7 @@ it('parks both buffers at neutral, plays the entry once and waits at its end', (
   expect(first.play).not.toHaveBeenCalled()
   expect(second.paused).toBe(true)
   expect(second.currentTime).toBe(0)
-  expect(second.style.transform).toBe('scaleX(-1)')
+  expect(second.style.transform).toBe('none')
   step('intro', 2000)
   expect(first.paused).toBe(false)
   first.time = 1
@@ -185,13 +185,13 @@ it('does not expose the previous standby frame during a manual change of plan', 
 it('restarts and reflects the same clip on a side change without discarding the next pose', () => {
   const { first, second, step, player } = setup({ ...initial, pose: poses[5], nextPose: poses[8], reuseClip: true })
   step('intro', 0)
-  expect(first.style.transform).toBe('scaleX(-1)')
+  expect(first.style.transform).toBe('none')
   first.time = 10
   first.finish()
   step('transition', 100)
   expect(player.active).toBe(0)
   step('intro', 750, { side: 'LEFT', entry: 1 })
-  expect(first.style.transform).toBe('none')
+  expect(first.style.transform).toBe('scaleX(-1)')
   expect(first.currentTime).toBe(0)
   expect(first.paused).toBe(false)
   expect(second.src).toBe('/poses/chair.mp4')
@@ -258,10 +258,10 @@ it('uses animation frames for a fine-grained fallback and stops scheduling on a 
 
 it('keeps two full muted, inline clips without posters, native looping or autoplay', () => {
   const html = renderToStaticMarkup(createElement(InstructorVideo, {
-    ...initial, pose: poses[5], nextPose: poses[11],
+    ...initial, pose: poses[5], side: 'LEFT', nextPose: poses[3],
   }))
   expect(html).toContain('/poses/standing-side-bend.mp4')
-  expect(html).toContain('/poses/seated-side-stretch.mp4')
+  expect(html).toContain('/poses/warrior-ii.mp4')
   for (const pattern of [/<video /g, /scaleX\(-1\)/g, /playsinline/gi, /muted/g, /preload="auto"/g])
     expect(html.match(pattern)).toHaveLength(2)
   expect(html).not.toMatch(/autoplay|loop|poster/i)

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { clipUrl, InstructorPlayer, mirror, type InstructorState } from './engine/instructorPlayer'
+import { clipUrl, instructorModification, InstructorPlayer, mirror, type InstructorState } from './engine/instructorPlayer'
 
 // One outstanding callback, even when a seek completes in the middle of a
 // React update. A timeupdate listener also covers browsers without rAF.
@@ -55,10 +55,11 @@ export function InstructorVideo(props: InstructorState) {
     player.current = connection
     return connection.close
   }, [initial])
-  const { pose, nextPose, phase, side, paused, entry, reuseClip, lineUntil } = props
+  const modification = instructorModification(props)
+  const { pose, nextPose, phase, side, paused, entry, reuseClip, lineUntil, comfort, language } = props
   useLayoutEffect(() => {
-    player.current?.update({ pose, nextPose, phase, side, paused, entry, reuseClip, lineUntil })
-  }, [pose, nextPose, phase, side, paused, entry, reuseClip, lineUntil])
+    player.current?.update({ pose, nextPose, phase, side, paused, entry, reuseClip, lineUntil, comfort, language })
+  }, [pose, nextPose, phase, side, paused, entry, reuseClip, lineUntil, comfort, language])
   return (
     <>
       <video
@@ -73,6 +74,12 @@ export function InstructorVideo(props: InstructorState) {
         src={initial.nextPose ? clipUrl(initial.nextPose.slug) : undefined}
         style={{ opacity: 0, zIndex: 1, transform: mirror(initial.nextPose) }}
       />
+      {modification && (
+        <div className="comfort-modification" role="status">
+          <strong>Comfort modification</strong>
+          <span lang={language === 'unknown' ? 'en-IN' : language}>{modification}</span>
+        </div>
+      )}
     </>
   )
 }

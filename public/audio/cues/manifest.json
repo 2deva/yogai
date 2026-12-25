@@ -101,55 +101,89 @@
    "bytes": 10884
   },
   "ease_front_knee": {
-   "text": "Straighten your front knee slightly."
+   "text": "Straighten your front knee slightly.",
+   "url": "/audio/cues/en-IN/ease_front_knee.mp3",
+   "bytes": 12294
   },
   "ease_left_knee": {
-   "text": "Straighten your left knee slightly."
+   "text": "Straighten your left knee slightly.",
+   "url": "/audio/cues/en-IN/ease_left_knee.mp3",
+   "bytes": 11197
   },
   "ease_right_knee": {
-   "text": "Straighten your right knee slightly."
+   "text": "Straighten your right knee slightly.",
+   "url": "/audio/cues/en-IN/ease_right_knee.mp3",
+   "bytes": 10414
   },
   "bend_left_knee": {
-   "text": "Bend your left knee a little more."
+   "text": "Bend your left knee a little more.",
+   "url": "/audio/cues/en-IN/bend_left_knee.mp3",
+   "bytes": 12294
   },
   "bend_right_knee": {
-   "text": "Bend your right knee a little more."
+   "text": "Bend your right knee a little more.",
+   "url": "/audio/cues/en-IN/bend_right_knee.mp3",
+   "bytes": 11354
   },
   "straighten_one_leg": {
-   "text": "Gently straighten your leg."
+   "text": "Gently straighten your leg.",
+   "url": "/audio/cues/en-IN/straighten_one_leg.mp3",
+   "bytes": 9630
   },
   "limit_shoulders": {
-   "text": "Keep your arms at or below shoulder height."
+   "text": "Keep your arms at or below shoulder height.",
+   "url": "/audio/cues/en-IN/limit_shoulders.mp3",
+   "bytes": 14489
   },
   "sit_tall": {
-   "text": "Sit tall, with your back comfortably straight."
+   "text": "Sit tall, with your back comfortably straight.",
+   "url": "/audio/cues/en-IN/sit_tall.mp3",
+   "bytes": 15742
   },
   "level_shoulders": {
-   "text": "Soften your shoulders and let them rest evenly."
+   "text": "Soften your shoulders and let them rest evenly.",
+   "url": "/audio/cues/en-IN/level_shoulders.mp3",
+   "bytes": 17153
   },
   "palms_together": {
-   "text": "Bring your palms together at your chest."
+   "text": "Bring your palms together at your chest.",
+   "url": "/audio/cues/en-IN/palms_together.mp3",
+   "bytes": 13078
   },
   "relax_lower_shoulder": {
-   "text": "Relax your lower shoulder away from your ear."
+   "text": "Relax your lower shoulder away from your ear.",
+   "url": "/audio/cues/en-IN/relax_lower_shoulder.mp3",
+   "bytes": 14332
   },
   "elbows_level": {
-   "text": "Bring your elbows level with your shoulders."
+   "text": "Bring your elbows level with your shoulders.",
+   "url": "/audio/cues/en-IN/elbows_level.mp3",
+   "bytes": 15429
   },
   "bend_elbows": {
-   "text": "Bend your elbows to a right angle."
+   "text": "Bend your elbows to a right angle.",
+   "url": "/audio/cues/en-IN/bend_elbows.mp3",
+   "bytes": 15586
   },
   "open_chest": {
-   "text": "Gently open your chest."
+   "text": "Gently open your chest.",
+   "url": "/audio/cues/en-IN/open_chest.mp3",
+   "bytes": 10570
   },
   "affirmation": {
-   "text": "Right there. Steady and calm."
+   "text": "Right there. Steady and calm.",
+   "url": "/audio/cues/en-IN/affirmation.mp3",
+   "bytes": 12921
   },
   "lift_left_arm": {
-   "text": "Gently reach your left arm a little higher."
+   "text": "Gently reach your left arm a little higher.",
+   "url": "/audio/cues/en-IN/lift_left_arm.mp3",
+   "bytes": 17153
   },
   "lift_right_arm": {
-   "text": "Gently reach your right arm a little higher."
+   "text": "Gently reach your right arm a little higher.",
+   "url": "/audio/cues/en-IN/lift_right_arm.mp3",
+   "bytes": 16526
   }
  },
  "hi-IN": {
@@ -254,55 +288,89 @@
    "bytes": 9003
   },
   "ease_front_knee": {
-   "text": "आगे वाला घुटना थोड़ा सीधा कीजिए।"
+   "text": "आगे वाला घुटना थोड़ा सीधा कीजिए।",
+   "url": "/audio/cues/hi-IN/ease_front_knee.mp3",
+   "bytes": 13391
   },
   "ease_left_knee": {
-   "text": "बायाँ घुटना थोड़ा सीधा कीजिए।"
+   "text": "बायाँ घुटना थोड़ा सीधा कीजिए।",
+   "url": "/audio/cues/hi-IN/ease_left_knee.mp3",
+   "bytes": 15586
   },
   "ease_right_knee": {
-   "text": "दायाँ घुटना थोड़ा सीधा कीजिए।"
+   "text": "दायाँ घुटना थोड़ा सीधा कीजिए।",
+   "url": "/audio/cues/hi-IN/ease_right_knee.mp3",
+   "bytes": 11197
   },
   "bend_left_knee": {
-   "text": "बायाँ घुटना थोड़ा और मोड़िए।"
+   "text": "बायाँ घुटना थोड़ा और मोड़िए।",
+   "url": "/audio/cues/hi-IN/bend_left_knee.mp3",
+   "bytes": 10257
   },
   "bend_right_knee": {
-   "text": "दायाँ घुटना थोड़ा और मोड़िए।"
+   "text": "दायाँ घुटना थोड़ा और मोड़िए।",
+   "url": "/audio/cues/hi-IN/bend_right_knee.mp3",
+   "bytes": 11981
   },
   "straighten_one_leg": {
-   "text": "धीरे से पैर सीधा कीजिए।"
+   "text": "धीरे से पैर सीधा कीजिए।",
+   "url": "/audio/cues/hi-IN/straighten_one_leg.mp3",
+   "bytes": 8219
   },
   "limit_shoulders": {
-   "text": "बाँहें कंधों की ऊँचाई तक या उससे नीचे रखिए।"
+   "text": "बाँहें कंधों की ऊँचाई तक या उससे नीचे रखिए।",
+   "url": "/audio/cues/hi-IN/limit_shoulders.mp3",
+   "bytes": 18250
   },
   "sit_tall": {
-   "text": "पीठ सीधी रखकर आराम से बैठिए।"
+   "text": "पीठ सीधी रखकर आराम से बैठिए।",
+   "url": "/audio/cues/hi-IN/sit_tall.mp3",
+   "bytes": 11981
   },
   "level_shoulders": {
-   "text": "कंधे ढीले छोड़िए और दोनों बराबर रखिए।"
+   "text": "कंधे ढीले छोड़िए और दोनों बराबर रखिए।",
+   "url": "/audio/cues/hi-IN/level_shoulders.mp3",
+   "bytes": 14959
   },
   "palms_together": {
-   "text": "सीने के सामने दोनों हथेलियाँ जोड़िए।"
+   "text": "सीने के सामने दोनों हथेलियाँ जोड़िए।",
+   "url": "/audio/cues/hi-IN/palms_together.mp3",
+   "bytes": 14489
   },
   "relax_lower_shoulder": {
-   "text": "नीचे वाले कंधे को कान से दूर रखिए।"
+   "text": "नीचे वाले कंधे को कान से दूर रखिए।",
+   "url": "/audio/cues/hi-IN/relax_lower_shoulder.mp3",
+   "bytes": 17153
   },
   "elbows_level": {
-   "text": "कोहनियाँ कंधों की ऊँचाई पर लाइए।"
+   "text": "कोहनियाँ कंधों की ऊँचाई पर लाइए।",
+   "url": "/audio/cues/hi-IN/elbows_level.mp3",
+   "bytes": 14645
   },
   "bend_elbows": {
-   "text": "कोहनियाँ नब्बे डिग्री पर मोड़िए।"
+   "text": "कोहनियाँ नब्बे डिग्री पर मोड़िए।",
+   "url": "/audio/cues/hi-IN/bend_elbows.mp3",
+   "bytes": 10884
   },
   "open_chest": {
-   "text": "सीना हल्का सा खोलिए।"
+   "text": "सीना हल्का सा खोलिए।",
+   "url": "/audio/cues/hi-IN/open_chest.mp3",
+   "bytes": 8533
   },
   "affirmation": {
-   "text": "बस ऐसे ही। साँस सहज रखिए।"
+   "text": "बस ऐसे ही। साँस सहज रखिए।",
+   "url": "/audio/cues/hi-IN/affirmation.mp3",
+   "bytes": 19818
   },
   "lift_left_arm": {
-   "text": "बाईं बाँह धीरे से थोड़ा और उठाइए।"
+   "text": "बाईं बाँह धीरे से थोड़ा और उठाइए।",
+   "url": "/audio/cues/hi-IN/lift_left_arm.mp3",
+   "bytes": 14175
   },
   "lift_right_arm": {
-   "text": "दाईं बाँह धीरे से थोड़ा और उठाइए।"
+   "text": "दाईं बाँह धीरे से थोड़ा और उठाइए।",
+   "url": "/audio/cues/hi-IN/lift_right_arm.mp3",
+   "bytes": 13862
   }
  },
  "te-IN": {
@@ -407,959 +475,1585 @@
    "bytes": 15116
   },
   "ease_front_knee": {
-   "text": "ముందు మోకాలిని కాస్త నిటారుగా చేయండి."
+   "text": "ముందు మోకాలిని కాస్త నిటారుగా చేయండి.",
+   "url": "/audio/cues/te-IN/ease_front_knee.mp3",
+   "bytes": 20915
   },
   "ease_left_knee": {
-   "text": "ఎడమ మోకాలిని కాస్త నిటారుగా చేయండి."
+   "text": "ఎడమ మోకాలిని కాస్త నిటారుగా చేయండి.",
+   "url": "/audio/cues/te-IN/ease_left_knee.mp3",
+   "bytes": 20288
   },
   "ease_right_knee": {
-   "text": "కుడి మోకాలిని కాస్త నిటారుగా చేయండి."
+   "text": "కుడి మోకాలిని కాస్త నిటారుగా చేయండి.",
+   "url": "/audio/cues/te-IN/ease_right_knee.mp3",
+   "bytes": 23109
   },
   "bend_left_knee": {
-   "text": "ఎడమ మోకాలిని ఇంకొంచెం వంచండి."
+   "text": "ఎడమ మోకాలిని ఇంకొంచెం వంచండి.",
+   "url": "/audio/cues/te-IN/bend_left_knee.mp3",
+   "bytes": 17467
   },
   "bend_right_knee": {
-   "text": "కుడి మోకాలిని ఇంకొంచెం వంచండి."
+   "text": "కుడి మోకాలిని ఇంకొంచెం వంచండి.",
+   "url": "/audio/cues/te-IN/bend_right_knee.mp3",
+   "bytes": 17310
   },
   "straighten_one_leg": {
-   "text": "కాలును మెల్లగా నిటారుగా చేయండి."
+   "text": "కాలును మెల్లగా నిటారుగా చేయండి.",
+   "url": "/audio/cues/te-IN/straighten_one_leg.mp3",
+   "bytes": 20915
   },
   "limit_shoulders": {
-   "text": "చేతులు భుజాల ఎత్తులో లేదా అంతకంటే కింద ఉంచండి."
+   "text": "చేతులు భుజాల ఎత్తులో లేదా అంతకంటే కింద ఉంచండి.",
+   "url": "/audio/cues/te-IN/limit_shoulders.mp3",
+   "bytes": 31886
   },
   "sit_tall": {
-   "text": "వీపు నిటారుగా ఉంచి హాయిగా కూర్చోండి."
+   "text": "వీపు నిటారుగా ఉంచి హాయిగా కూర్చోండి.",
+   "url": "/audio/cues/te-IN/sit_tall.mp3",
+   "bytes": 16996
   },
   "level_shoulders": {
-   "text": "భుజాలు సడలించి ఒకే ఎత్తులో ఉంచండి."
+   "text": "భుజాలు సడలించి ఒకే ఎత్తులో ఉంచండి.",
+   "url": "/audio/cues/te-IN/level_shoulders.mp3",
+   "bytes": 19034
   },
   "palms_together": {
-   "text": "ఛాతీ ముందు అరచేతులు కలపండి."
+   "text": "ఛాతీ ముందు అరచేతులు కలపండి.",
+   "url": "/audio/cues/te-IN/palms_together.mp3",
+   "bytes": 22482
   },
   "relax_lower_shoulder": {
-   "text": "కింది వైపు భుజాన్ని చెవికి దూరంగా సడలించండి."
+   "text": "కింది వైపు భుజాన్ని చెవికి దూరంగా సడలించండి.",
+   "url": "/audio/cues/te-IN/relax_lower_shoulder.mp3",
+   "bytes": 22639
   },
   "elbows_level": {
-   "text": "మోచేతులు భుజాల ఎత్తుకు తీసుకురండి."
+   "text": "మోచేతులు భుజాల ఎత్తుకు తీసుకురండి.",
+   "url": "/audio/cues/te-IN/elbows_level.mp3",
+   "bytes": 20915
   },
   "bend_elbows": {
-   "text": "మోచేతులను తొంభై డిగ్రీలు వంచండి."
+   "text": "మోచేతులను తొంభై డిగ్రీలు వంచండి.",
+   "url": "/audio/cues/te-IN/bend_elbows.mp3",
+   "bytes": 14175
   },
   "open_chest": {
-   "text": "ఛాతీని మెల్లగా విప్పండి."
+   "text": "ఛాతీని మెల్లగా విప్పండి.",
+   "url": "/audio/cues/te-IN/open_chest.mp3",
+   "bytes": 16056
   },
   "affirmation": {
-   "text": "అలాగే. హాయిగా శ్వాస తీసుకోండి."
+   "text": "అలాగే. హాయిగా శ్వాస తీసుకోండి.",
+   "url": "/audio/cues/te-IN/affirmation.mp3",
+   "bytes": 19818
   },
   "lift_left_arm": {
-   "text": "ఎడమ చెయ్యి మెల్లగా మరికాస్త పైకెత్తండి."
+   "text": "ఎడమ చెయ్యి మెల్లగా మరికాస్త పైకెత్తండి.",
+   "url": "/audio/cues/te-IN/lift_left_arm.mp3",
+   "bytes": 21228
   },
   "lift_right_arm": {
-   "text": "కుడి చెయ్యి మెల్లగా మరికాస్త పైకెత్తండి."
+   "text": "కుడి చెయ్యి మెల్లగా మరికాస్త పైకెత్తండి.",
+   "url": "/audio/cues/te-IN/lift_right_arm.mp3",
+   "bytes": 19034
   }
  },
  "ta-IN": {
   "step_into_view": {
-   "text": "நான் உங்க முழு போஸையும் பார்க்கறதுக்கு, கொஞ்சம் பார்வைக்குள்ள வாங்க."
+   "text": "நான் உங்க முழு போஸையும் பார்க்கறதுக்கு, கொஞ்சம் பார்வைக்குள்ள வாங்க.",
+   "url": "/audio/cues/ta-IN/step_into_view.mp3",
+   "bytes": 26557
   },
   "aligned": {
-   "text": "அருமையான அலைன்மென்ட். அப்படியே நிலைச்சு இருந்து மூச்சு விடுங்க."
+   "text": "அருமையான அலைன்மென்ட். அப்படியே நிலைச்சு இருந்து மூச்சு விடுங்க.",
+   "url": "/audio/cues/ta-IN/aligned.mp3",
+   "bytes": 21855
   },
   "adjust_knee": {
-   "text": "உங்க முன்னாடி இருக்குற முழங்காலை இன்னும் கொஞ்சம் வளைங்க."
+   "text": "உங்க முன்னாடி இருக்குற முழங்காலை இன்னும் கொஞ்சம் வளைங்க.",
+   "url": "/audio/cues/ta-IN/adjust_knee.mp3",
+   "bytes": 21542
   },
   "straighten_leg": {
-   "text": "உங்க பின்னாடி இருக்குற காலை நேராக்குங்க."
+   "text": "உங்க பின்னாடி இருக்குற காலை நேராக்குங்க.",
+   "url": "/audio/cues/ta-IN/straighten_leg.mp3",
+   "bytes": 18407
   },
   "relax_arms": {
-   "text": "உங்க கைகளை பக்கவாட்டுல ரிலாக்ஸா விடுங்க."
+   "text": "உங்க கைகளை பக்கவாட்டுல ரிலாக்ஸா விடுங்க.",
+   "url": "/audio/cues/ta-IN/relax_arms.mp3",
+   "bytes": 18877
   },
   "shoulder_height": {
-   "text": "உங்க கைகளை தோள்பட்டை உயரத்துக்கு நீட்டுங்க."
+   "text": "உங்க கைகளை தோள்பட்டை உயரத்துக்கு நீட்டுங்க.",
+   "url": "/audio/cues/ta-IN/shoulder_height.mp3",
+   "bytes": 17780
   },
   "reach_higher": {
-   "text": "உங்க கைகளை இன்னும் கொஞ்சம் உயரத்துக்கு தூக்குங்க."
+   "text": "உங்க கைகளை இன்னும் கொஞ்சம் உயரத்துக்கு தூக்குங்க.",
+   "url": "/audio/cues/ta-IN/reach_higher.mp3",
+   "bytes": 18564
   },
   "straighten_elbows": {
-   "text": "உங்க முழங்கைகளை நேராக்குங்க."
+   "text": "உங்க முழங்கைகளை நேராக்குங்க.",
+   "url": "/audio/cues/ta-IN/straighten_elbows.mp3",
+   "bytes": 12921
   },
   "lift_wrists": {
-   "text": "உங்க மணிக்கட்டுகளை தோள்பட்டைக்கு மேல தூக்குங்க."
+   "text": "உங்க மணிக்கட்டுகளை தோள்பட்டைக்கு மேல தூக்குங்க.",
+   "url": "/audio/cues/ta-IN/lift_wrists.mp3",
+   "bytes": 18564
   },
   "widen_stance": {
-   "text": "உங்க கால்களை இன்னும் கொஞ்சம் அகலமா வைங்க."
+   "text": "உங்க கால்களை இன்னும் கொஞ்சம் அகலமா வைங்க.",
+   "url": "/audio/cues/ta-IN/widen_stance.mp3",
+   "bytes": 19191
   },
   "adjust_torso": {
-   "text": "உங்க உடம்பை நேராவும் நிலையாவும் வைங்க."
+   "text": "உங்க உடம்பை நேராவும் நிலையாவும் வைங்க.",
+   "url": "/audio/cues/ta-IN/adjust_torso.mp3",
+   "bytes": 19974
   },
   "lean_left": {
-   "text": "மெதுவா உங்க இடது பக்கமா சாயுங்க."
+   "text": "மெதுவா உங்க இடது பக்கமா சாயுங்க.",
+   "url": "/audio/cues/ta-IN/lean_left.mp3",
+   "bytes": 17623
   },
   "lean_right": {
-   "text": "மெதுவா உங்க வலது பக்கமா சாயுங்க."
+   "text": "மெதுவா உங்க வலது பக்கமா சாயுங்க.",
+   "url": "/audio/cues/ta-IN/lean_right.mp3",
+   "bytes": 14959
   },
   "lift_left_foot": {
-   "text": "உங்க இடது காலை நிக்குற காலின் மேல தூக்குங்க."
+   "text": "உங்க இடது காலை நிக்குற காலின் மேல தூக்குங்க.",
+   "url": "/audio/cues/ta-IN/lift_left_foot.mp3",
+   "bytes": 22012
   },
   "lift_right_foot": {
-   "text": "உங்க வலது காலை நிக்குற காலின் மேல தூக்குங்க."
+   "text": "உங்க வலது காலை நிக்குற காலின் மேல தூக்குங்க.",
+   "url": "/audio/cues/ta-IN/lift_right_foot.mp3",
+   "bytes": 21071
   },
   "triangle_arms": {
-   "text": "ஒரு கையை கீழயும் இன்னொரு கையை மேலயும் நீட்டுங்க."
+   "text": "ஒரு கையை கீழயும் இன்னொரு கையை மேலயும் நீட்டுங்க.",
+   "url": "/audio/cues/ta-IN/triangle_arms.mp3",
+   "bytes": 19661
   },
   "switch_sides": {
-   "text": "ரொம்ப நல்லா இருக்கு. இப்போ இன்னொரு பக்கத்துக்கும் மாத்திக்கோங்க."
+   "text": "ரொம்ப நல்லா இருக்கு. இப்போ இன்னொரு பக்கத்துக்கும் மாத்திக்கோங்க.",
+   "url": "/audio/cues/ta-IN/switch_sides.mp3",
+   "bytes": 21855
   },
   "pose_complete": {
-   "text": "போஸ் முடிஞ்சது. அடுத்ததுக்கு போலாம்."
+   "text": "போஸ் முடிஞ்சது. அடுத்ததுக்கு போலாம்.",
+   "url": "/audio/cues/ta-IN/pose_complete.mp3",
+   "bytes": 15429
   },
   "session_complete": {
-   "text": "செஷன் முடிஞ்சது. ரொம்ப நல்லா பண்ணீங்க, கொஞ்சம் ரெஸ்ட் எடுங்க."
+   "text": "செஷன் முடிஞ்சது. ரொம்ப நல்லா பண்ணீங்க, கொஞ்சம் ரெஸ்ட் எடுங்க.",
+   "url": "/audio/cues/ta-IN/session_complete.mp3",
+   "bytes": 23579
   },
   "listening": {
-   "text": "நான் கேக்குறேன். தொடருங்க."
+   "text": "நான் கேக்குறேன். தொடருங்க.",
+   "url": "/audio/cues/ta-IN/listening.mp3",
+   "bytes": 9160
   },
   "ease_front_knee": {
-   "text": "முன் முழங்காலைச் சற்று நேராக்குங்கள்."
+   "text": "முன் முழங்காலைச் சற்று நேராக்குங்கள்.",
+   "url": "/audio/cues/ta-IN/ease_front_knee.mp3",
+   "bytes": 13078
   },
   "ease_left_knee": {
-   "text": "இடது முழங்காலைச் சற்று நேராக்குங்கள்."
+   "text": "இடது முழங்காலைச் சற்று நேராக்குங்கள்.",
+   "url": "/audio/cues/ta-IN/ease_left_knee.mp3",
+   "bytes": 14489
   },
   "ease_right_knee": {
-   "text": "வலது முழங்காலைச் சற்று நேராக்குங்கள்."
+   "text": "வலது முழங்காலைச் சற்று நேராக்குங்கள்.",
+   "url": "/audio/cues/ta-IN/ease_right_knee.mp3",
+   "bytes": 16369
   },
   "bend_left_knee": {
-   "text": "இடது முழங்காலை இன்னும் கொஞ்சம் வளையுங்கள்."
+   "text": "இடது முழங்காலை இன்னும் கொஞ்சம் வளையுங்கள்.",
+   "url": "/audio/cues/ta-IN/bend_left_knee.mp3",
+   "bytes": 16996
   },
   "bend_right_knee": {
-   "text": "வலது முழங்காலை இன்னும் கொஞ்சம் வளையுங்கள்."
+   "text": "வலது முழங்காலை இன்னும் கொஞ்சம் வளையுங்கள்.",
+   "url": "/audio/cues/ta-IN/bend_right_knee.mp3",
+   "bytes": 17310
   },
   "straighten_one_leg": {
-   "text": "காலை மெதுவாக நேராக்குங்கள்."
+   "text": "காலை மெதுவாக நேராக்குங்கள்.",
+   "url": "/audio/cues/ta-IN/straighten_one_leg.mp3",
+   "bytes": 11824
   },
   "limit_shoulders": {
-   "text": "கைகளைத் தோள் உயரத்தில் அல்லது அதற்குக் கீழே வைத்துக் கொள்ளுங்கள்."
+   "text": "கைகளைத் தோள் உயரத்தில் அல்லது அதற்குக் கீழே வைத்துக் கொள்ளுங்கள்.",
+   "url": "/audio/cues/ta-IN/limit_shoulders.mp3",
+   "bytes": 29222
   },
   "sit_tall": {
-   "text": "முதுகை நிமிர்த்தி வசதியாக உட்காருங்கள்."
+   "text": "முதுகை நிமிர்த்தி வசதியாக உட்காருங்கள்.",
+   "url": "/audio/cues/ta-IN/sit_tall.mp3",
+   "bytes": 17937
   },
   "level_shoulders": {
-   "text": "தோள்களைத் தளர்த்தி ஒரே உயரத்தில் வையுங்கள்."
+   "text": "தோள்களைத் தளர்த்தி ஒரே உயரத்தில் வையுங்கள்.",
+   "url": "/audio/cues/ta-IN/level_shoulders.mp3",
+   "bytes": 17310
   },
   "palms_together": {
-   "text": "நெஞ்சுக்கு முன் உள்ளங்கைகளைச் சேருங்கள்."
+   "text": "நெஞ்சுக்கு முன் உள்ளங்கைகளைச் சேருங்கள்.",
+   "url": "/audio/cues/ta-IN/palms_together.mp3",
+   "bytes": 14959
   },
   "relax_lower_shoulder": {
-   "text": "கீழே உள்ள தோளைக் காதிலிருந்து விலக்கித் தளர்த்துங்கள்."
+   "text": "கீழே உள்ள தோளைக் காதிலிருந்து விலக்கித் தளர்த்துங்கள்.",
+   "url": "/audio/cues/ta-IN/relax_lower_shoulder.mp3",
+   "bytes": 20915
   },
   "elbows_level": {
-   "text": "முழங்கைகளைத் தோள் உயரத்துக்குக் கொண்டு வாருங்கள்."
+   "text": "முழங்கைகளைத் தோள் உயரத்துக்குக் கொண்டு வாருங்கள்.",
+   "url": "/audio/cues/ta-IN/elbows_level.mp3",
+   "bytes": 16056
   },
   "bend_elbows": {
-   "text": "முழங்கைகளைச் செங்கோணத்தில் மடியுங்கள்."
+   "text": "முழங்கைகளைச் செங்கோணத்தில் மடியுங்கள்.",
+   "url": "/audio/cues/ta-IN/bend_elbows.mp3",
+   "bytes": 14489
   },
   "open_chest": {
-   "text": "மார்பை மெதுவாக விரியுங்கள்."
+   "text": "மார்பை மெதுவாக விரியுங்கள்.",
+   "url": "/audio/cues/ta-IN/open_chest.mp3",
+   "bytes": 10257
   },
   "affirmation": {
-   "text": "அப்படியே இருங்கள். நிதானமாக மூச்சு விடுங்கள்."
+   "text": "அப்படியே இருங்கள். நிதானமாக மூச்சு விடுங்கள்.",
+   "url": "/audio/cues/ta-IN/affirmation.mp3",
+   "bytes": 18250
   },
   "lift_left_arm": {
-   "text": "இடது கையை மெதுவாக இன்னும் கொஞ்சம் உயர்த்துங்கள்."
+   "text": "இடது கையை மெதுவாக இன்னும் கொஞ்சம் உயர்த்துங்கள்.",
+   "url": "/audio/cues/ta-IN/lift_left_arm.mp3",
+   "bytes": 19347
   },
   "lift_right_arm": {
-   "text": "வலது கையை மெதுவாக இன்னும் கொஞ்சம் உயர்த்துங்கள்."
+   "text": "வலது கையை மெதுவாக இன்னும் கொஞ்சம் உயர்த்துங்கள்.",
+   "url": "/audio/cues/ta-IN/lift_right_arm.mp3",
+   "bytes": 19818
   }
  },
  "kn-IN": {
   "step_into_view": {
-   "text": "ನಾನು ನಿಮ್ಮ ಸಂಪೂರ್ಣ ಭಂಗಿಯನ್ನು ನೋಡುವಂತೆ ಮುಂದೆ ಬನ್ನಿ."
+   "text": "ನಾನು ನಿಮ್ಮ ಸಂಪೂರ್ಣ ಭಂಗಿಯನ್ನು ನೋಡುವಂತೆ ಮುಂದೆ ಬನ್ನಿ.",
+   "url": "/audio/cues/kn-IN/step_into_view.mp3",
+   "bytes": 19974
   },
   "aligned": {
-   "text": "ಅದ್ಭುತವಾದ ಜೋಡಣೆ. ಹಾಗೆಯೇ ನಿಂತು ಉಸಿರಾಡಿ."
+   "text": "ಅದ್ಭುತವಾದ ಜೋಡಣೆ. ಹಾಗೆಯೇ ನಿಂತು ಉಸಿರಾಡಿ.",
+   "url": "/audio/cues/kn-IN/aligned.mp3",
+   "bytes": 21542
   },
   "adjust_knee": {
-   "text": "ನಿಮ್ಮ ಮುಂದಿನ ಮೊಣಕಾಲನ್ನು ಸ್ವಲ್ಪ ಹೆಚ್ಚು ಬಗ್ಗಿಸಿ."
+   "text": "ನಿಮ್ಮ ಮುಂದಿನ ಮೊಣಕಾಲನ್ನು ಸ್ವಲ್ಪ ಹೆಚ್ಚು ಬಗ್ಗಿಸಿ.",
+   "url": "/audio/cues/kn-IN/adjust_knee.mp3",
+   "bytes": 17623
   },
   "straighten_leg": {
-   "text": "ನಿಮ್ಮ ಹಿಂದಿನ ಕಾಲನ್ನು ನೇರಗೊಳಿಸಿ."
+   "text": "ನಿಮ್ಮ ಹಿಂದಿನ ಕಾಲನ್ನು ನೇರಗೊಳಿಸಿ.",
+   "url": "/audio/cues/kn-IN/straighten_leg.mp3",
+   "bytes": 12765
   },
   "relax_arms": {
-   "text": "ನಿಮ್ಮ ಕೈಗಳನ್ನು ಪಕ್ಕದಲ್ಲಿ ಸಡಿಲವಾಗಿಡಿ."
+   "text": "ನಿಮ್ಮ ಕೈಗಳನ್ನು ಪಕ್ಕದಲ್ಲಿ ಸಡಿಲವಾಗಿಡಿ.",
+   "url": "/audio/cues/kn-IN/relax_arms.mp3",
+   "bytes": 16683
   },
   "shoulder_height": {
-   "text": "ನಿಮ್ಮ ಕೈಗಳನ್ನು ಭುಜದ ಎತ್ತರಕ್ಕೆ ಚಾಚಿ."
+   "text": "ನಿಮ್ಮ ಕೈಗಳನ್ನು ಭುಜದ ಎತ್ತರಕ್ಕೆ ಚಾಚಿ.",
+   "url": "/audio/cues/kn-IN/shoulder_height.mp3",
+   "bytes": 14645
   },
   "reach_higher": {
-   "text": "ನಿಮ್ಮ ಕೈಗಳನ್ನು ಇನ್ನೂ ಮೇಲಕ್ಕೆತ್ತಿ."
+   "text": "ನಿಮ್ಮ ಕೈಗಳನ್ನು ಇನ್ನೂ ಮೇಲಕ್ಕೆತ್ತಿ.",
+   "url": "/audio/cues/kn-IN/reach_higher.mp3",
+   "bytes": 13705
   },
   "straighten_elbows": {
-   "text": "ನಿಮ್ಮ ಮೊಣಕೈಗಳನ್ನು ನೇರಗೊಳಿಸಿ."
+   "text": "ನಿಮ್ಮ ಮೊಣಕೈಗಳನ್ನು ನೇರಗೊಳಿಸಿ.",
+   "url": "/audio/cues/kn-IN/straighten_elbows.mp3",
+   "bytes": 12608
   },
   "lift_wrists": {
-   "text": "ನಿಮ್ಮ ಮಣಿಕಟ್ಟುಗಳನ್ನು ಭುಜಗಳಿಗಿಂತ ಮೇಲಕ್ಕೆತ್ತಿ."
+   "text": "ನಿಮ್ಮ ಮಣಿಕಟ್ಟುಗಳನ್ನು ಭುಜಗಳಿಗಿಂತ ಮೇಲಕ್ಕೆತ್ತಿ.",
+   "url": "/audio/cues/kn-IN/lift_wrists.mp3",
+   "bytes": 18407
   },
   "widen_stance": {
-   "text": "ನಿಮ್ಮ ಪಾದಗಳನ್ನು ಸ್ವಲ್ಪ ಅಗಲವಾಗಿಡಿ."
+   "text": "ನಿಮ್ಮ ಪಾದಗಳನ್ನು ಸ್ವಲ್ಪ ಅಗಲವಾಗಿಡಿ.",
+   "url": "/audio/cues/kn-IN/widen_stance.mp3",
+   "bytes": 11981
   },
   "adjust_torso": {
-   "text": "ನಿಮ್ಮ ದೇಹವನ್ನು ನೇರವಾಗಿ ಮತ್ತು ಸ್ಥಿರವಾಗಿಡಿ."
+   "text": "ನಿಮ್ಮ ದೇಹವನ್ನು ನೇರವಾಗಿ ಮತ್ತು ಸ್ಥಿರವಾಗಿಡಿ.",
+   "url": "/audio/cues/kn-IN/adjust_torso.mp3",
+   "bytes": 16369
   },
   "lean_left": {
-   "text": "ನಿಧಾನವಾಗಿ ನಿಮ್ಮ ಎಡಭಾಗಕ್ಕೆ ವಾಲಿಕೊಳ್ಳಿ."
+   "text": "ನಿಧಾನವಾಗಿ ನಿಮ್ಮ ಎಡಭಾಗಕ್ಕೆ ವಾಲಿಕೊಳ್ಳಿ.",
+   "url": "/audio/cues/kn-IN/lean_left.mp3",
+   "bytes": 13078
   },
   "lean_right": {
-   "text": "ನಿಧಾನವಾಗಿ ನಿಮ್ಮ ಬಲಭಾಗಕ್ಕೆ ವಾಲಿಕೊಳ್ಳಿ."
+   "text": "ನಿಧಾನವಾಗಿ ನಿಮ್ಮ ಬಲಭಾಗಕ್ಕೆ ವಾಲಿಕೊಳ್ಳಿ.",
+   "url": "/audio/cues/kn-IN/lean_right.mp3",
+   "bytes": 19504
   },
   "lift_left_foot": {
-   "text": "ನಿಮ್ಮ ಎಡ ಪಾದವನ್ನು ನಿಂತಿರುವ ಕಾಲಿನ ಮೇಲೆ ಎತ್ತಿ."
+   "text": "ನಿಮ್ಮ ಎಡ ಪಾದವನ್ನು ನಿಂತಿರುವ ಕಾಲಿನ ಮೇಲೆ ಎತ್ತಿ.",
+   "url": "/audio/cues/kn-IN/lift_left_foot.mp3",
+   "bytes": 17623
   },
   "lift_right_foot": {
-   "text": "ನಿಮ್ಮ ಬಲ ಪಾದವನ್ನು ನಿಂತಿರುವ ಕಾಲಿನ ಮೇಲೆ ಎತ್ತಿ."
+   "text": "ನಿಮ್ಮ ಬಲ ಪಾದವನ್ನು ನಿಂತಿರುವ ಕಾಲಿನ ಮೇಲೆ ಎತ್ತಿ.",
+   "url": "/audio/cues/kn-IN/lift_right_foot.mp3",
+   "bytes": 22482
   },
   "triangle_arms": {
-   "text": "ಒಂದು ಕೈಯನ್ನು ಕೆಳಕ್ಕೆ ಮತ್ತು ಇನ್ನೊಂದನ್ನು ಮೇಲಕ್ಕೆ ಚಾಚಿ."
+   "text": "ಒಂದು ಕೈಯನ್ನು ಕೆಳಕ್ಕೆ ಮತ್ತು ಇನ್ನೊಂದನ್ನು ಮೇಲಕ್ಕೆ ಚಾಚಿ.",
+   "url": "/audio/cues/kn-IN/triangle_arms.mp3",
+   "bytes": 21071
   },
   "switch_sides": {
-   "text": "ಚೆನ್ನಾಗಿದೆ. ಈಗ ಇನ್ನೊಂದು ಬದಿಗೆ ಬದಲಾಯಿಸಿ."
+   "text": "ಚೆನ್ನಾಗಿದೆ. ಈಗ ಇನ್ನೊಂದು ಬದಿಗೆ ಬದಲಾಯಿಸಿ.",
+   "url": "/audio/cues/kn-IN/switch_sides.mp3",
+   "bytes": 17780
   },
   "pose_complete": {
-   "text": "ಭಂಗಿ ಪೂರ್ಣಗೊಂಡಿದೆ. ಮುಂದಿನದಕ್ಕೆ ಹೋಗೋಣ."
+   "text": "ಭಂಗಿ ಪೂರ್ಣಗೊಂಡಿದೆ. ಮುಂದಿನದಕ್ಕೆ ಹೋಗೋಣ.",
+   "url": "/audio/cues/kn-IN/pose_complete.mp3",
+   "bytes": 14959
   },
   "session_complete": {
-   "text": "ಸೆಷನ್ ಪೂರ್ಣಗೊಂಡಿದೆ. ಬಹಳ ಚೆನ್ನಾಗಿದೆ, ಸ್ವಲ್ಪ ಹೊತ್ತು ವಿಶ್ರಾಂತಿ ಪಡೆಯಿರಿ."
+   "text": "ಸೆಷನ್ ಪೂರ್ಣಗೊಂಡಿದೆ. ಬಹಳ ಚೆನ್ನಾಗಿದೆ, ಸ್ವಲ್ಪ ಹೊತ್ತು ವಿಶ್ರಾಂತಿ ಪಡೆಯಿರಿ.",
+   "url": "/audio/cues/kn-IN/session_complete.mp3",
+   "bytes": 28595
   },
   "listening": {
-   "text": "ನಾನು ಕೇಳಿಸಿಕೊಳ್ಳುತ್ತಿದ್ದೇನೆ. ಮುಂದುವರಿಸಿ."
+   "text": "ನಾನು ಕೇಳಿಸಿಕೊಳ್ಳುತ್ತಿದ್ದೇನೆ. ಮುಂದುವರಿಸಿ.",
+   "url": "/audio/cues/kn-IN/listening.mp3",
+   "bytes": 13078
   },
   "ease_front_knee": {
-   "text": "ಮುಂದಿನ ಮೊಣಕಾಲನ್ನು ಸ್ವಲ್ಪ ನೇರಗೊಳಿಸಿ."
+   "text": "ಮುಂದಿನ ಮೊಣಕಾಲನ್ನು ಸ್ವಲ್ಪ ನೇರಗೊಳಿಸಿ.",
+   "url": "/audio/cues/kn-IN/ease_front_knee.mp3",
+   "bytes": 16996
   },
   "ease_left_knee": {
-   "text": "ಎಡ ಮೊಣಕಾಲನ್ನು ಸ್ವಲ್ಪ ನೇರಗೊಳಿಸಿ."
+   "text": "ಎಡ ಮೊಣಕಾಲನ್ನು ಸ್ವಲ್ಪ ನೇರಗೊಳಿಸಿ.",
+   "url": "/audio/cues/kn-IN/ease_left_knee.mp3",
+   "bytes": 11981
   },
   "ease_right_knee": {
-   "text": "ಬಲ ಮೊಣಕಾಲನ್ನು ಸ್ವಲ್ಪ ನೇರಗೊಳಿಸಿ."
+   "text": "ಬಲ ಮೊಣಕಾಲನ್ನು ಸ್ವಲ್ಪ ನೇರಗೊಳಿಸಿ.",
+   "url": "/audio/cues/kn-IN/ease_right_knee.mp3",
+   "bytes": 15116
   },
   "bend_left_knee": {
-   "text": "ಎಡ ಮೊಣಕಾಲನ್ನು ಇನ್ನೂ ಸ್ವಲ್ಪ ಬಗ್ಗಿಸಿ."
+   "text": "ಎಡ ಮೊಣಕಾಲನ್ನು ಇನ್ನೂ ಸ್ವಲ್ಪ ಬಗ್ಗಿಸಿ.",
+   "url": "/audio/cues/kn-IN/bend_left_knee.mp3",
+   "bytes": 16213
   },
   "bend_right_knee": {
-   "text": "ಬಲ ಮೊಣಕಾಲನ್ನು ಇನ್ನೂ ಸ್ವಲ್ಪ ಬಗ್ಗಿಸಿ."
+   "text": "ಬಲ ಮೊಣಕಾಲನ್ನು ಇನ್ನೂ ಸ್ವಲ್ಪ ಬಗ್ಗಿಸಿ.",
+   "url": "/audio/cues/kn-IN/bend_right_knee.mp3",
+   "bytes": 15272
   },
   "straighten_one_leg": {
-   "text": "ಕಾಲನ್ನು ನಿಧಾನವಾಗಿ ನೇರಗೊಳಿಸಿ."
+   "text": "ಕಾಲನ್ನು ನಿಧಾನವಾಗಿ ನೇರಗೊಳಿಸಿ.",
+   "url": "/audio/cues/kn-IN/straighten_one_leg.mp3",
+   "bytes": 12765
   },
   "limit_shoulders": {
-   "text": "ಕೈಗಳನ್ನು ಭುಜದ ಎತ್ತರದಲ್ಲಿ ಅಥವಾ ಅದಕ್ಕಿಂತ ಕೆಳಗೆ ಇಡಿ."
+   "text": "ಕೈಗಳನ್ನು ಭುಜದ ಎತ್ತರದಲ್ಲಿ ಅಥವಾ ಅದಕ್ಕಿಂತ ಕೆಳಗೆ ಇಡಿ.",
+   "url": "/audio/cues/kn-IN/limit_shoulders.mp3",
+   "bytes": 23893
   },
   "sit_tall": {
-   "text": "ಬೆನ್ನು ನೇರವಾಗಿಟ್ಟು ಆರಾಮವಾಗಿ ಕುಳಿತುಕೊಳ್ಳಿ."
+   "text": "ಬೆನ್ನು ನೇರವಾಗಿಟ್ಟು ಆರಾಮವಾಗಿ ಕುಳಿತುಕೊಳ್ಳಿ.",
+   "url": "/audio/cues/kn-IN/sit_tall.mp3",
+   "bytes": 18407
   },
   "level_shoulders": {
-   "text": "ಭುಜಗಳನ್ನು ಸಡಿಲಿಸಿ ಒಂದೇ ಎತ್ತರದಲ್ಲಿ ಇಡಿ."
+   "text": "ಭುಜಗಳನ್ನು ಸಡಿಲಿಸಿ ಒಂದೇ ಎತ್ತರದಲ್ಲಿ ಇಡಿ.",
+   "url": "/audio/cues/kn-IN/level_shoulders.mp3",
+   "bytes": 19034
   },
   "palms_together": {
-   "text": "ಎದೆಯ ಮುಂದೆ ಅಂಗೈಗಳನ್ನು ಜೋಡಿಸಿ."
+   "text": "ಎದೆಯ ಮುಂದೆ ಅಂಗೈಗಳನ್ನು ಜೋಡಿಸಿ.",
+   "url": "/audio/cues/kn-IN/palms_together.mp3",
+   "bytes": 11197
   },
   "relax_lower_shoulder": {
-   "text": "ಕೆಳಗಿನ ಭುಜವನ್ನು ಕಿವಿಯಿಂದ ದೂರವಿಟ್ಟು ಸಡಿಲಿಸಿ."
+   "text": "ಕೆಳಗಿನ ಭುಜವನ್ನು ಕಿವಿಯಿಂದ ದೂರವಿಟ್ಟು ಸಡಿಲಿಸಿ.",
+   "url": "/audio/cues/kn-IN/relax_lower_shoulder.mp3",
+   "bytes": 16840
   },
   "elbows_level": {
-   "text": "ಮೊಣಕೈಗಳನ್ನು ಭುಜದ ಎತ್ತರಕ್ಕೆ ತನ್ನಿ."
+   "text": "ಮೊಣಕೈಗಳನ್ನು ಭುಜದ ಎತ್ತರಕ್ಕೆ ತನ್ನಿ.",
+   "url": "/audio/cues/kn-IN/elbows_level.mp3",
+   "bytes": 16526
   },
   "bend_elbows": {
-   "text": "ಮೊಣಕೈಗಳನ್ನು ತೊಂಬತ್ತು ಡಿಗ್ರಿಗೆ ಮಡಚಿ."
+   "text": "ಮೊಣಕೈಗಳನ್ನು ತೊಂಬತ್ತು ಡಿಗ್ರಿಗೆ ಮಡಚಿ.",
+   "url": "/audio/cues/kn-IN/bend_elbows.mp3",
+   "bytes": 15116
   },
   "open_chest": {
-   "text": "ಎದೆಯನ್ನು ನಿಧಾನವಾಗಿ ಹಿಗ್ಗಿಸಿ."
+   "text": "ಎದೆಯನ್ನು ನಿಧಾನವಾಗಿ ಹಿಗ್ಗಿಸಿ.",
+   "url": "/audio/cues/kn-IN/open_chest.mp3",
+   "bytes": 11197
   },
   "affirmation": {
-   "text": "ಹೀಗೆಯೇ ಇರಿ. ಆರಾಮವಾಗಿ ಉಸಿರಾಡಿ."
+   "text": "ಹೀಗೆಯೇ ಇರಿ. ಆರಾಮವಾಗಿ ಉಸಿರಾಡಿ.",
+   "url": "/audio/cues/kn-IN/affirmation.mp3",
+   "bytes": 14175
   },
   "lift_left_arm": {
-   "text": "ಎಡಗೈಯನ್ನು ನಿಧಾನವಾಗಿ ಇನ್ನೂ ಸ್ವಲ್ಪ ಮೇಲಕ್ಕೆತ್ತಿ."
+   "text": "ಎಡಗೈಯನ್ನು ನಿಧಾನವಾಗಿ ಇನ್ನೂ ಸ್ವಲ್ಪ ಮೇಲಕ್ಕೆತ್ತಿ.",
+   "url": "/audio/cues/kn-IN/lift_left_arm.mp3",
+   "bytes": 17623
   },
   "lift_right_arm": {
-   "text": "ಬಲಗೈಯನ್ನು ನಿಧಾನವಾಗಿ ಇನ್ನೂ ಸ್ವಲ್ಪ ಮೇಲಕ್ಕೆತ್ತಿ."
+   "text": "ಬಲಗೈಯನ್ನು ನಿಧಾನವಾಗಿ ಇನ್ನೂ ಸ್ವಲ್ಪ ಮೇಲಕ್ಕೆತ್ತಿ.",
+   "url": "/audio/cues/kn-IN/lift_right_arm.mp3",
+   "bytes": 16526
   }
  },
  "ml-IN": {
   "step_into_view": {
-   "text": "നിങ്ങളുടെ മുഴുവൻ പോസും കാണാൻ പാകത്തിന് മുന്നോട്ട് വരൂ."
+   "text": "നിങ്ങളുടെ മുഴുവൻ പോസും കാണാൻ പാകത്തിന് മുന്നോട്ട് വരൂ.",
+   "url": "/audio/cues/ml-IN/step_into_view.mp3",
+   "bytes": 18564
   },
   "aligned": {
-   "text": "ഗംഭീരമായ അലൈൻമെന്റ്. അനങ്ങാതെ പിടിച്ച് ശ്വസിച്ചോളൂ."
+   "text": "ഗംഭീരമായ അലൈൻമെന്റ്. അനങ്ങാതെ പിടിച്ച് ശ്വസിച്ചോളൂ.",
+   "url": "/audio/cues/ml-IN/aligned.mp3",
+   "bytes": 19034
   },
   "adjust_knee": {
-   "text": "മുൻവശത്തെ കാൽമുട്ട് കുറച്ചുകൂടി വളക്കൂ."
+   "text": "മുൻവശത്തെ കാൽമുട്ട് കുറച്ചുകൂടി വളക്കൂ.",
+   "url": "/audio/cues/ml-IN/adjust_knee.mp3",
+   "bytes": 15429
   },
   "straighten_leg": {
-   "text": "പിൻവശത്തെ കാൽ നേരെയാക്കൂ."
+   "text": "പിൻവശത്തെ കാൽ നേരെയാക്കൂ.",
+   "url": "/audio/cues/ml-IN/straighten_leg.mp3",
+   "bytes": 11824
   },
   "relax_arms": {
-   "text": "കൈകൾ വശങ്ങളിൽ റിലാക്സ് ചെയ്തു വെക്കൂ."
+   "text": "കൈകൾ വശങ്ങളിൽ റിലാക്സ് ചെയ്തു വെക്കൂ.",
+   "url": "/audio/cues/ml-IN/relax_arms.mp3",
+   "bytes": 13235
   },
   "shoulder_height": {
-   "text": "കൈകൾ തോളിന്റെ ഉയരത്തിൽ പുറത്തേക്ക് നീട്ടൂ."
+   "text": "കൈകൾ തോളിന്റെ ഉയരത്തിൽ പുറത്തേക്ക് നീട്ടൂ.",
+   "url": "/audio/cues/ml-IN/shoulder_height.mp3",
+   "bytes": 13548
   },
   "reach_higher": {
-   "text": "കൈകൾ കുറച്ചുകൂടി മുകളിലേക്ക് ഉയർത്തൂ."
+   "text": "കൈകൾ കുറച്ചുകൂടി മുകളിലേക്ക് ഉയർത്തൂ.",
+   "url": "/audio/cues/ml-IN/reach_higher.mp3",
+   "bytes": 13391
   },
   "straighten_elbows": {
-   "text": "കൈമുട്ടുകൾ നേരെയാക്കൂ."
+   "text": "കൈമുട്ടുകൾ നേരെയാക്കൂ.",
+   "url": "/audio/cues/ml-IN/straighten_elbows.mp3",
+   "bytes": 9160
   },
   "lift_wrists": {
-   "text": "കൈത്തണ്ടകൾ തോളിന് മുകളിലേക്ക് ഉയർത്തൂ."
+   "text": "കൈത്തണ്ടകൾ തോളിന് മുകളിലേക്ക് ഉയർത്തൂ.",
+   "url": "/audio/cues/ml-IN/lift_wrists.mp3",
+   "bytes": 14645
   },
   "widen_stance": {
-   "text": "കാലുകൾ കുറച്ചുകൂടി അകത്തി വെക്കൂ."
+   "text": "കാലുകൾ കുറച്ചുകൂടി അകത്തി വെക്കൂ.",
+   "url": "/audio/cues/ml-IN/widen_stance.mp3",
+   "bytes": 10884
   },
   "adjust_torso": {
-   "text": "ശരീരത്തിന്റെ മുകൾഭാഗം നേരെയും അനങ്ങാതെയും വെക്കൂ."
+   "text": "ശരീരത്തിന്റെ മുകൾഭാഗം നേരെയും അനങ്ങാതെയും വെക്കൂ.",
+   "url": "/audio/cues/ml-IN/adjust_torso.mp3",
+   "bytes": 18407
   },
   "lean_left": {
-   "text": "പതുക്കെ ഇടതുവശത്തേക്ക് ചായൂ."
+   "text": "പതുക്കെ ഇടതുവശത്തേക്ക് ചായൂ.",
+   "url": "/audio/cues/ml-IN/lean_left.mp3",
+   "bytes": 11354
   },
   "lean_right": {
-   "text": "പതുക്കെ വലതുവശത്തേക്ക് ചായൂ."
+   "text": "പതുക്കെ വലതുവശത്തേക്ക് ചായൂ.",
+   "url": "/audio/cues/ml-IN/lean_right.mp3",
+   "bytes": 9943
   },
   "lift_left_foot": {
-   "text": "ഇടതു കാൽ നിലത്തുറച്ചു നിൽക്കുന്ന കാലിന്മേൽ വെക്കൂ."
+   "text": "ഇടതു കാൽ നിലത്തുറച്ചു നിൽക്കുന്ന കാലിന്മേൽ വെക്കൂ.",
+   "url": "/audio/cues/ml-IN/lift_left_foot.mp3",
+   "bytes": 17310
   },
   "lift_right_foot": {
-   "text": "വലതു കാൽ നിലത്തുറച്ചു നിൽക്കുന്ന കാലിന്മേൽ വെക്കൂ."
+   "text": "വലതു കാൽ നിലത്തുറച്ചു നിൽക്കുന്ന കാലിന്മേൽ വെക്കൂ.",
+   "url": "/audio/cues/ml-IN/lift_right_foot.mp3",
+   "bytes": 19034
   },
   "triangle_arms": {
-   "text": "ഒരു കൈ താഴേക്കും മറ്റേ കൈ മുകളിലേക്കും നീട്ടൂ."
+   "text": "ഒരു കൈ താഴേക്കും മറ്റേ കൈ മുകളിലേക്കും നീട്ടൂ.",
+   "url": "/audio/cues/ml-IN/triangle_arms.mp3",
+   "bytes": 17623
   },
   "switch_sides": {
-   "text": "കൊള്ളാം. ഇനി മറുവശത്തേക്കും ചെയ്യാം."
+   "text": "കൊള്ളാം. ഇനി മറുവശത്തേക്കും ചെയ്യാം.",
+   "url": "/audio/cues/ml-IN/switch_sides.mp3",
+   "bytes": 14489
   },
   "pose_complete": {
-   "text": "പോസ് പൂർത്തിയായി. ഇനി അടുത്തതിലേക്ക് പോകാം."
+   "text": "പോസ് പൂർത്തിയായി. ഇനി അടുത്തതിലേക്ക് പോകാം.",
+   "url": "/audio/cues/ml-IN/pose_complete.mp3",
+   "bytes": 15742
   },
   "session_complete": {
-   "text": "സെഷൻ പൂർത്തിയായി. നന്നായി ചെയ്തു, ഒന്ന് വിശ്രമിക്കൂ."
+   "text": "സെഷൻ പൂർത്തിയായി. നന്നായി ചെയ്തു, ഒന്ന് വിശ്രമിക്കൂ.",
+   "url": "/audio/cues/ml-IN/session_complete.mp3",
+   "bytes": 18094
   },
   "listening": {
-   "text": "ഞാൻ ശ്രദ്ധിക്കുന്നുണ്ട്. തുടങ്ങാം."
+   "text": "ഞാൻ ശ്രദ്ധിക്കുന്നുണ്ട്. തുടങ്ങാം.",
+   "url": "/audio/cues/ml-IN/listening.mp3",
+   "bytes": 12451
   },
   "ease_front_knee": {
-   "text": "മുൻവശത്തെ കാൽമുട്ട് അല്പം നേരെയാക്കൂ."
+   "text": "മുൻവശത്തെ കാൽമുട്ട് അല്പം നേരെയാക്കൂ.",
+   "url": "/audio/cues/ml-IN/ease_front_knee.mp3",
+   "bytes": 15116
   },
   "ease_left_knee": {
-   "text": "ഇടത് കാൽമുട്ട് അല്പം നേരെയാക്കൂ."
+   "text": "ഇടത് കാൽമുട്ട് അല്പം നേരെയാക്കൂ.",
+   "url": "/audio/cues/ml-IN/ease_left_knee.mp3",
+   "bytes": 12451
   },
   "ease_right_knee": {
-   "text": "വലത് കാൽമുട്ട് അല്പം നേരെയാക്കൂ."
+   "text": "വലത് കാൽമുട്ട് അല്പം നേരെയാക്കൂ.",
+   "url": "/audio/cues/ml-IN/ease_right_knee.mp3",
+   "bytes": 14489
   },
   "bend_left_knee": {
-   "text": "ഇടത് കാൽമുട്ട് കുറച്ചുകൂടി വളയ്ക്കൂ."
+   "text": "ഇടത് കാൽമുട്ട് കുറച്ചുകൂടി വളയ്ക്കൂ.",
+   "url": "/audio/cues/ml-IN/bend_left_knee.mp3",
+   "bytes": 11981
   },
   "bend_right_knee": {
-   "text": "വലത് കാൽമുട്ട് കുറച്ചുകൂടി വളയ്ക്കൂ."
+   "text": "വലത് കാൽമുട്ട് കുറച്ചുകൂടി വളയ്ക്കൂ.",
+   "url": "/audio/cues/ml-IN/bend_right_knee.mp3",
+   "bytes": 12765
   },
   "straighten_one_leg": {
-   "text": "കാൽ പതുക്കെ നേരെയാക്കൂ."
+   "text": "കാൽ പതുക്കെ നേരെയാക്കൂ.",
+   "url": "/audio/cues/ml-IN/straighten_one_leg.mp3",
+   "bytes": 9473
   },
   "limit_shoulders": {
-   "text": "കൈകൾ തോളിന്റെ ഉയരത്തിലോ അതിനു താഴെയോ വയ്ക്കൂ."
+   "text": "കൈകൾ തോളിന്റെ ഉയരത്തിലോ അതിനു താഴെയോ വയ്ക്കൂ.",
+   "url": "/audio/cues/ml-IN/limit_shoulders.mp3",
+   "bytes": 19974
   },
   "sit_tall": {
-   "text": "മുതുക് നിവർത്തി സുഖമായി ഇരിക്കൂ."
+   "text": "മുതുക് നിവർത്തി സുഖമായി ഇരിക്കൂ.",
+   "url": "/audio/cues/ml-IN/sit_tall.mp3",
+   "bytes": 13078
   },
   "level_shoulders": {
-   "text": "തോളുകൾ അയച്ച് ഒരേ ഉയരത്തിൽ വയ്ക്കൂ."
+   "text": "തോളുകൾ അയച്ച് ഒരേ ഉയരത്തിൽ വയ്ക്കൂ.",
+   "url": "/audio/cues/ml-IN/level_shoulders.mp3",
+   "bytes": 14018
   },
   "palms_together": {
-   "text": "നെഞ്ചിനു മുന്നിൽ കൈപ്പത്തികൾ ചേർത്തുവയ്ക്കൂ."
+   "text": "നെഞ്ചിനു മുന്നിൽ കൈപ്പത്തികൾ ചേർത്തുവയ്ക്കൂ.",
+   "url": "/audio/cues/ml-IN/palms_together.mp3",
+   "bytes": 15429
   },
   "relax_lower_shoulder": {
-   "text": "താഴെയുള്ള തോൾ ചെവിയിൽ നിന്ന് അകറ്റി അയച്ചിടൂ."
+   "text": "താഴെയുള്ള തോൾ ചെവിയിൽ നിന്ന് അകറ്റി അയച്ചിടൂ.",
+   "url": "/audio/cues/ml-IN/relax_lower_shoulder.mp3",
+   "bytes": 16683
   },
   "elbows_level": {
-   "text": "കൈമുട്ടുകൾ തോളിന്റെ ഉയരത്തിൽ കൊണ്ടുവരൂ."
+   "text": "കൈമുട്ടുകൾ തോളിന്റെ ഉയരത്തിൽ കൊണ്ടുവരൂ.",
+   "url": "/audio/cues/ml-IN/elbows_level.mp3",
+   "bytes": 14489
   },
   "bend_elbows": {
-   "text": "കൈമുട്ടുകൾ തൊണ്ണൂറ് ഡിഗ്രിയിൽ മടക്കൂ."
+   "text": "കൈമുട്ടുകൾ തൊണ്ണൂറ് ഡിഗ്രിയിൽ മടക്കൂ.",
+   "url": "/audio/cues/ml-IN/bend_elbows.mp3",
+   "bytes": 14645
   },
   "open_chest": {
-   "text": "നെഞ്ച് മെല്ലെ വിരിച്ചുപിടിക്കൂ."
+   "text": "നെഞ്ച് മെല്ലെ വിരിച്ചുപിടിക്കൂ.",
+   "url": "/audio/cues/ml-IN/open_chest.mp3",
+   "bytes": 11824
   },
   "affirmation": {
-   "text": "അങ്ങനെ തന്നെ. ശാന്തമായി ശ്വാസമെടുക്കൂ."
+   "text": "അങ്ങനെ തന്നെ. ശാന്തമായി ശ്വാസമെടുക്കൂ.",
+   "url": "/audio/cues/ml-IN/affirmation.mp3",
+   "bytes": 16056
   },
   "lift_left_arm": {
-   "text": "ഇടത് കൈ മെല്ലെ അല്പം കൂടി ഉയർത്തൂ."
+   "text": "ഇടത് കൈ മെല്ലെ അല്പം കൂടി ഉയർത്തൂ.",
+   "url": "/audio/cues/ml-IN/lift_left_arm.mp3",
+   "bytes": 15116
   },
   "lift_right_arm": {
-   "text": "വലത് കൈ മെല്ലെ അല്പം കൂടി ഉയർത്തൂ."
+   "text": "വലത് കൈ മെല്ലെ അല്പം കൂടി ഉയർത്തൂ.",
+   "url": "/audio/cues/ml-IN/lift_right_arm.mp3",
+   "bytes": 16840
   }
  },
  "bn-IN": {
   "step_into_view": {
-   "text": "সামনে এগিয়ে আসুন যাতে আমি আপনার পুরো পোজটা দেখতে পারি।"
+   "text": "সামনে এগিয়ে আসুন যাতে আমি আপনার পুরো পোজটা দেখতে পারি।",
+   "url": "/audio/cues/bn-IN/step_into_view.mp3",
+   "bytes": 27184
   },
   "aligned": {
-   "text": "দারুণ অ্যালাইনমেন্ট। স্থির থাকুন আর শ্বাস নিন।"
+   "text": "দারুণ অ্যালাইনমেন্ট। স্থির থাকুন আর শ্বাস নিন।",
+   "url": "/audio/cues/bn-IN/aligned.mp3",
+   "bytes": 25460
   },
   "adjust_knee": {
-   "text": "সামনের হাঁটুটা আরেকটু বেশি ভাঁজ করুন।"
+   "text": "সামনের হাঁটুটা আরেকটু বেশি ভাঁজ করুন।",
+   "url": "/audio/cues/bn-IN/adjust_knee.mp3",
+   "bytes": 18877
   },
   "straighten_leg": {
-   "text": "পেছনের পা সোজা করুন।"
+   "text": "পেছনের পা সোজা করুন।",
+   "url": "/audio/cues/bn-IN/straighten_leg.mp3",
+   "bytes": 13078
   },
   "relax_arms": {
-   "text": "দুই হাত শরীরের পাশে রিল্যাক্স করে রাখুন।"
+   "text": "দুই হাত শরীরের পাশে রিল্যাক্স করে রাখুন।",
+   "url": "/audio/cues/bn-IN/relax_arms.mp3",
+   "bytes": 16369
   },
   "shoulder_height": {
-   "text": "দুই হাত কাঁধের উচ্চতায় ছড়িয়ে দিন।"
+   "text": "দুই হাত কাঁধের উচ্চতায় ছড়িয়ে দিন।",
+   "url": "/audio/cues/bn-IN/shoulder_height.mp3",
+   "bytes": 13391
   },
   "reach_higher": {
-   "text": "হাত দুটো আরও ওপরের দিকে তুলুন।"
+   "text": "হাত দুটো আরও ওপরের দিকে তুলুন।",
+   "url": "/audio/cues/bn-IN/reach_higher.mp3",
+   "bytes": 13705
   },
   "straighten_elbows": {
-   "text": "কনুই দুটো সোজা করুন।"
+   "text": "কনুই দুটো সোজা করুন।",
+   "url": "/audio/cues/bn-IN/straighten_elbows.mp3",
+   "bytes": 8376
   },
   "lift_wrists": {
-   "text": "কবজি দুটো কাঁধের ওপরের দিকে তুলুন।"
+   "text": "কবজি দুটো কাঁধের ওপরের দিকে তুলুন।",
+   "url": "/audio/cues/bn-IN/lift_wrists.mp3",
+   "bytes": 14959
   },
   "widen_stance": {
-   "text": "পায়ের ফাঁকটা আরেকটু বাড়িয়ে দিন।"
+   "text": "পায়ের ফাঁকটা আরেকটু বাড়িয়ে দিন।",
+   "url": "/audio/cues/bn-IN/widen_stance.mp3",
+   "bytes": 14018
   },
   "adjust_torso": {
-   "text": "শরীরটা সোজা এবং স্থির রাখুন।"
+   "text": "শরীরটা সোজা এবং স্থির রাখুন।",
+   "url": "/audio/cues/bn-IN/adjust_torso.mp3",
+   "bytes": 14959
   },
   "lean_left": {
-   "text": "ধীরে ধীরে বাঁ দিকে ঝুঁকে যান।"
+   "text": "ধীরে ধীরে বাঁ দিকে ঝুঁকে যান।",
+   "url": "/audio/cues/bn-IN/lean_left.mp3",
+   "bytes": 13235
   },
   "lean_right": {
-   "text": "ধীরে ধীরে ডান দিকে ঝুঁকে যান।"
+   "text": "ধীরে ধীরে ডান দিকে ঝুঁকে যান।",
+   "url": "/audio/cues/bn-IN/lean_right.mp3",
+   "bytes": 11981
   },
   "lift_left_foot": {
-   "text": "বাম পা-টা দাঁড়ানো পায়ের ওপর তুলে নিন।"
+   "text": "বাম পা-টা দাঁড়ানো পায়ের ওপর তুলে নিন।",
+   "url": "/audio/cues/bn-IN/lift_left_foot.mp3",
+   "bytes": 19974
   },
   "lift_right_foot": {
-   "text": "ডান পা-টা দাঁড়ানো পায়ের ওপর তুলে নিন।"
+   "text": "ডান পা-টা দাঁড়ানো পায়ের ওপর তুলে নিন।",
+   "url": "/audio/cues/bn-IN/lift_right_foot.mp3",
+   "bytes": 14175
   },
   "triangle_arms": {
-   "text": "এক হাত নিচের দিকে এবং অন্য হাত ওপরের দিকে প্রসারিত করুন।"
+   "text": "এক হাত নিচের দিকে এবং অন্য হাত ওপরের দিকে প্রসারিত করুন।",
+   "url": "/audio/cues/bn-IN/triangle_arms.mp3",
+   "bytes": 28125
   },
   "switch_sides": {
-   "text": "খুব সুন্দর। এবার অন্য দিকে করুন।"
+   "text": "খুব সুন্দর। এবার অন্য দিকে করুন।",
+   "url": "/audio/cues/bn-IN/switch_sides.mp3",
+   "bytes": 17310
   },
   "pose_complete": {
-   "text": "পোজ শেষ। চলুন পরেরটায় যাই।"
+   "text": "পোজ শেষ। চলুন পরেরটায় যাই।",
+   "url": "/audio/cues/bn-IN/pose_complete.mp3",
+   "bytes": 14802
   },
   "session_complete": {
-   "text": "সেশন শেষ। দারুণ করেছেন, একটু বিশ্রাম নিন।"
+   "text": "সেশন শেষ। দারুণ করেছেন, একটু বিশ্রাম নিন।",
+   "url": "/audio/cues/bn-IN/session_complete.mp3",
+   "bytes": 24206
   },
   "listening": {
-   "text": "আমি শুনছি। বলুন।"
+   "text": "আমি শুনছি। বলুন।",
+   "url": "/audio/cues/bn-IN/listening.mp3",
+   "bytes": 12138
   },
   "ease_front_knee": {
-   "text": "সামনের হাঁটুটা একটু সোজা করুন।"
+   "text": "সামনের হাঁটুটা একটু সোজা করুন।",
+   "url": "/audio/cues/bn-IN/ease_front_knee.mp3",
+   "bytes": 14175
   },
   "ease_left_knee": {
-   "text": "বাঁ হাঁটুটা একটু সোজা করুন।"
+   "text": "বাঁ হাঁটুটা একটু সোজা করুন।",
+   "url": "/audio/cues/bn-IN/ease_left_knee.mp3",
+   "bytes": 14489
   },
   "ease_right_knee": {
-   "text": "ডান হাঁটুটা একটু সোজা করুন।"
+   "text": "ডান হাঁটুটা একটু সোজা করুন।",
+   "url": "/audio/cues/bn-IN/ease_right_knee.mp3",
+   "bytes": 16056
   },
   "bend_left_knee": {
-   "text": "বাঁ হাঁটুটা আরেকটু ভাঁজ করুন।"
+   "text": "বাঁ হাঁটুটা আরেকটু ভাঁজ করুন।",
+   "url": "/audio/cues/bn-IN/bend_left_knee.mp3",
+   "bytes": 13548
   },
   "bend_right_knee": {
-   "text": "ডান হাঁটুটা আরেকটু ভাঁজ করুন।"
+   "text": "ডান হাঁটুটা আরেকটু ভাঁজ করুন।",
+   "url": "/audio/cues/bn-IN/bend_right_knee.mp3",
+   "bytes": 13391
   },
   "straighten_one_leg": {
-   "text": "ধীরে ধীরে পা সোজা করুন।"
+   "text": "ধীরে ধীরে পা সোজা করুন।",
+   "url": "/audio/cues/bn-IN/straighten_one_leg.mp3",
+   "bytes": 10727
   },
   "limit_shoulders": {
-   "text": "হাত কাঁধের উচ্চতায় বা তার নিচে রাখুন।"
+   "text": "হাত কাঁধের উচ্চতায় বা তার নিচে রাখুন।",
+   "url": "/audio/cues/bn-IN/limit_shoulders.mp3",
+   "bytes": 22169
   },
   "sit_tall": {
-   "text": "পিঠ সোজা করে আরাম করে বসুন।"
+   "text": "পিঠ সোজা করে আরাম করে বসুন।",
+   "url": "/audio/cues/bn-IN/sit_tall.mp3",
+   "bytes": 15742
   },
   "level_shoulders": {
-   "text": "কাঁধ দুটো আলগা করে সমান রাখুন।"
+   "text": "কাঁধ দুটো আলগা করে সমান রাখুন।",
+   "url": "/audio/cues/bn-IN/level_shoulders.mp3",
+   "bytes": 15116
   },
   "palms_together": {
-   "text": "বুকের সামনে দুই হাতের তালু মেলান।"
+   "text": "বুকের সামনে দুই হাতের তালু মেলান।",
+   "url": "/audio/cues/bn-IN/palms_together.mp3",
+   "bytes": 17937
   },
   "relax_lower_shoulder": {
-   "text": "নিচের কাঁধটা কান থেকে দূরে রেখে আলগা করুন।"
+   "text": "নিচের কাঁধটা কান থেকে দূরে রেখে আলগা করুন।",
+   "url": "/audio/cues/bn-IN/relax_lower_shoulder.mp3",
+   "bytes": 22012
   },
   "elbows_level": {
-   "text": "কনুই দুটো কাঁধের সমান উচ্চতায় আনুন।"
+   "text": "কনুই দুটো কাঁধের সমান উচ্চতায় আনুন।",
+   "url": "/audio/cues/bn-IN/elbows_level.mp3",
+   "bytes": 15742
   },
   "bend_elbows": {
-   "text": "কনুই দুটো সমকোণে ভাঁজ করুন।"
+   "text": "কনুই দুটো সমকোণে ভাঁজ করুন।",
+   "url": "/audio/cues/bn-IN/bend_elbows.mp3",
+   "bytes": 16369
   },
   "open_chest": {
-   "text": "আলতো করে বুক প্রসারিত করুন।"
+   "text": "আলতো করে বুক প্রসারিত করুন।",
+   "url": "/audio/cues/bn-IN/open_chest.mp3",
+   "bytes": 15586
   },
   "affirmation": {
-   "text": "এই তো। স্থির থেকে ধীরে শ্বাস নিন।"
+   "text": "এই তো। স্থির থেকে ধীরে শ্বাস নিন।",
+   "url": "/audio/cues/bn-IN/affirmation.mp3",
+   "bytes": 19504
   },
   "lift_left_arm": {
-   "text": "বাঁ হাতটা ধীরে আরেকটু তুলুন।"
+   "text": "বাঁ হাতটা ধীরে আরেকটু তুলুন।",
+   "url": "/audio/cues/bn-IN/lift_left_arm.mp3",
+   "bytes": 17153
   },
   "lift_right_arm": {
-   "text": "ডান হাতটা ধীরে আরেকটু তুলুন।"
+   "text": "ডান হাতটা ধীরে আরেকটু তুলুন।",
+   "url": "/audio/cues/bn-IN/lift_right_arm.mp3",
+   "bytes": 19504
   }
  },
  "mr-IN": {
   "step_into_view": {
-   "text": "माझ्या दृष्टीक्षेपात या म्हणजे मला तुमचा संपूर्ण पोझ पाहता येईल."
+   "text": "माझ्या दृष्टीक्षेपात या म्हणजे मला तुमचा संपूर्ण पोझ पाहता येईल.",
+   "url": "/audio/cues/mr-IN/step_into_view.mp3",
+   "bytes": 22639
   },
   "aligned": {
-   "text": "खूप छान अलाइनमेंट. स्थिर राहा आणि श्वास घ्या."
+   "text": "खूप छान अलाइनमेंट. स्थिर राहा आणि श्वास घ्या.",
+   "url": "/audio/cues/mr-IN/aligned.mp3",
+   "bytes": 20915
   },
   "adjust_knee": {
-   "text": "तुमचं पुढचं गुडघं थोडं जास्त वाकवा."
+   "text": "तुमचं पुढचं गुडघं थोडं जास्त वाकवा.",
+   "url": "/audio/cues/mr-IN/adjust_knee.mp3",
+   "bytes": 13391
   },
   "straighten_leg": {
-   "text": "तुमचा मागचा पाय सरळ करा."
+   "text": "तुमचा मागचा पाय सरळ करा.",
+   "url": "/audio/cues/mr-IN/straighten_leg.mp3",
+   "bytes": 13235
   },
   "relax_arms": {
-   "text": "तुमचे हात बाजूला सैल सोडा."
+   "text": "तुमचे हात बाजूला सैल सोडा.",
+   "url": "/audio/cues/mr-IN/relax_arms.mp3",
+   "bytes": 10570
   },
   "shoulder_height": {
-   "text": "तुमचे हात खांद्याच्या उंचीपर्यंत बाहेर पसरा."
+   "text": "तुमचे हात खांद्याच्या उंचीपर्यंत बाहेर पसरा.",
+   "url": "/audio/cues/mr-IN/shoulder_height.mp3",
+   "bytes": 18250
   },
   "reach_higher": {
-   "text": "तुमचे हात आणखी वर घ्या."
+   "text": "तुमचे हात आणखी वर घ्या.",
+   "url": "/audio/cues/mr-IN/reach_higher.mp3",
+   "bytes": 10727
   },
   "straighten_elbows": {
-   "text": "तुमचे कोपर सरळ करा."
+   "text": "तुमचे कोपर सरळ करा.",
+   "url": "/audio/cues/mr-IN/straighten_elbows.mp3",
+   "bytes": 11981
   },
   "lift_wrists": {
-   "text": "तुमचे मनगट खांद्यांच्या वर उचला."
+   "text": "तुमचे मनगट खांद्यांच्या वर उचला.",
+   "url": "/audio/cues/mr-IN/lift_wrists.mp3",
+   "bytes": 12294
   },
   "widen_stance": {
-   "text": "तुमचे पाय थोडे अधिक रुंद ठेवा."
+   "text": "तुमचे पाय थोडे अधिक रुंद ठेवा.",
+   "url": "/audio/cues/mr-IN/widen_stance.mp3",
+   "bytes": 12765
   },
   "adjust_torso": {
-   "text": "तुमचा धड सरळ आणि स्थिर ठेवा."
+   "text": "तुमचा धड सरळ आणि स्थिर ठेवा.",
+   "url": "/audio/cues/mr-IN/adjust_torso.mp3",
+   "bytes": 14332
   },
   "lean_left": {
-   "text": "हळूवारपणे डावीकडे झुका."
+   "text": "हळूवारपणे डावीकडे झुका.",
+   "url": "/audio/cues/mr-IN/lean_left.mp3",
+   "bytes": 9943
   },
   "lean_right": {
-   "text": "हळूवारपणे उजवीकडे झुका."
+   "text": "हळूवारपणे उजवीकडे झुका.",
+   "url": "/audio/cues/mr-IN/lean_right.mp3",
+   "bytes": 11197
   },
   "lift_left_foot": {
-   "text": "तुमचा डावा पाय उभ्या पायावर घ्या."
+   "text": "तुमचा डावा पाय उभ्या पायावर घ्या.",
+   "url": "/audio/cues/mr-IN/lift_left_foot.mp3",
+   "bytes": 14332
   },
   "lift_right_foot": {
-   "text": "तुमचा उजवा पाय उभ्या पायावर घ्या."
+   "text": "तुमचा उजवा पाय उभ्या पायावर घ्या.",
+   "url": "/audio/cues/mr-IN/lift_right_foot.mp3",
+   "bytes": 15742
   },
   "triangle_arms": {
-   "text": "एक हात खाली आणि दुसरा वर घ्या."
+   "text": "एक हात खाली आणि दुसरा वर घ्या.",
+   "url": "/audio/cues/mr-IN/triangle_arms.mp3",
+   "bytes": 13391
   },
   "switch_sides": {
-   "text": "छान. आता दुसऱ्या बाजूने करा."
+   "text": "छान. आता दुसऱ्या बाजूने करा.",
+   "url": "/audio/cues/mr-IN/switch_sides.mp3",
+   "bytes": 14332
   },
   "pose_complete": {
-   "text": "पोझ पूर्ण झाली. चला पुढच्या पोझकडे वळूया."
+   "text": "पोझ पूर्ण झाली. चला पुढच्या पोझकडे वळूया.",
+   "url": "/audio/cues/mr-IN/pose_complete.mp3",
+   "bytes": 20445
   },
   "session_complete": {
-   "text": "सेशन पूर्ण झालं. खूप छान, आता थोडा वेळ विश्रांती घ्या."
+   "text": "सेशन पूर्ण झालं. खूप छान, आता थोडा वेळ विश्रांती घ्या.",
+   "url": "/audio/cues/mr-IN/session_complete.mp3",
+   "bytes": 23422
   },
   "listening": {
-   "text": "मी ऐकत आहे. सांगा पुढे."
+   "text": "मी ऐकत आहे. सांगा पुढे.",
+   "url": "/audio/cues/mr-IN/listening.mp3",
+   "bytes": 12765
   },
   "ease_front_knee": {
-   "text": "पुढचा गुडघा थोडा सरळ करा."
+   "text": "पुढचा गुडघा थोडा सरळ करा.",
+   "url": "/audio/cues/mr-IN/ease_front_knee.mp3",
+   "bytes": 10414
   },
   "ease_left_knee": {
-   "text": "डावा गुडघा थोडा सरळ करा."
+   "text": "डावा गुडघा थोडा सरळ करा.",
+   "url": "/audio/cues/mr-IN/ease_left_knee.mp3",
+   "bytes": 10570
   },
   "ease_right_knee": {
-   "text": "उजवा गुडघा थोडा सरळ करा."
+   "text": "उजवा गुडघा थोडा सरळ करा.",
+   "url": "/audio/cues/mr-IN/ease_right_knee.mp3",
+   "bytes": 11040
   },
   "bend_left_knee": {
-   "text": "डावा गुडघा आणखी थोडा वाकवा."
+   "text": "डावा गुडघा आणखी थोडा वाकवा.",
+   "url": "/audio/cues/mr-IN/bend_left_knee.mp3",
+   "bytes": 13391
   },
   "bend_right_knee": {
-   "text": "उजवा गुडघा आणखी थोडा वाकवा."
+   "text": "उजवा गुडघा आणखी थोडा वाकवा.",
+   "url": "/audio/cues/mr-IN/bend_right_knee.mp3",
+   "bytes": 13235
   },
   "straighten_one_leg": {
-   "text": "पाय हळूच सरळ करा."
+   "text": "पाय हळूच सरळ करा.",
+   "url": "/audio/cues/mr-IN/straighten_one_leg.mp3",
+   "bytes": 8689
   },
   "limit_shoulders": {
-   "text": "हात खांद्याच्या उंचीवर किंवा त्याखाली ठेवा."
+   "text": "हात खांद्याच्या उंचीवर किंवा त्याखाली ठेवा.",
+   "url": "/audio/cues/mr-IN/limit_shoulders.mp3",
+   "bytes": 16683
   },
   "sit_tall": {
-   "text": "पाठ सरळ ठेवून आरामात बसा."
+   "text": "पाठ सरळ ठेवून आरामात बसा.",
+   "url": "/audio/cues/mr-IN/sit_tall.mp3",
+   "bytes": 11824
   },
   "level_shoulders": {
-   "text": "खांदे सैल सोडा आणि समांतर ठेवा."
+   "text": "खांदे सैल सोडा आणि समांतर ठेवा.",
+   "url": "/audio/cues/mr-IN/level_shoulders.mp3",
+   "bytes": 14489
   },
   "palms_together": {
-   "text": "छातीसमोर दोन्ही तळवे जोडा."
+   "text": "छातीसमोर दोन्ही तळवे जोडा.",
+   "url": "/audio/cues/mr-IN/palms_together.mp3",
+   "bytes": 15586
   },
   "relax_lower_shoulder": {
-   "text": "खालचा खांदा कानापासून दूर ठेवून सैल सोडा."
+   "text": "खालचा खांदा कानापासून दूर ठेवून सैल सोडा.",
+   "url": "/audio/cues/mr-IN/relax_lower_shoulder.mp3",
+   "bytes": 23422
   },
   "elbows_level": {
-   "text": "कोपर खांद्यांच्या उंचीवर आणा."
+   "text": "कोपर खांद्यांच्या उंचीवर आणा.",
+   "url": "/audio/cues/mr-IN/elbows_level.mp3",
+   "bytes": 12765
   },
   "bend_elbows": {
-   "text": "कोपर काटकोनात वाकवा."
+   "text": "कोपर काटकोनात वाकवा.",
+   "url": "/audio/cues/mr-IN/bend_elbows.mp3",
+   "bytes": 11667
   },
   "open_chest": {
-   "text": "छाती हलकेच मोकळी करा."
+   "text": "छाती हलकेच मोकळी करा.",
+   "url": "/audio/cues/mr-IN/open_chest.mp3",
+   "bytes": 10257
   },
   "affirmation": {
-   "text": "अगदी बरोबर. शांतपणे श्वास घ्या."
+   "text": "अगदी बरोबर. शांतपणे श्वास घ्या.",
+   "url": "/audio/cues/mr-IN/affirmation.mp3",
+   "bytes": 15742
   },
   "lift_left_arm": {
-   "text": "डावा हात हळूच आणखी थोडा वर घ्या."
+   "text": "डावा हात हळूच आणखी थोडा वर घ्या.",
+   "url": "/audio/cues/mr-IN/lift_left_arm.mp3",
+   "bytes": 14175
   },
   "lift_right_arm": {
-   "text": "उजवा हात हळूच आणखी थोडा वर घ्या."
+   "text": "उजवा हात हळूच आणखी थोडा वर घ्या.",
+   "url": "/audio/cues/mr-IN/lift_right_arm.mp3",
+   "bytes": 15272
   }
  },
  "gu-IN": {
   "step_into_view": {
-   "text": "તમારા આખા પોઝને જોવા માટે સામે આવો."
+   "text": "તમારા આખા પોઝને જોવા માટે સામે આવો.",
+   "url": "/audio/cues/gu-IN/step_into_view.mp3",
+   "bytes": 18564
   },
   "aligned": {
-   "text": "ખૂબ સરસ ગોઠવણ. સ્થિર રહો અને શ્વાસ લો."
+   "text": "ખૂબ સરસ ગોઠવણ. સ્થિર રહો અને શ્વાસ લો.",
+   "url": "/audio/cues/gu-IN/aligned.mp3",
+   "bytes": 30946
   },
   "adjust_knee": {
-   "text": "તમારા આગળના ઘૂંટણને થોડો વધુ વાળો."
+   "text": "તમારા આગળના ઘૂંટણને થોડો વધુ વાળો.",
+   "url": "/audio/cues/gu-IN/adjust_knee.mp3",
+   "bytes": 19347
   },
   "straighten_leg": {
-   "text": "તમારા પાછળના પગને સીધો કરો."
+   "text": "તમારા પાછળના પગને સીધો કરો.",
+   "url": "/audio/cues/gu-IN/straighten_leg.mp3",
+   "bytes": 19191
   },
   "relax_arms": {
-   "text": "તમારા હાથને બાજુમાં ઢીલા છોડી દો."
+   "text": "તમારા હાથને બાજુમાં ઢીલા છોડી દો.",
+   "url": "/audio/cues/gu-IN/relax_arms.mp3",
+   "bytes": 16683
   },
   "shoulder_height": {
-   "text": "તમારા હાથને ખભાની ઊંચાઈ સુધી બહાર ફેલાવો."
+   "text": "તમારા હાથને ખભાની ઊંચાઈ સુધી બહાર ફેલાવો.",
+   "url": "/audio/cues/gu-IN/shoulder_height.mp3",
+   "bytes": 19504
   },
   "reach_higher": {
-   "text": "તમારા હાથને વધુ ઊંચે લઈ જાઓ."
+   "text": "તમારા હાથને વધુ ઊંચે લઈ જાઓ.",
+   "url": "/audio/cues/gu-IN/reach_higher.mp3",
+   "bytes": 14489
   },
   "straighten_elbows": {
-   "text": "તમારા કોણી સીધા કરો."
+   "text": "તમારા કોણી સીધા કરો.",
+   "url": "/audio/cues/gu-IN/straighten_elbows.mp3",
+   "bytes": 8533
   },
   "lift_wrists": {
-   "text": "તમારા કાંડાને ખભાથી ઉપર ઉઠાવો."
+   "text": "તમારા કાંડાને ખભાથી ઉપર ઉઠાવો.",
+   "url": "/audio/cues/gu-IN/lift_wrists.mp3",
+   "bytes": 17623
   },
   "widen_stance": {
-   "text": "તમારા પગને વધુ પહોળા કરો."
+   "text": "તમારા પગને વધુ પહોળા કરો.",
+   "url": "/audio/cues/gu-IN/widen_stance.mp3",
+   "bytes": 19974
   },
   "adjust_torso": {
-   "text": "તમારા ધડને સીધું અને સ્થિર રાખો."
+   "text": "તમારા ધડને સીધું અને સ્થિર રાખો.",
+   "url": "/audio/cues/gu-IN/adjust_torso.mp3",
+   "bytes": 20915
   },
   "lean_left": {
-   "text": "ધીમેથી તમારી ડાબી બાજુ ઝૂકો."
+   "text": "ધીમેથી તમારી ડાબી બાજુ ઝૂકો.",
+   "url": "/audio/cues/gu-IN/lean_left.mp3",
+   "bytes": 15272
   },
   "lean_right": {
-   "text": "ધીમેથી તમારી જમણી બાજુ ઝૂકો."
+   "text": "ધીમેથી તમારી જમણી બાજુ ઝૂકો.",
+   "url": "/audio/cues/gu-IN/lean_right.mp3",
+   "bytes": 11981
   },
   "lift_left_foot": {
-   "text": "તમારા ડાબા પગને ઊભા રહેલા પગ પર ઉઠાવો."
+   "text": "તમારા ડાબા પગને ઊભા રહેલા પગ પર ઉઠાવો.",
+   "url": "/audio/cues/gu-IN/lift_left_foot.mp3",
+   "bytes": 21542
   },
   "lift_right_foot": {
-   "text": "તમારા જમણા પગને ઊભા રહેલા પગ પર ઉઠાવો."
+   "text": "તમારા જમણા પગને ઊભા રહેલા પગ પર ઉઠાવો.",
+   "url": "/audio/cues/gu-IN/lift_right_foot.mp3",
+   "bytes": 20601
   },
   "triangle_arms": {
-   "text": "એક હાથ નીચે અને બીજો હાથ ઉપર લઈ જાઓ."
+   "text": "એક હાથ નીચે અને બીજો હાથ ઉપર લઈ જાઓ.",
+   "url": "/audio/cues/gu-IN/triangle_arms.mp3",
+   "bytes": 15899
   },
   "switch_sides": {
-   "text": "સરસ. હવે બીજી બાજુ પણ કરો."
+   "text": "સરસ. હવે બીજી બાજુ પણ કરો.",
+   "url": "/audio/cues/gu-IN/switch_sides.mp3",
+   "bytes": 14175
   },
   "pose_complete": {
-   "text": "પોઝ પૂરો થયો. ચાલો હવે આગળના પોઝ પર જઈએ."
+   "text": "પોઝ પૂરો થયો. ચાલો હવે આગળના પોઝ પર જઈએ.",
+   "url": "/audio/cues/gu-IN/pose_complete.mp3",
+   "bytes": 22169
   },
   "session_complete": {
-   "text": "સેશન પૂરું થયું. ખૂબ સરસ, હવે થોડી વાર આરામ કરો."
+   "text": "સેશન પૂરું થયું. ખૂબ સરસ, હવે થોડી વાર આરામ કરો.",
+   "url": "/audio/cues/gu-IN/session_complete.mp3",
+   "bytes": 22325
   },
   "listening": {
-   "text": "હું સાંભળી રહ્યો છું. આગળ વધો."
+   "text": "હું સાંભળી રહ્યો છું. આગળ વધો.",
+   "url": "/audio/cues/gu-IN/listening.mp3",
+   "bytes": 13705
   },
   "ease_front_knee": {
-   "text": "આગળનો ઘૂંટણ થોડો સીધો કરો."
+   "text": "આગળનો ઘૂંટણ થોડો સીધો કરો.",
+   "url": "/audio/cues/gu-IN/ease_front_knee.mp3",
+   "bytes": 14959
   },
   "ease_left_knee": {
-   "text": "ડાબો ઘૂંટણ થોડો સીધો કરો."
+   "text": "ડાબો ઘૂંટણ થોડો સીધો કરો.",
+   "url": "/audio/cues/gu-IN/ease_left_knee.mp3",
+   "bytes": 15429
   },
   "ease_right_knee": {
-   "text": "જમણો ઘૂંટણ થોડો સીધો કરો."
+   "text": "જમણો ઘૂંટણ થોડો સીધો કરો.",
+   "url": "/audio/cues/gu-IN/ease_right_knee.mp3",
+   "bytes": 10727
   },
   "bend_left_knee": {
-   "text": "ડાબો ઘૂંટણ થોડો વધુ વાળો."
+   "text": "ડાબો ઘૂંટણ થોડો વધુ વાળો.",
+   "url": "/audio/cues/gu-IN/bend_left_knee.mp3",
+   "bytes": 10727
   },
   "bend_right_knee": {
-   "text": "જમણો ઘૂંટણ થોડો વધુ વાળો."
+   "text": "જમણો ઘૂંટણ થોડો વધુ વાળો.",
+   "url": "/audio/cues/gu-IN/bend_right_knee.mp3",
+   "bytes": 11040
   },
   "straighten_one_leg": {
-   "text": "પગ ધીમેથી સીધો કરો."
+   "text": "પગ ધીમેથી સીધો કરો.",
+   "url": "/audio/cues/gu-IN/straighten_one_leg.mp3",
+   "bytes": 11667
   },
   "limit_shoulders": {
-   "text": "હાથ ખભાની ઊંચાઈ પર કે તેનાથી નીચે રાખો."
+   "text": "હાથ ખભાની ઊંચાઈ પર કે તેનાથી નીચે રાખો.",
+   "url": "/audio/cues/gu-IN/limit_shoulders.mp3",
+   "bytes": 23266
   },
   "sit_tall": {
-   "text": "પીઠ સીધી રાખીને આરામથી બેસો."
+   "text": "પીઠ સીધી રાખીને આરામથી બેસો.",
+   "url": "/audio/cues/gu-IN/sit_tall.mp3",
+   "bytes": 12608
   },
   "level_shoulders": {
-   "text": "ખભા ઢીલા છોડો અને સરખી ઊંચાઈએ રાખો."
+   "text": "ખભા ઢીલા છોડો અને સરખી ઊંચાઈએ રાખો.",
+   "url": "/audio/cues/gu-IN/level_shoulders.mp3",
+   "bytes": 18250
   },
   "palms_together": {
-   "text": "છાતી સામે બંને હથેળી જોડો."
+   "text": "છાતી સામે બંને હથેળી જોડો.",
+   "url": "/audio/cues/gu-IN/palms_together.mp3",
+   "bytes": 12138
   },
   "relax_lower_shoulder": {
-   "text": "નીચલા ખભાને કાનથી દૂર રાખી ઢીલો છોડો."
+   "text": "નીચલા ખભાને કાનથી દૂર રાખી ઢીલો છોડો.",
+   "url": "/audio/cues/gu-IN/relax_lower_shoulder.mp3",
+   "bytes": 22482
   },
   "elbows_level": {
-   "text": "કોણીઓને ખભાની ઊંચાઈએ લાવો."
+   "text": "કોણીઓને ખભાની ઊંચાઈએ લાવો.",
+   "url": "/audio/cues/gu-IN/elbows_level.mp3",
+   "bytes": 13391
   },
   "bend_elbows": {
-   "text": "કોણીઓને કાટખૂણે વાળો."
+   "text": "કોણીઓને કાટખૂણે વાળો.",
+   "url": "/audio/cues/gu-IN/bend_elbows.mp3",
+   "bytes": 9316
   },
   "open_chest": {
-   "text": "છાતી હળવેથી ખોલો."
+   "text": "છાતી હળવેથી ખોલો.",
+   "url": "/audio/cues/gu-IN/open_chest.mp3",
+   "bytes": 10100
   },
   "affirmation": {
-   "text": "બસ આમ જ. શાંતિથી શ્વાસ લો."
+   "text": "બસ આમ જ. શાંતિથી શ્વાસ લો.",
+   "url": "/audio/cues/gu-IN/affirmation.mp3",
+   "bytes": 13391
   },
   "lift_left_arm": {
-   "text": "ડાબો હાથ હળવેથી થોડો વધુ ઊંચો કરો."
+   "text": "ડાબો હાથ હળવેથી થોડો વધુ ઊંચો કરો.",
+   "url": "/audio/cues/gu-IN/lift_left_arm.mp3",
+   "bytes": 18564
   },
   "lift_right_arm": {
-   "text": "જમણો હાથ હળવેથી થોડો વધુ ઊંચો કરો."
+   "text": "જમણો હાથ હળવેથી થોડો વધુ ઊંચો કરો.",
+   "url": "/audio/cues/gu-IN/lift_right_arm.mp3",
+   "bytes": 15586
   }
  },
  "pa-IN": {
   "step_into_view": {
-   "text": "ਥੋੜ੍ਹਾ ਅੱਗੇ ਹੋ ਕੇ ਪੋਜ਼ ਵਿੱਚ ਆ ਜਾਓ ਤਾਂ ਜੋ ਮੈਂ ਤੁਹਾਡਾ ਪੂਰਾ ਪੋਜ਼ ਦੇਖ ਸਕਾਂ।"
+   "text": "ਥੋੜ੍ਹਾ ਅੱਗੇ ਹੋ ਕੇ ਪੋਜ਼ ਵਿੱਚ ਆ ਜਾਓ ਤਾਂ ਜੋ ਮੈਂ ਤੁਹਾਡਾ ਪੂਰਾ ਪੋਜ਼ ਦੇਖ ਸਕਾਂ।",
+   "url": "/audio/cues/pa-IN/step_into_view.mp3",
+   "bytes": 21855
   },
   "aligned": {
-   "text": "ਬਹੁਤ ਵਧੀਆ ਅਲਾਈਨਮੈਂਟ ਹੈ। ਸਥਿਰ ਰਹੋ ਅਤੇ ਸਾਹ ਲਓ।"
+   "text": "ਬਹੁਤ ਵਧੀਆ ਅਲਾਈਨਮੈਂਟ ਹੈ। ਸਥਿਰ ਰਹੋ ਅਤੇ ਸਾਹ ਲਓ।",
+   "url": "/audio/cues/pa-IN/aligned.mp3",
+   "bytes": 18720
   },
   "adjust_knee": {
-   "text": "ਆਪਣੇ ਅਗਲੇ ਗੋਡੇ ਨੂੰ ਥੋੜ੍ਹਾ ਹੋਰ ਮੋੜੋ।"
+   "text": "ਆਪਣੇ ਅਗਲੇ ਗੋਡੇ ਨੂੰ ਥੋੜ੍ਹਾ ਹੋਰ ਮੋੜੋ।",
+   "url": "/audio/cues/pa-IN/adjust_knee.mp3",
+   "bytes": 16056
   },
   "straighten_leg": {
-   "text": "ਆਪਣੀ ਪਿਛਲੀ ਲੱਤ ਨੂੰ ਸਿੱਧਾ ਕਰੋ।"
+   "text": "ਆਪਣੀ ਪਿਛਲੀ ਲੱਤ ਨੂੰ ਸਿੱਧਾ ਕਰੋ।",
+   "url": "/audio/cues/pa-IN/straighten_leg.mp3",
+   "bytes": 11040
   },
   "relax_arms": {
-   "text": "ਆਪਣੀਆਂ ਬਾਹਾਂ ਨੂੰ ਪਾਸਿਆਂ 'ਤੇ ਢਿੱਲਾ ਛੱਡ ਦਿਓ।"
+   "text": "ਆਪਣੀਆਂ ਬਾਹਾਂ ਨੂੰ ਪਾਸਿਆਂ 'ਤੇ ਢਿੱਲਾ ਛੱਡ ਦਿਓ।",
+   "url": "/audio/cues/pa-IN/relax_arms.mp3",
+   "bytes": 24363
   },
   "shoulder_height": {
-   "text": "ਆਪਣੀਆਂ ਬਾਹਾਂ ਨੂੰ ਮੋਢਿਆਂ ਦੀ ਉਚਾਈ ਤੱਕ ਬਾਹਰ ਵੱਲ ਫੈਲਾਓ।"
+   "text": "ਆਪਣੀਆਂ ਬਾਹਾਂ ਨੂੰ ਮੋਢਿਆਂ ਦੀ ਉਚਾਈ ਤੱਕ ਬਾਹਰ ਵੱਲ ਫੈਲਾਓ।",
+   "url": "/audio/cues/pa-IN/shoulder_height.mp3",
+   "bytes": 21698
   },
   "reach_higher": {
-   "text": "ਆਪਣੀਆਂ ਬਾਹਾਂ ਨੂੰ ਥੋੜ੍ਹਾ ਹੋਰ ਉੱਪਰ ਚੁੱਕੋ।"
+   "text": "ਆਪਣੀਆਂ ਬਾਹਾਂ ਨੂੰ ਥੋੜ੍ਹਾ ਹੋਰ ਉੱਪਰ ਚੁੱਕੋ।",
+   "url": "/audio/cues/pa-IN/reach_higher.mp3",
+   "bytes": 14802
   },
   "straighten_elbows": {
-   "text": "ਆਪਣੀਆਂ ਕੂਹਣੀਆਂ ਨੂੰ ਸਿੱਧਾ ਕਰੋ।"
+   "text": "ਆਪਣੀਆਂ ਕੂਹਣੀਆਂ ਨੂੰ ਸਿੱਧਾ ਕਰੋ।",
+   "url": "/audio/cues/pa-IN/straighten_elbows.mp3",
+   "bytes": 10727
   },
   "lift_wrists": {
-   "text": "ਆਪਣੀਆਂ ਗੁੱਟੀਆਂ ਨੂੰ ਮੋਢਿਆਂ ਤੋਂ ਉੱਪਰ ਚੁੱਕੋ।"
+   "text": "ਆਪਣੀਆਂ ਗੁੱਟੀਆਂ ਨੂੰ ਮੋਢਿਆਂ ਤੋਂ ਉੱਪਰ ਚੁੱਕੋ।",
+   "url": "/audio/cues/pa-IN/lift_wrists.mp3",
+   "bytes": 16526
   },
   "widen_stance": {
-   "text": "ਆਪਣੇ ਪੈਰਾਂ ਨੂੰ ਥੋੜ੍ਹਾ ਹੋਰ ਚੌੜਾ ਕਰਕੇ ਰੱਖੋ।"
+   "text": "ਆਪਣੇ ਪੈਰਾਂ ਨੂੰ ਥੋੜ੍ਹਾ ਹੋਰ ਚੌੜਾ ਕਰਕੇ ਰੱਖੋ।",
+   "url": "/audio/cues/pa-IN/widen_stance.mp3",
+   "bytes": 16996
   },
   "adjust_torso": {
-   "text": "ਆਪਣੇ ਧੜ ਨੂੰ ਸਿੱਧਾ ਅਤੇ ਸਥਿਰ ਰੱਖੋ।"
+   "text": "ਆਪਣੇ ਧੜ ਨੂੰ ਸਿੱਧਾ ਅਤੇ ਸਥਿਰ ਰੱਖੋ।",
+   "url": "/audio/cues/pa-IN/adjust_torso.mp3",
+   "bytes": 16213
   },
   "lean_left": {
-   "text": "ਹੌਲੀ ਜਿਹੀ ਆਪਣੇ ਖੱਬੇ ਪਾਸੇ ਝੁਕੋ।"
+   "text": "ਹੌਲੀ ਜਿਹੀ ਆਪਣੇ ਖੱਬੇ ਪਾਸੇ ਝੁਕੋ।",
+   "url": "/audio/cues/pa-IN/lean_left.mp3",
+   "bytes": 10727
   },
   "lean_right": {
-   "text": "ਹੌਲੀ ਜਿਹੀ ਆਪਣੇ ਸੱਜੇ ਪਾਸੇ ਝੁਕੋ।"
+   "text": "ਹੌਲੀ ਜਿਹੀ ਆਪਣੇ ਸੱਜੇ ਪਾਸੇ ਝੁਕੋ।",
+   "url": "/audio/cues/pa-IN/lean_right.mp3",
+   "bytes": 13235
   },
   "lift_left_foot": {
-   "text": "ਆਪਣੇ ਖੱਬੇ ਪੈਰ ਨੂੰ ਖੜ੍ਹੇ ਪੈਰ 'ਤੇ ਚੁੱਕੋ।"
+   "text": "ਆਪਣੇ ਖੱਬੇ ਪੈਰ ਨੂੰ ਖੜ੍ਹੇ ਪੈਰ 'ਤੇ ਚੁੱਕੋ।",
+   "url": "/audio/cues/pa-IN/lift_left_foot.mp3",
+   "bytes": 13078
   },
   "lift_right_foot": {
-   "text": "ਆਪਣੇ ਸੱਜੇ ਪੈਰ ਨੂੰ ਖੜ੍ਹੇ ਪੈਰ 'ਤੇ ਚੁੱਕੋ।"
+   "text": "ਆਪਣੇ ਸੱਜੇ ਪੈਰ ਨੂੰ ਖੜ੍ਹੇ ਪੈਰ 'ਤੇ ਚੁੱਕੋ।",
+   "url": "/audio/cues/pa-IN/lift_right_foot.mp3",
+   "bytes": 13235
   },
   "triangle_arms": {
-   "text": "ਇੱਕ ਹੱਥ ਹੇਠਾਂ ਵੱਲ ਅਤੇ ਦੂਜਾ ਉੱਪਰ ਵੱਲ ਫੈਲਾਓ।"
+   "text": "ਇੱਕ ਹੱਥ ਹੇਠਾਂ ਵੱਲ ਅਤੇ ਦੂਜਾ ਉੱਪਰ ਵੱਲ ਫੈਲਾਓ।",
+   "url": "/audio/cues/pa-IN/triangle_arms.mp3",
+   "bytes": 18720
   },
   "switch_sides": {
-   "text": "ਬਹੁਤ ਵਧੀਆ। ਹੁਣ ਦੂਜੇ ਪਾਸੇ ਵੀ ਇਹੀ ਕਰੋ।"
+   "text": "ਬਹੁਤ ਵਧੀਆ। ਹੁਣ ਦੂਜੇ ਪਾਸੇ ਵੀ ਇਹੀ ਕਰੋ।",
+   "url": "/audio/cues/pa-IN/switch_sides.mp3",
+   "bytes": 14959
   },
   "pose_complete": {
-   "text": "ਪੋਜ਼ ਪੂਰਾ ਹੋ ਗਿਆ। ਆਓ ਹੁਣ ਅਗਲੇ ਪੋਜ਼ ਵੱਲ ਵਧੀਏ।"
+   "text": "ਪੋਜ਼ ਪੂਰਾ ਹੋ ਗਿਆ। ਆਓ ਹੁਣ ਅਗਲੇ ਪੋਜ਼ ਵੱਲ ਵਧੀਏ।",
+   "url": "/audio/cues/pa-IN/pose_complete.mp3",
+   "bytes": 17623
   },
   "session_complete": {
-   "text": "ਸੈਸ਼ਨ ਪੂਰਾ ਹੋ ਗਿਆ। ਬਹੁਤ ਵਧੀਆ, ਹੁਣ ਆਰਾਮ ਕਰਨ ਲਈ ਥੋੜ੍ਹਾ ਸਮਾਂ ਲਓ।"
+   "text": "ਸੈਸ਼ਨ ਪੂਰਾ ਹੋ ਗਿਆ। ਬਹੁਤ ਵਧੀਆ, ਹੁਣ ਆਰਾਮ ਕਰਨ ਲਈ ਥੋੜ੍ਹਾ ਸਮਾਂ ਲਓ।",
+   "url": "/audio/cues/pa-IN/session_complete.mp3",
+   "bytes": 23266
   },
   "listening": {
-   "text": "ਮੈਂ ਸੁਣ ਰਿਹਾ ਹਾਂ। ਤੁਸੀਂ ਅੱਗੇ ਵਧੋ।।"
+   "text": "ਮੈਂ ਸੁਣ ਰਿਹਾ ਹਾਂ। ਤੁਸੀਂ ਅੱਗੇ ਵਧੋ।।",
+   "url": "/audio/cues/pa-IN/listening.mp3",
+   "bytes": 16996
   },
   "ease_front_knee": {
-   "text": "ਅੱਗੇ ਵਾਲਾ ਗੋਡਾ ਥੋੜ੍ਹਾ ਸਿੱਧਾ ਕਰੋ।"
+   "text": "ਅੱਗੇ ਵਾਲਾ ਗੋਡਾ ਥੋੜ੍ਹਾ ਸਿੱਧਾ ਕਰੋ।",
+   "url": "/audio/cues/pa-IN/ease_front_knee.mp3",
+   "bytes": 11511
   },
   "ease_left_knee": {
-   "text": "ਖੱਬਾ ਗੋਡਾ ਥੋੜ੍ਹਾ ਸਿੱਧਾ ਕਰੋ।"
+   "text": "ਖੱਬਾ ਗੋਡਾ ਥੋੜ੍ਹਾ ਸਿੱਧਾ ਕਰੋ।",
+   "url": "/audio/cues/pa-IN/ease_left_knee.mp3",
+   "bytes": 16213
   },
   "ease_right_knee": {
-   "text": "ਸੱਜਾ ਗੋਡਾ ਥੋੜ੍ਹਾ ਸਿੱਧਾ ਕਰੋ।"
+   "text": "ਸੱਜਾ ਗੋਡਾ ਥੋੜ੍ਹਾ ਸਿੱਧਾ ਕਰੋ।",
+   "url": "/audio/cues/pa-IN/ease_right_knee.mp3",
+   "bytes": 9003
   },
   "bend_left_knee": {
-   "text": "ਖੱਬਾ ਗੋਡਾ ਥੋੜ੍ਹਾ ਹੋਰ ਮੋੜੋ।"
+   "text": "ਖੱਬਾ ਗੋਡਾ ਥੋੜ੍ਹਾ ਹੋਰ ਮੋੜੋ।",
+   "url": "/audio/cues/pa-IN/bend_left_knee.mp3",
+   "bytes": 8062
   },
   "bend_right_knee": {
-   "text": "ਸੱਜਾ ਗੋਡਾ ਥੋੜ੍ਹਾ ਹੋਰ ਮੋੜੋ।"
+   "text": "ਸੱਜਾ ਗੋਡਾ ਥੋੜ੍ਹਾ ਹੋਰ ਮੋੜੋ।",
+   "url": "/audio/cues/pa-IN/bend_right_knee.mp3",
+   "bytes": 12921
   },
   "straighten_one_leg": {
-   "text": "ਲੱਤ ਹੌਲੀ ਜਿਹੀ ਸਿੱਧੀ ਕਰੋ।"
+   "text": "ਲੱਤ ਹੌਲੀ ਜਿਹੀ ਸਿੱਧੀ ਕਰੋ।",
+   "url": "/audio/cues/pa-IN/straighten_one_leg.mp3",
+   "bytes": 9473
   },
   "limit_shoulders": {
-   "text": "ਬਾਹਾਂ ਮੋਢਿਆਂ ਦੀ ਉਚਾਈ ਤੱਕ ਜਾਂ ਉਸ ਤੋਂ ਹੇਠਾਂ ਰੱਖੋ।"
+   "text": "ਬਾਹਾਂ ਮੋਢਿਆਂ ਦੀ ਉਚਾਈ ਤੱਕ ਜਾਂ ਉਸ ਤੋਂ ਹੇਠਾਂ ਰੱਖੋ।",
+   "url": "/audio/cues/pa-IN/limit_shoulders.mp3",
+   "bytes": 21385
   },
   "sit_tall": {
-   "text": "ਪਿੱਠ ਸਿੱਧੀ ਰੱਖ ਕੇ ਆਰਾਮ ਨਾਲ ਬੈਠੋ।"
+   "text": "ਪਿੱਠ ਸਿੱਧੀ ਰੱਖ ਕੇ ਆਰਾਮ ਨਾਲ ਬੈਠੋ।",
+   "url": "/audio/cues/pa-IN/sit_tall.mp3",
+   "bytes": 12451
   },
   "level_shoulders": {
-   "text": "ਮੋਢੇ ਢਿੱਲੇ ਛੱਡੋ ਤੇ ਇੱਕੋ ਉਚਾਈ ਉੱਤੇ ਰੱਖੋ।"
+   "text": "ਮੋਢੇ ਢਿੱਲੇ ਛੱਡੋ ਤੇ ਇੱਕੋ ਉਚਾਈ ਉੱਤੇ ਰੱਖੋ।",
+   "url": "/audio/cues/pa-IN/level_shoulders.mp3",
+   "bytes": 16526
   },
   "palms_together": {
-   "text": "ਛਾਤੀ ਅੱਗੇ ਦੋਵੇਂ ਹਥੇਲੀਆਂ ਜੋੜੋ।"
+   "text": "ਛਾਤੀ ਅੱਗੇ ਦੋਵੇਂ ਹਥੇਲੀਆਂ ਜੋੜੋ।",
+   "url": "/audio/cues/pa-IN/palms_together.mp3",
+   "bytes": 12138
   },
   "relax_lower_shoulder": {
-   "text": "ਹੇਠਲੇ ਮੋਢੇ ਨੂੰ ਕੰਨ ਤੋਂ ਦੂਰ ਰੱਖ ਕੇ ਢਿੱਲਾ ਛੱਡੋ।"
+   "text": "ਹੇਠਲੇ ਮੋਢੇ ਨੂੰ ਕੰਨ ਤੋਂ ਦੂਰ ਰੱਖ ਕੇ ਢਿੱਲਾ ਛੱਡੋ।",
+   "url": "/audio/cues/pa-IN/relax_lower_shoulder.mp3",
+   "bytes": 16526
   },
   "elbows_level": {
-   "text": "ਕੂਹਣੀਆਂ ਨੂੰ ਮੋਢਿਆਂ ਦੇ ਬਰਾਬਰ ਲਿਆਓ।"
+   "text": "ਕੂਹਣੀਆਂ ਨੂੰ ਮੋਢਿਆਂ ਦੇ ਬਰਾਬਰ ਲਿਆਓ।",
+   "url": "/audio/cues/pa-IN/elbows_level.mp3",
+   "bytes": 11040
   },
   "bend_elbows": {
-   "text": "ਕੂਹਣੀਆਂ ਨੂੰ ਨੱਬੇ ਡਿਗਰੀ ਉੱਤੇ ਮੋੜੋ।"
+   "text": "ਕੂਹਣੀਆਂ ਨੂੰ ਨੱਬੇ ਡਿਗਰੀ ਉੱਤੇ ਮੋੜੋ।",
+   "url": "/audio/cues/pa-IN/bend_elbows.mp3",
+   "bytes": 12294
   },
   "open_chest": {
-   "text": "ਹੌਲੀ ਜਿਹੀ ਛਾਤੀ ਖੋਲ੍ਹੋ।"
+   "text": "ਹੌਲੀ ਜਿਹੀ ਛਾਤੀ ਖੋਲ੍ਹੋ।",
+   "url": "/audio/cues/pa-IN/open_chest.mp3",
+   "bytes": 9943
   },
   "affirmation": {
-   "text": "ਬਿਲਕੁਲ ਇੰਝ ਹੀ। ਸਹਿਜ ਨਾਲ ਸਾਹ ਲਓ।"
+   "text": "ਬਿਲਕੁਲ ਇੰਝ ਹੀ। ਸਹਿਜ ਨਾਲ ਸਾਹ ਲਓ।",
+   "url": "/audio/cues/pa-IN/affirmation.mp3",
+   "bytes": 15586
   },
   "lift_left_arm": {
-   "text": "ਖੱਬੀ ਬਾਂਹ ਹੌਲੀ ਜਿਹੀ ਹੋਰ ਉੱਪਰ ਚੁੱਕੋ।"
+   "text": "ਖੱਬੀ ਬਾਂਹ ਹੌਲੀ ਜਿਹੀ ਹੋਰ ਉੱਪਰ ਚੁੱਕੋ।",
+   "url": "/audio/cues/pa-IN/lift_left_arm.mp3",
+   "bytes": 10570
   },
   "lift_right_arm": {
-   "text": "ਸੱਜੀ ਬਾਂਹ ਹੌਲੀ ਜਿਹੀ ਹੋਰ ਉੱਪਰ ਚੁੱਕੋ।"
+   "text": "ਸੱਜੀ ਬਾਂਹ ਹੌਲੀ ਜਿਹੀ ਹੋਰ ਉੱਪਰ ਚੁੱਕੋ।",
+   "url": "/audio/cues/pa-IN/lift_right_arm.mp3",
+   "bytes": 15899
   }
  },
  "od-IN": {
   "step_into_view": {
-   "text": "ମୋର ପୂରା ଦେଖିବା ପାଇଁ ଦୃଶ୍ୟ ଭିତରକୁ ଆସନ୍ତୁ।"
+   "text": "ମୋର ପୂରା ଦେଖିବା ପାଇଁ ଦୃଶ୍ୟ ଭିତରକୁ ଆସନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/step_into_view.mp3",
+   "bytes": 18720
   },
   "aligned": {
-   "text": "ବହୁତ ସୁନ୍ଦର ଆଲାଇନମେଣ୍ଟ। ସ୍ଥିର ରୁହନ୍ତୁ ଏବଂ ନିଶ୍ୱାସ ନିଅନ୍ତୁ।"
+   "text": "ବହୁତ ସୁନ୍ଦର ଆଲାଇନମେଣ୍ଟ। ସ୍ଥିର ରୁହନ୍ତୁ ଏବଂ ନିଶ୍ୱାସ ନିଅନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/aligned.mp3",
+   "bytes": 31102
   },
   "adjust_knee": {
-   "text": "ଆପଣଙ୍କ ଆଗ ଆଣ୍ଠୁକୁ ଟିକେ ଅଧିକ ବଙ୍କା କରନ୍ତୁ।"
+   "text": "ଆପଣଙ୍କ ଆଗ ଆଣ୍ଠୁକୁ ଟିକେ ଅଧିକ ବଙ୍କା କରନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/adjust_knee.mp3",
+   "bytes": 24990
   },
   "straighten_leg": {
-   "text": "ଆପଣଙ୍କ ପଛ ଗୋଡ଼କୁ ସିଧା କରନ୍ତୁ।"
+   "text": "ଆପଣଙ୍କ ପଛ ଗୋଡ଼କୁ ସିଧା କରନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/straighten_leg.mp3",
+   "bytes": 17153
   },
   "relax_arms": {
-   "text": "ଆପଣଙ୍କ ହାତକୁ ଦୁଇ ପାଖରେ ଢିଲା ଛାଡ଼ି ଦିଅନ୍ତୁ।"
+   "text": "ଆପଣଙ୍କ ହାତକୁ ଦୁଇ ପାଖରେ ଢିଲା ଛାଡ଼ି ଦିଅନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/relax_arms.mp3",
+   "bytes": 20915
   },
   "shoulder_height": {
-   "text": "ଆପଣଙ୍କ ହାତକୁ କାନ୍ଧ ଉଚ୍ଚତାରେ ବାହାରକୁ ପ୍ରସାରିତ କରନ୍ତୁ।"
+   "text": "ଆପଣଙ୍କ ହାତକୁ କାନ୍ଧ ଉଚ୍ଚତାରେ ବାହାରକୁ ପ୍ରସାରିତ କରନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/shoulder_height.mp3",
+   "bytes": 28751
   },
   "reach_higher": {
-   "text": "ଆପଣଙ୍କ ହାତକୁ ଆହୁରି ଉପରକୁ ଉଠାନ୍ତୁ।"
+   "text": "ଆପଣଙ୍କ ହାତକୁ ଆହୁରି ଉପରକୁ ଉଠାନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/reach_higher.mp3",
+   "bytes": 19034
   },
   "straighten_elbows": {
-   "text": "ଆପଣଙ୍କ କହୁଣୀକୁ ସିଧା କରନ୍ତୁ।"
+   "text": "ଆପଣଙ୍କ କହୁଣୀକୁ ସିଧା କରନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/straighten_elbows.mp3",
+   "bytes": 12608
   },
   "lift_wrists": {
-   "text": "ଆପଣଙ୍କ ହାତଗଣ୍ଠିକୁ କାନ୍ଧ ଉପରକୁ ଉଠାନ୍ତୁ।"
+   "text": "ଆପଣଙ୍କ ହାତଗଣ୍ଠିକୁ କାନ୍ଧ ଉପରକୁ ଉଠାନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/lift_wrists.mp3",
+   "bytes": 21542
   },
   "widen_stance": {
-   "text": "ଆପଣଙ୍କ ଗୋଡ଼କୁ ଟିକେ ଅଧିକ ପ୍ରଶସ୍ତ କରି ରଖନ୍ତୁ।"
+   "text": "ଆପଣଙ୍କ ଗୋଡ଼କୁ ଟିକେ ଅଧିକ ପ୍ରଶସ୍ତ କରି ରଖନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/widen_stance.mp3",
+   "bytes": 19504
   },
   "adjust_torso": {
-   "text": "ଆପଣଙ୍କ ଶରୀରକୁ ସିଧା ଏବଂ ସ୍ଥିର ରଖନ୍ତୁ।"
+   "text": "ଆପଣଙ୍କ ଶରୀରକୁ ସିଧା ଏବଂ ସ୍ଥିର ରଖନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/adjust_torso.mp3",
+   "bytes": 18720
   },
   "lean_left": {
-   "text": "ଧୀରେ ଧୀରେ ଆପଣଙ୍କ ବାମ ଆଡ଼କୁ ଢଳନ୍ତୁ।"
+   "text": "ଧୀରେ ଧୀରେ ଆପଣଙ୍କ ବାମ ଆଡ଼କୁ ଢଳନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/lean_left.mp3",
+   "bytes": 19818
   },
   "lean_right": {
-   "text": "ଧୀରେ ଧୀରେ ଆପଣଙ୍କ ଡାହାଣ ଆଡ଼କୁ ଢଳନ୍ତୁ।"
+   "text": "ଧୀରେ ଧୀରେ ଆପଣଙ୍କ ଡାହାଣ ଆଡ଼କୁ ଢଳନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/lean_right.mp3",
+   "bytes": 19191
   },
   "lift_left_foot": {
-   "text": "ଆପଣଙ୍କ ବାମ ଗୋଡ଼କୁ ଠିଆ ହୋଇଥିବା ଗୋଡ଼ ଉପରେ ଉଠାନ୍ତୁ।"
+   "text": "ଆପଣଙ୍କ ବାମ ଗୋଡ଼କୁ ଠିଆ ହୋଇଥିବା ଗୋଡ଼ ଉପରେ ଉଠାନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/lift_left_foot.mp3",
+   "bytes": 24676
   },
   "lift_right_foot": {
-   "text": "ଆପଣଙ୍କ ଡାହାଣ ଗୋଡ଼କୁ ଠିଆ ହୋଇଥିବା ଗୋଡ଼ ଉପରେ ଉଠାନ୍ତୁ।"
+   "text": "ଆପଣଙ୍କ ଡାହାଣ ଗୋଡ଼କୁ ଠିଆ ହୋଇଥିବା ଗୋଡ଼ ଉପରେ ଉଠାନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/lift_right_foot.mp3",
+   "bytes": 23109
   },
   "triangle_arms": {
-   "text": "ଗୋଟିଏ ହାତ ତଳକୁ ଏବଂ ଅନ୍ୟଟି ଉପରକୁ ପ୍ରସାରିତ କରନ୍ତୁ।"
+   "text": "ଗୋଟିଏ ହାତ ତଳକୁ ଏବଂ ଅନ୍ୟଟି ଉପରକୁ ପ୍ରସାରିତ କରନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/triangle_arms.mp3",
+   "bytes": 27968
   },
   "switch_sides": {
-   "text": "ବହୁତ ଭଲ। ଏବେ ଅନ୍ୟ ପାଖକୁ ବଦଳାନ୍ତୁ।"
+   "text": "ବହୁତ ଭଲ। ଏବେ ଅନ୍ୟ ପାଖକୁ ବଦଳାନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/switch_sides.mp3",
+   "bytes": 22325
   },
   "pose_complete": {
-   "text": "ପୋଜ୍ ସମ୍ପୂର୍ଣ୍ଣ ହେଲା। ଆସନ୍ତୁ ପରବର୍ତ୍ତୀ ପୋଜ୍‌କୁ ଯିବା।"
+   "text": "ପୋଜ୍ ସମ୍ପୂର୍ଣ୍ଣ ହେଲା। ଆସନ୍ତୁ ପରବର୍ତ୍ତୀ ପୋଜ୍‌କୁ ଯିବା।",
+   "url": "/audio/cues/od-IN/pose_complete.mp3",
+   "bytes": 28751
   },
   "session_complete": {
-   "text": "ସେସନ୍ ସମ୍ପୂର୍ଣ୍ଣ ହେଲା। ବହୁତ ଭଲ କଲେ, ଟିକେ ବିଶ୍ରାମ ନିଅନ୍ତୁ।"
+   "text": "ସେସନ୍ ସମ୍ପୂର୍ଣ୍ଣ ହେଲା। ବହୁତ ଭଲ କଲେ, ଟିକେ ବିଶ୍ରାମ ନିଅନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/session_complete.mp3",
+   "bytes": 25617
   },
   "listening": {
-   "text": "ମୁଁ ଶୁଣୁଛି। ଆଗକୁ ବଢ଼ନ୍ତୁ।"
+   "text": "ମୁଁ ଶୁଣୁଛି। ଆଗକୁ ବଢ଼ନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/listening.mp3",
+   "bytes": 15272
   },
   "ease_front_knee": {
-   "text": "ଆଗ ଆଣ୍ଠୁକୁ ଟିକେ ସିଧା କରନ୍ତୁ।"
+   "text": "ଆଗ ଆଣ୍ଠୁକୁ ଟିକେ ସିଧା କରନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/ease_front_knee.mp3",
+   "bytes": 14175
   },
   "ease_left_knee": {
-   "text": "ବାମ ଆଣ୍ଠୁକୁ ଟିକେ ସିଧା କରନ୍ତୁ।"
+   "text": "ବାମ ଆଣ୍ଠୁକୁ ଟିକେ ସିଧା କରନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/ease_left_knee.mp3",
+   "bytes": 14489
   },
   "ease_right_knee": {
-   "text": "ଡାହାଣ ଆଣ୍ଠୁକୁ ଟିକେ ସିଧା କରନ୍ତୁ।"
+   "text": "ଡାହାଣ ଆଣ୍ଠୁକୁ ଟିକେ ସିଧା କରନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/ease_right_knee.mp3",
+   "bytes": 14489
   },
   "bend_left_knee": {
-   "text": "ବାମ ଆଣ୍ଠୁକୁ ଆଉ ଟିକେ ବଙ୍କା କରନ୍ତୁ।"
+   "text": "ବାମ ଆଣ୍ଠୁକୁ ଆଉ ଟିକେ ବଙ୍କା କରନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/bend_left_knee.mp3",
+   "bytes": 18094
   },
   "bend_right_knee": {
-   "text": "ଡାହାଣ ଆଣ୍ଠୁକୁ ଆଉ ଟିକେ ବଙ୍କା କରନ୍ତୁ।"
+   "text": "ଡାହାଣ ଆଣ୍ଠୁକୁ ଆଉ ଟିକେ ବଙ୍କା କରନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/bend_right_knee.mp3",
+   "bytes": 18094
   },
   "straighten_one_leg": {
-   "text": "ଗୋଡ଼କୁ ଧୀରେ ସିଧା କରନ୍ତୁ।"
+   "text": "ଗୋଡ଼କୁ ଧୀରେ ସିଧା କରନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/straighten_one_leg.mp3",
+   "bytes": 11981
   },
   "limit_shoulders": {
-   "text": "ହାତକୁ କାନ୍ଧ ଉଚ୍ଚତାରେ କିମ୍ବା ତା’ ତଳେ ରଖନ୍ତୁ।"
+   "text": "ହାତକୁ କାନ୍ଧ ଉଚ୍ଚତାରେ କିମ୍ବା ତା’ ତଳେ ରଖନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/limit_shoulders.mp3",
+   "bytes": 22482
   },
   "sit_tall": {
-   "text": "ପିଠି ସିଧା ରଖି ଆରାମରେ ବସନ୍ତୁ।"
+   "text": "ପିଠି ସିଧା ରଖି ଆରାମରେ ବସନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/sit_tall.mp3",
+   "bytes": 15116
   },
   "level_shoulders": {
-   "text": "କାନ୍ଧ ଢିଲା ଛାଡ଼ି ଦୁଇ ପଟ ସମାନ ରଖନ୍ତୁ।"
+   "text": "କାନ୍ଧ ଢିଲା ଛାଡ଼ି ଦୁଇ ପଟ ସମାନ ରଖନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/level_shoulders.mp3",
+   "bytes": 18564
   },
   "palms_together": {
-   "text": "ଛାତି ଆଗରେ ଦୁଇ ପାପୁଲି ଯୋଡ଼ନ୍ତୁ।"
+   "text": "ଛାତି ଆଗରେ ଦୁଇ ପାପୁଲି ଯୋଡ଼ନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/palms_together.mp3",
+   "bytes": 16056
   },
   "relax_lower_shoulder": {
-   "text": "ତଳ ପଟର କାନ୍ଧକୁ କାନରୁ ଦୂରରେ ରଖି ଢିଲା ଛାଡ଼ନ୍ତୁ।"
+   "text": "ତଳ ପଟର କାନ୍ଧକୁ କାନରୁ ଦୂରରେ ରଖି ଢିଲା ଛାଡ଼ନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/relax_lower_shoulder.mp3",
+   "bytes": 27184
   },
   "elbows_level": {
-   "text": "କହୁଣୀ ଦୁଇଟି କାନ୍ଧ ଉଚ୍ଚତାକୁ ଆଣନ୍ତୁ।"
+   "text": "କହୁଣୀ ଦୁଇଟି କାନ୍ଧ ଉଚ୍ଚତାକୁ ଆଣନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/elbows_level.mp3",
+   "bytes": 19191
   },
   "bend_elbows": {
-   "text": "କହୁଣୀକୁ ସମକୋଣରେ ଭାଙ୍ଗନ୍ତୁ।"
+   "text": "କହୁଣୀକୁ ସମକୋଣରେ ଭାଙ୍ଗନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/bend_elbows.mp3",
+   "bytes": 18094
   },
   "open_chest": {
-   "text": "ଛାତିକୁ ଧୀରେ ମେଲା କରନ୍ତୁ।"
+   "text": "ଛାତିକୁ ଧୀରେ ମେଲା କରନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/open_chest.mp3",
+   "bytes": 11354
   },
   "affirmation": {
-   "text": "ଏମିତି ରୁହନ୍ତୁ। ଶାନ୍ତ ଭାବେ ଶ୍ୱାସ ନିଅନ୍ତୁ।"
+   "text": "ଏମିତି ରୁହନ୍ତୁ। ଶାନ୍ତ ଭାବେ ଶ୍ୱାସ ନିଅନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/affirmation.mp3",
+   "bytes": 23579
   },
   "lift_left_arm": {
-   "text": "ବାମ ହାତ ଧୀରେ ଆଉ ଟିକେ ଉଠାନ୍ତୁ।"
+   "text": "ବାମ ହାତ ଧୀରେ ଆଉ ଟିକେ ଉଠାନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/lift_left_arm.mp3",
+   "bytes": 14802
   },
   "lift_right_arm": {
-   "text": "ଡାହାଣ ହାତ ଧୀରେ ଆଉ ଟିକେ ଉଠାନ୍ତୁ।"
+   "text": "ଡାହାଣ ହାତ ଧୀରେ ଆଉ ଟିକେ ଉଠାନ୍ତୁ।",
+   "url": "/audio/cues/od-IN/lift_right_arm.mp3",
+   "bytes": 15899
   }
  }
 }

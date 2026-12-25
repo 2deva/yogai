@@ -1,13 +1,15 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { createStore } from 'zustand/vanilla'
+import manifest from '../public/audio/cues/manifest.json'
 import { poses, type Language } from '../src/catalog'
 import { beat, guidedLines } from '../src/engine/coaching'
+import { coachLanguage } from '../src/engine/coachLanguage'
 import {
   activeLine, blockClock, boundaryLine, control, fitsHold, pulse,
 } from '../src/engine/conductor'
 import { initial, remainingMs, tick, tickPreview, type SessionState } from '../src/engine/sessionMachine'
 import { cueKeyFor, cueText } from '../src/voice/cues'
-import { cachedSpeech } from '../src/voice/speechAudio'
+import { cachedSpeech, decodedSpeech } from '../src/voice/speechAudio'
 import { guidanceLanguage } from '../src/voice/useVoice'
 import { ringBowl } from '../src/voice/bowl'
 import { Reinforcement, type RuleFeedback } from '../src/engine/reinforcement'
@@ -21,6 +23,7 @@ afterEach(() => {
 })
 
 const clear = { cue: null, score: 100, steadyCue: null, cueKey: null }
+const mediaLabel = (cue: { text: string; url?: string }) => cue.url ?? cue.text
 
 // Drive the same Zustand subscription and audio adapter used by the UI.
 // Sources only end when the test explicitly signals onended, independently
@@ -29,7 +32,7 @@ function studio(state: SessionState, language: Language = 'en-IN') {
   vi.useFakeTimers()
   const store = createStore(() => state)
   const player = new Playback()
-  const options = { enabled: true, framed: true, language, issue: null as string | null, rules: undefined as RuleFeedback[] | undefined }
+  const options = { enabled: true, micOn: false, framed: true, language, issue: null as string | null, rules: undefined as RuleFeedback[] | undefined }
   const fetcher = vi.fn(async (url: string, init: RequestInit) => {
     if (url !== '/api/tts') return new Response(url)
     return Response.json({ audios: [Buffer.from(JSON.parse(String(init.body)).text).toString('base64')] })
@@ -57,7 +60,7 @@ function studio(state: SessionState, language: Language = 'en-IN') {
     },
   } as unknown as AudioContext
   const view = () => ({
-    enabled: options.enabled, context, language: options.language, guardrails: [], rules: options.rules,
+    enabled: options.enabled, micOn: options.micOn, context, language: options.language, guardrails: [], rules: options.rules,
     beat: beat(store.getState(), {
       cue: options.issue, steadyCue: options.issue,
       cueKey: options.issue ? cueKeyFor(options.issue, 60) : null,
@@ -419,7 +422,7 @@ it('aborts a pending bend as soon as knee priority reverses, before the next clo
   await h.step()
   resolve(new Response('Old instruction'))
   await h.step(100)
-  expect(h.heard).toEqual([cueText('ease_right_knee', 'en-IN')])
+  expect(h.heard).toEqual([mediaLabel(manifest['en-IN'].ease_right_knee)])
 })
 
 it('drops a four-second decoded correction with only 4.2 seconds left and never requests another inside four', async () => {
@@ -465,8 +468,26 @@ it('preloads only upcoming guidance, decodes once and stays silent until the int
   h.guide.close()
 })
 
-it('aborts pending prefetch without delaying playback and ignores late data after close', async () => {
+it('warms one localized retry only after guidance and only with a microphone', async () => {
+  const h = studio(practicing([12], true), 'od-IN')
+  const retry = coachLanguage('od-IN').retry
+  for (let i = 0; i < 4; i++) await h.step(100)
+  expect(decodedSpeech('od-IN', retry)).toBeUndefined()
+  h.options.micOn = true
+  await h.step(100)
+  await h.step(100)
+  const texts = h.fetcher.mock.calls.map(([, init]) => JSON.parse(String(init.body)).text)
+  expect(texts).toEqual([
+    guidedLines('seated-cactus', 'od-IN').release, coachLanguage('od-IN').previewRecap(1), retry,
+  ])
+  expect(decodedSpeech('od-IN', retry)).toBeDefined()
+  expect(h.heard).toEqual([])
+  h.guide.close()
+})
+
+it('promotes a 2.2 second intro request and waits for one actual playback before counting down', async () => {
   const h = studio(initial([12, 10], true), 'pa-IN')
+  const intro = guidedLines('seated-cactus', 'pa-IN').setup
   let resolve!: (r: Response) => void
   h.fetcher.mockReturnValueOnce(new Promise(r => { resolve = r }))
   await h.step()
@@ -475,8 +496,55 @@ it('aborts pending prefetch without delaying playback and ignores late data afte
   expect(h.fetcher).toHaveBeenCalledOnce()
   expect(signal.aborted).toBe(false)
   await h.step(1100)
+  expect(signal.aborted).toBe(false)
+  expect(h.state().lifecycle.phase).toBe('intro')
+  await h.step(200)
+  expect(h.heard).toEqual([])
+  expect(remainingMs(h.state())).toBe(20000)
+  resolve(Response.json({ audios: [Buffer.from(intro).toString('base64')] }))
+  await h.step()
+  await h.step(500)
+  expect(h.fetcher).toHaveBeenCalledOnce()
+  expect(h.heard).toEqual([intro])
+  expect(remainingMs(h.state())).toBe(20000)
+  h.end()
+  expect(h.state().lifecycle.phase).toBe('active')
+  await h.step()
+  await h.step(100)
+  expect(remainingMs(h.state())).toBe(19900)
+  expect(h.heard).toEqual([intro])
+  h.guide.close()
+})
+
+it('aborts unrelated background speech without delaying a foreground line', async () => {
+  const h = studio(practicing([0], true), 'mr-IN')
+  let finish!: (r: Response) => void
+  h.fetcher.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+  await h.step()
+  const pending = h.fetcher.mock.calls[0][1].signal!
+  expect(pending.aborted).toBe(false)
+  h.store.setState({ practice: { LEFT: 0, RIGHT: 10000 } })
+  await h.step()
+  expect(pending.aborted).toBe(true)
+  expect(h.heard).toEqual([guidedLines('mountain', 'mr-IN').breath])
+  finish(Response.json({ audios: [btoa('late')] }))
+  await h.step()
+  expect(h.heard).toHaveLength(1)
+  h.guide.close()
+})
+
+it('cancels a promoted intro on skip and ignores late background data after close', async () => {
+  const h = studio(initial([11, 10], true), 'pa-IN')
+  let resolve!: (r: Response) => void
+  h.fetcher.mockReturnValueOnce(new Promise(r => { resolve = r }))
+  await h.step()
+  const signal = h.fetcher.mock.calls[0][1].signal!
+  await h.step(2000)
+  expect(signal.aborted).toBe(false)
+  h.command('next')
   expect(signal.aborted).toBe(true)
-  expect(h.heard).toEqual([guidedLines('seated-cactus', 'pa-IN').setup])
+  await h.step()
+  expect(h.heard).toEqual([guidedLines('seated-namaste', 'pa-IN').transition])
   h.end()
   const decode = vi.spyOn(h.context, 'decodeAudioData')
   let late!: (r: Response) => void
@@ -514,11 +582,43 @@ it('changes active captions, corrections and lookahead on the next auto-detected
   expect(bodies[1].text).toBe(guidedLines('seated-namaste', 'ml-IN').release)
   expect(bodies[2].text).toBe(guidedLines('seated-cactus', 'ml-IN').transition)
   await h.step(7800)
-  expect(h.heard).toEqual([cueText('sit_tall', 'ml-IN')])
+  expect(h.heard).toEqual([mediaLabel(manifest['ml-IN'].sit_tall)])
   h.guide.close()
 })
 
 const check = (ok: boolean | null) => [{ ids: [11, 13, 15], ok }]
+
+it('counts stable recoveries once per fix even between spoken affirmations', async () => {
+  const h = studio({ ...practicing([10]), last: 0 })
+  const observe = (ok: boolean | null, ms: number) => {
+    vi.advanceTimersByTime(ms)
+    h.options.rules = check(ok)
+    h.guide.sync()
+  }
+  observe(false, 0)
+  observe(true, 1500)
+  observe(true, 499)
+  await h.step()
+  expect(h.state().correctionsFixed).toBe(0)
+  observe(true, 1)
+  await h.step()
+  expect(h.state().correctionsFixed).toBe(1)
+  h.end()
+  observe(true, 500)
+  observe(false, 500)
+  observe(true, 1600)
+  observe(true, 500)
+  await h.step()
+  expect(h.state().correctionsFixed).toBe(2)
+  expect(h.heard).toHaveLength(1)
+  observe(false, 100)
+  observe(null, 1800)
+  observe(true, 500)
+  observe(true, 500)
+  await h.step()
+  expect(h.state().correctionsFixed).toBe(2)
+  h.guide.close()
+})
 
 it('only affirms a persistent visible issue after stable recovery and enforces both cooldowns', () => {
   const gate = new Reinforcement()
@@ -556,7 +656,8 @@ it('plays one gentle affirmation through the normal voice channel after a real i
   await h.step(499)
   expect(h.heard).toEqual([])
   await h.step(1)
-  expect(h.heard).toEqual([cueText('affirmation', 'bn-IN')])
+  expect(h.heard).toEqual([mediaLabel(manifest['bn-IN'].affirmation)])
+  expect(h.state().correctionsFixed).toBe(1)
   expect(h.player.activeAudioCount).toBe(1)
   h.end()
   await h.step(1000)

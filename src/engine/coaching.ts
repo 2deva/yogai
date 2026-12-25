@@ -118,10 +118,12 @@ export function beat(
   // is frozen. Preview deliberately has no score and uses its own clock.
   if (!live.demo && live.score === null) {
     const upper = live.framing === 'upper'
+    const key = cueKeyFor(live.cue, null)
+    const specific = key !== 'step_into_view' ? cueText(key, code) : undefined
     return {
       ...base,
       pill: copy.camera,
-      text: upper && !pose.slug.startsWith('seated-') ? copy.legs : copy.view,
+      text: specific ?? (upper && !pose.slug.startsWith('seated-') ? copy.legs : copy.view),
       speak: null,
     }
   }
@@ -244,7 +246,8 @@ export function snapshot(
   const remainingSec = pose ? secs(remainingMs(s)) : 0
   const preview = s.simulated || live.framing === 'preview'
   const alignmentScore = preview || !pose ? null : live.score
-  const topIssue = alignmentScore === null ? null : live.cue
+  const topIssue = preview || !pose || cueKeyFor(live.cue, alignmentScore) === 'step_into_view'
+    ? null : live.cue
   const ease = easeKnee(topIssue, language, alignmentScore)?.text
   const howToSteps = {
     setup: ease ?? lines?.setup ?? '',
@@ -359,7 +362,7 @@ export function localIntent(
       return answer(copy.preview)
     if (arriving) return answer(copy.starting)
     if (seconds === 0) return answer(snapshotLines(snap, code).release)
-    if (snap.alignmentScore === null) return answer(cueText('step_into_view', code)!)
+    if (snap.alignmentScore === null) return answer(cueText(cueKeyFor(snap.topIssue, null), code)!)
     if (snap.topIssue) {
       const slug = poses.find(pose => pose.name === snap.pose)?.slug
       const key = directionalCue(cueKeyFor(snap.topIssue, snap.alignmentScore), slug, snap.side === 'left' ? 'LEFT' : 'RIGHT')

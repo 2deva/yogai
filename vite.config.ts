@@ -12,7 +12,8 @@ export default defineConfig({
         // Cache the native scripts separately from the player. All languages
         // remain immediately available, including on a mid-session switch.
         manualChunks(id) {
-          if (id.includes('/src/engine/scripts/') || id.endsWith('/src/engine/coachLanguage.ts'))
+          if (id.includes('/src/engine/scripts/') || id.endsWith('/src/engine/coachLanguage.ts') ||
+              id.endsWith('/public/audio/cues/manifest.json'))
             return 'guidance'
         },
       },

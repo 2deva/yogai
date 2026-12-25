@@ -1,9 +1,12 @@
-/** Whole-minute estimates for flows and longer session totals. */
+/** Whole-minute estimates for the flow picker. */
 export function formatMinutes(totalSeconds: number) {
   return Math.max(1, Math.round(totalSeconds / 60)) + ' min'
 }
 
-// Keep short measured holds (including no hold) honest on recap and share.
+// Recaps show completed seconds, even when the hold spans several minutes.
 export function formatElapsed(ms: number) {
-  return ms < 60000 ? Math.floor(ms / 1000) + ' s' : formatMinutes(ms / 1000)
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  const minutes = Math.floor(seconds / 60)
+  if (!minutes) return seconds + ' s'
+  return minutes + ' min' + (seconds % 60 ? ' ' + seconds % 60 + ' s' : '')
 }

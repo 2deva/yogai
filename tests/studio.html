@@ -36,13 +36,20 @@
     const script = new RegExp('\\p{Script=' + (scripts[code] ?? 'Latin') + '}', 'u')
     return script.test(cue.textContent) && script.test(phase.textContent)
   }
+  function seatedPreview() {
+    const [first, next] = frame.contentDocument.querySelectorAll('.guide video')
+    return find('.placeholder button') && find('.studio h1')?.textContent === 'Seated Calm Breath' &&
+      find('.eyebrow')?.textContent.includes('Guided preview · Pose 1 of 3') &&
+      first?.src.endsWith('/poses/seated-namaste.mp4') &&
+      next?.src.endsWith('/poses/seated-side-stretch.mp4')
+  }
 
   async function check(width, height) {
     frame.width = width
     frame.height = height
-    frame.src = '/?screen=session'
+    frame.src = width > height ? '/?demo=1' : '/?screen=session'
     await new Promise(resolve => frame.onload = resolve)
-    await until(() => find('.placeholder button'), 'Missing camera placeholder')
+    await until(seatedPreview, 'The direct link did not open the seated preview')
     const video = find('.guide video')
     if (frame.contentDocument.querySelectorAll('.guide video').length !== 2 ||
       video.loop || video.poster || video.preload !== 'auto')
@@ -60,6 +67,7 @@
     if (width > height && Math.abs(rect.width - rect.height) > 1)
       throw Error('Desktop guide card is not square')
     const select = find('select')
+    if (select.value !== 'unknown') throw Error('Auto-detection should start enabled')
     for (const [code, name] of Object.entries(languages)) {
       select.value = code
       select.dispatchEvent(new Event('change', { bubbles: true }))
@@ -74,8 +82,13 @@
     const app = frame.contentWindow
     app.history.back()
     await until(() => find('.hero') && !app.location.hash, 'Back did not return to Home')
+    if (find('header select') || find('.start-row').textContent.trim() !== 'Start live practice')
+      throw Error('Unexpected language selector or pose subtitle on Home')
     const cards = [...frame.contentDocument.querySelectorAll('.flow')]
-    for (const [i, label] of ['2 min', '2 min', '3 min', '3 min', '5 min'].entries()) {
+    const labels = ['2 min', '2 min', '3 min', '3 min', '2 min', '5 min']
+    if (cards.length !== labels.length || cards[4].querySelector('h3').textContent !== 'Strength & Mobility')
+      throw Error('Missing strength circuit or guided flow')
+    for (const [i, label] of labels.entries()) {
       if (!cards[i].querySelector('.meta').textContent.includes(label))
         throw Error('Incorrect flow duration')
       const matrix = cards[i].querySelector('.branch').getScreenCTM()
@@ -83,9 +96,15 @@
         throw Error('Flow artwork stretched')
     }
     find('.try-demo').click()
-    await until(() => find('.placeholder') && app.location.hash === '#session', 'Session route failed')
+    await until(() => seatedPreview() && app.location.hash === '#session', 'Try demo opened a different practice')
     find('.controls button:last-child').click()
     await until(() => find('.recap') && app.location.hash === '#recap', 'Recap route failed')
+    if (!find('.recap p').textContent.includes('Desk & Seated Calm') || find('.stats').textContent.includes('%'))
+      throw Error('Preview recap should show its flow and omit camera measurements')
+    find('.next-flow').click()
+    await until(() => find('.placeholder') && app.location.hash === '#session', 'Recommended preview failed')
+    find('.controls button:last-child').click()
+    await until(() => find('.recap') && app.location.hash === '#recap', 'Second recap failed')
     app.history.back()
     await until(() => find('.hero') && !app.location.hash, 'Back from recap did not return to Home')
   }

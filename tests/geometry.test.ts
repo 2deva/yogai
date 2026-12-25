@@ -1,13 +1,17 @@
 import { describe, it, expect } from 'vitest'
 import {
   containRect,
+  opposite,
   projectContain,
   screenX,
   shouldFlipDemo,
 } from '../src/engine/mirrorMath'
 import { evaluatePose, smooth } from '../src/engine/poseEvaluator'
-import { poses } from '../src/catalog'
-import { fixture, position } from './poseFixtures'
+import { poses, type Language } from '../src/catalog'
+import { guidedLines } from '../src/engine/guidedLines'
+import { mirror } from '../src/engine/instructorPlayer'
+import { flip, initial } from '../src/engine/sessionMachine'
+import { fixture, position, reflectBody } from './poseFixtures'
 import { cueKeyFor } from '../src/voice/cues'
 it('centers a tall video in a wide box before reflection', () => {
   expect(containRect(100, 200, 500, 200)).toEqual({
@@ -39,26 +43,60 @@ it('matches each asymmetric clip to the anatomical side shown in the mirror', ()
     expect(Number(flipLeft) + Number(flipRight)).toBe(Number(!!pose.activeScreenSide))
   }
 })
-function reflectBody(p: ReturnType<typeof fixture>) {
-  return p.map((q, i) => {
-    const from = i < 11 ? q : p[i % 2 ? i + 1 : i - 1]
-    return { ...from, x: 1 - from.x }
-  })
+// Source-screen directions observed in the untransformed hold frames at 00:06.
+const sourceSides = [
+  ['standing-side-bend', 'RIGHT'], ['seated-side-stretch', 'RIGHT'],
+  ['warrior-i', 'LEFT'], ['warrior-ii', 'LEFT'], ['tree', 'LEFT'], ['triangle', 'LEFT'],
+] as const
+// Capture the left-hand word in each pair. Word order matters: a right
+// stretch raises the LEFT arm first, while Tree names the RIGHT foot first.
+const directions: Record<Exclude<Language, 'unknown'>, RegExp> = {
+  'en-IN': /(left)|right/g, 'hi-IN': /(बाईं|बायाँ)|दाईं|दायाँ/g,
+  'te-IN': /(ఎడమ)|కుడి/g, 'ta-IN': /(இடது|இடப்பக்கம்)|வலது|வலப்பக்கம்/g,
+  'kn-IN': /(ಎಡ)|ಬಲ/g, 'ml-IN': /(ഇടതു|ഇടത്തേക്ക്)|വലതു|വലത്തേക്ക്/g,
+  'bn-IN': /(বাঁ)|ডান/g, 'gu-IN': /(ડાબ)|જમણ/g, 'mr-IN': /(डाव)|उजव/g,
+  'pa-IN': /(ਖੱਬ)|ਸੱਜ/g, 'od-IN': /(ବାମ)|ଡାହାଣ/g,
 }
-it.each(['LEFT', 'RIGHT'] as const)('matches the Side Bend source and raised arm to the mirrored %s lean', (side) => {
-  const pose = poses.find((p) => p.slug === 'standing-side-bend')!
-  // The unflipped clip leans screen-left with only the screen-right arm up.
-  const right = fixture(pose.slug)
-  const p = side === 'RIGHT' ? right : reflectBody(right)
-  const mirroredShoulders = screenX((p[11].x + p[12].x) / 2, 1)
-  const mirroredHips = screenX((p[23].x + p[24].x) / 2, 1)
-  const leansRight = mirroredShoulders > mirroredHips
-  expect(leansRight).toBe(side === 'RIGHT')
-  expect(shouldFlipDemo(pose, side)).toBe(leansRight)
-  expect(evaluatePose(pose.slug, p, side).isAligned).toBe(true)
-  const raisedElbow = leansRight ? 13 : 14
-  p[raisedElbow] = p[raisedElbow + 10]
-  expect(evaluatePose(pose.slug, p, side).primaryCueKey).toBe('Reach higher')
+describe.each(sourceSides)('%s mirror coaching', (slug, sourceSide) => {
+  it.each(['RIGHT', 'LEFT'] as const)('matches the displayed %s side to voice, camera and evaluation', side => {
+    const id = poses.findIndex(p => p.slug === slug)
+    const pose = poses[id]
+    const first = initial([id])
+    const active = side === 'RIGHT' ? first : flip(first)
+    expect(active.side).toBe(side)
+    expect(pose.activeScreenSide).toBe(sourceSide)
+    const flipped = shouldFlipDemo(pose, active.side)
+    expect(flipped).toBe(sourceSide !== side)
+    expect(mirror(pose, active.side)).toBe(flipped ? 'scaleX(-1)' : 'none')
+    const displayed = flipped ? opposite(pose.activeScreenSide!) : pose.activeScreenSide
+    expect(displayed).toBe(side)
+
+    const stretch = slug === 'standing-side-bend' || slug === 'seated-side-stretch'
+    const spoken = stretch ? [opposite(side), side] : slug === 'warrior-i' ? [opposite(side)]
+      : slug === 'tree' ? [side, opposite(side)] : [side]
+    for (const [code, pattern] of Object.entries(directions)) {
+      for (const guardrails of [[], ['shoulder-gentle']]) {
+        const text = guidedLines(slug, code as Language, guardrails, active.side).setup
+        const words = Array.from(text.matchAll(pattern), match => match[1] ? 'LEFT' : 'RIGHT')
+        expect(words, text).toEqual(stretch && guardrails.length ? [side] : spoken)
+      }
+    }
+
+    const right = fixture(slug)
+    const p = side === 'RIGHT' ? right : reflectBody(right)
+    const hips = screenX((p[23].x + p[24].x) / 2, 1)
+    // The bent knee is farther from its hip than the straight one.
+    const knee = Math.abs(p[25].x - p[23].x) > Math.abs(p[26].x - p[24].x) ? 25 : 26
+    const rawX = stretch || slug === 'triangle' ? (p[11].x + p[12].x) / 2 : p[knee].x
+    expect(screenX(rawX, 1) > hips ? 'RIGHT' : 'LEFT').toBe(displayed)
+    expect(evaluatePose(slug, p, active.side).isAligned).toBe(true)
+    expect(evaluatePose(slug, p, opposite(active.side)).isAligned).toBe(false)
+    if (stretch) {
+      const raisedElbow = side === 'RIGHT' ? 13 : 14
+      p[raisedElbow] = p[raisedElbow + 10]
+      expect(evaluatePose(slug, p, side).primaryCueKey).toBe('Reach higher')
+    }
+  })
 })
 describe.each(poses)('$slug', ({ slug, activeScreenSide }) => {
   it('accepts aligned geometry', () => {

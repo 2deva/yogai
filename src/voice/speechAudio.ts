@@ -20,8 +20,8 @@ export async function synthesize(
   return buffer
 }
 
-// Share decoded guidance across poses, but only share pending work within
-// one ticket. A late rejection must never evict a newer request for the line.
+// Share decoded guidance across poses. In-flight work shares a cancellation
+// signal, including when a background request is promoted to a spoken line.
 const decoded = new Map<string, AudioBuffer>()
 const pending = new Map<string, { signal?: AbortSignal; request: Promise<AudioBuffer> }>()
 export function cachedBuffer(key: string, signal: AbortSignal | undefined, load: () => Promise<AudioBuffer>) {
@@ -41,9 +41,16 @@ export function cachedBuffer(key: string, signal: AbortSignal | undefined, load:
   return request
 }
 
+const speechKey = (language: Language, text: string) => language + '\n' + text
+
+// Recovery must never start another network request after the turn deadline.
+export function decodedSpeech(language: Language, text: string) {
+  return decoded.get(speechKey(language, text))
+}
+
 // Personal answers go straight to synthesize and are never cached.
 export function cachedSpeech(context: AudioContext, language: Language, text: string, signal?: AbortSignal, background = false) {
-  return cachedBuffer(language + '\n' + text, signal, () =>
+  return cachedBuffer(speechKey(language, text), signal, () =>
     synthesize(context, language, text, false, signal, background),
   )
 }

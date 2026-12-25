@@ -1,21 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { languages, type Language } from '../catalog'
+import type { Language } from '../catalog'
 import { releaseOnExit } from '../practiceHistory'
-import {
-  commandReply,
-  localIntent,
-  negatedCommand,
-  type SessionSnapshot,
-} from '../engine/coaching'
 import { session } from '../engine/sessionMachine'
 import { control } from '../engine/conductor'
 import { connectGuide, type Guide } from './sessionGuide'
 import { audioConstraints } from './echoDefense'
 import { playback as player, type Ticket } from './playback'
-import { stt, coach, type Reply, type Turn } from './sarvamClient'
-import { cachedSpeech, synthesize } from './speechAudio'
+import type { Reply, Turn } from './sarvamClient'
+import { respondToSpeech, type ConversationView } from './conversation'
 import { createVad } from './vad'
 
+export { guidanceLanguage } from './conversation'
 export { CONVERSATION_QUIET_MS } from './playback'
 export const DIALOGUE_HOLD_MS = 8000
 // Call in the start gesture, independently of camera permission. Denial must
@@ -37,25 +32,11 @@ function releaseMic(mic?: Mic) {
   void mic?.vad?.destroy().catch(() => {})
 }
 
-function supported(code: string | null | undefined, fallback: Language) {
-  return code && Object.hasOwn(languages, code) && code !== 'unknown' ? code as Language : fallback
-}
-
-// REST also sends a normalized fallback of en-IN for unsupported detections.
-// Only an actual supported utterance can change the session's language.
-export function guidanceLanguage(selected: Language, current: Language, detected?: string | null): Language {
-  if (selected !== 'unknown') return selected
-  const code = detected === 'or-IN' ? 'od-IN' : detected
-  return supported(code, supported(current, 'en-IN'))
-}
-
 export function useVoice(
   language: Language,
-  live: Guide & {
+  live: Guide & ConversationView & {
     exit: AbortSignal
     enabled: boolean
-    onDetectedLanguage: (l: Language) => void
-    snapshot: (code: Language) => SessionSnapshot
   },
   context?: AudioContext,
   microphone?: ReturnType<typeof requestMicrophone>,
@@ -69,8 +50,8 @@ export function useVoice(
   const [guidanceText, setGuidanceText] = useState<string>()
   const [dialogue, setDialogue] = useState(false)
   const turns = useRef<Turn[]>([])
-  const latest = useRef({ language, live })
-  latest.current = { language, live }
+  const latest = useRef({ language, live, micOn })
+  latest.current = { language, live, micOn }
   const [audio] = useState<{
     guide?: ReturnType<typeof connectGuide>
     context?: AudioContext
@@ -137,7 +118,7 @@ export function useVoice(
 
   useLayoutEffect(() => {
     audio.guide = connectGuide(session, player, {
-      view: () => ({ ...latest.current.live, context: audio.context }),
+      view: () => ({ ...latest.current.live, context: audio.context, micOn: latest.current.micOn }),
       started: text => {
         setGuidanceText(text)
         clearDialogue()
@@ -188,75 +169,30 @@ export function useVoice(
   async function respond(ticket: Ticket, blob: Blob) {
     if (!player.owns(ticket) || audio.closed) return
     let answered = false
-    try {
-      const { language } = latest.current
-      setState('Thinking')
-      const r = await stt(blob, language, ticket.signal)
-      if (!player.owns(ticket)) return
-      if (r.offline) {
-        setMessage('Voice is offline')
-        return
-      }
-      if (!player.accept(ticket, r.transcript)) return
-      setMessage('')
-      setTranscript(r.transcript)
-      const { language: selected, live } = latest.current
-      const detected = r.detected_language_code === undefined ? r.language_code : r.detected_language_code
-      const code = guidanceLanguage(selected, live.language, detected)
-      if (selected === 'unknown' && code !== live.language) live.onDetectedLanguage(code)
-      const snap = latest.current.live.snapshot(code)
-      const intent = localIntent(r.transcript, snap, code)
-      let answer: Reply & { offline?: boolean }
-      if (intent) {
-        const action = intent.kind === 'command' ? intent.action : 'none'
-        const line = intent.kind === 'answer' ? intent.text : commandReply(action, code, snap)
-        if (action !== 'none') runCommand(action)
-        if (!line) return
-        answer = { language_code: code, speech_text: line, caption_text: line, action }
-      } else {
-        answer = await coach(
-          r.transcript,
-          code,
-          snap.pose,
-          {
-            cue: snap.cue,
-            score: snap.score,
-            guardrails: snap.guardrails,
-            session: snap,
-          },
-          turns.current,
-          ticket.signal,
-        )
-        if (!player.owns(ticket)) return
-        if (answer.offline) answer = { ...answer, caption_text: snap.breath }
-        if (answer.action !== 'none' && !negatedCommand(r.transcript)) runCommand(answer.action)
-      }
-      if (!player.owns(ticket)) return
-      answered = true
-      setDialogue(true)
-      setReply(answer)
-      if (answer.offline || !answer.speech_text || !audio.context || snap.phase === 'settling') return
-      remember(r.transcript, answer)
-      const spoken = supported(answer.language_code, code)
-      ticket.signal.addEventListener('abort', () => {
-        if (!audio.closed) holdDialogue()
-      }, { once: true })
-      player.expireReply(ticket, 12000)
-      const buffer = intent?.kind === 'command'
-        ? await cachedSpeech(audio.context, spoken, answer.speech_text, ticket.signal)
-        : await synthesize(audio.context, spoken, answer.speech_text, true, ticket.signal)
-      const started = await player.play(ticket, audio.context, buffer, answer.speech_text, resumeAfterPlayback)
-      if (started && player.owns(ticket)) pauseMic()
-    } catch {
-      // A failed reply keeps its caption and returns control to the mic.
-    } finally {
-      if (player.owns(ticket) && !player.playing) {
-        player.finish(ticket, answered)
-        setState(audio.mic?.vad ? 'Listening' : 'Idle')
-        if (answered) holdDialogue()
-        else clearDialogue()
-      }
-    }
+    setState('Thinking')
+    ticket.signal.addEventListener('abort', () => {
+      if (audio.closed) return
+      if (answered) holdDialogue()
+      else clearDialogue()
+    }, { once: true })
+    await respondToSpeech(player, ticket, blob, {
+      view: () => latest.current,
+      context: audio.context,
+      history: turns.current,
+      command: runCommand,
+      heard: text => {
+        setMessage('')
+        setTranscript(text)
+      },
+      reply: (answer, transcript) => {
+        answered = true
+        setDialogue(true)
+        setReply(answer)
+        if (transcript) remember(transcript, answer)
+      },
+      started: pauseMic,
+      ended: resumeAfterPlayback,
+    })
   }
 
   async function enableMic(request?: ReturnType<typeof requestMicrophone>) {
@@ -291,7 +227,7 @@ export function useVoice(
           clearDialogue()
           ticket.signal.addEventListener('abort', () => {
             if (audio.closed) return
-            setState(audio.mic?.vad?.listening ? 'Listening' : 'Idle')
+            setState(audio.mic?.vad?.listening && player.canListen() ? 'Listening' : 'Idle')
           }, { once: true })
         },
         (blob) => {
@@ -313,7 +249,7 @@ export function useVoice(
   function interrupt(gesture = false) {
     audio.guide?.interrupt(gesture)
     clearDialogue()
-    setState(audio.mic?.vad?.listening ? 'Listening' : 'Idle')
+    setState(audio.mic?.vad?.listening && player.canListen() ? 'Listening' : 'Idle')
     if (gesture && !audio.mic) void enableMic()
     else if (gesture) void resumeMic()
   }
@@ -341,6 +277,7 @@ export function useVoice(
     runCommand(action)
   }
   return {
+    listening: live.enabled && micOn && state === 'Listening' && !!audio.mic?.vad?.listening && player.canListen(),
     state, micOn, reply, transcript, dialogue, guidanceText, talk, interrupt, unlock, enableMic, manual,
     message: message || (guideUnavailable ? 'Spoken guidance unavailable' : ''),
   }

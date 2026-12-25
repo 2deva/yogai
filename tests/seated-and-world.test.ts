@@ -4,7 +4,7 @@ import { detectFraming, evaluatePose, smooth, type Point } from '../src/engine/p
 import { gestureDetector, tick } from '../src/engine/sessionMachine'
 import { recapStats } from '../src/shareCard'
 import { cueKeyFor, cueText } from '../src/voice/cues'
-import { fixture, position } from './poseFixtures'
+import { fixture, position, reflectBody } from './poseFixtures'
 import { finishHold, practicing } from './sessionFixture'
 
 const seated = ['seated-namaste', 'seated-side-stretch', 'seated-cactus'] as const
@@ -62,8 +62,10 @@ it('completes all four desk holds without crediting full-body alignment on the r
   for (const [index, side] of [[0, 'RIGHT'], [1, 'RIGHT'], [1, 'LEFT'], [2, 'RIGHT']] as const) {
     expect(s).toMatchObject({ index, side })
     const slug = poses[s.ids[index]].slug
-    const p = fixture(slug).slice(0, 23)
+    const body = fixture(slug)
+    const p = (side === 'LEFT' ? reflectBody(body) : body).slice(0, 23)
     const result = evaluatePose(slug, p, side, worldPose(p), [], detectFraming(p))
+    expect(result).toMatchObject({ score: 100, partial: true })
     for (let t = 0; t <= 20000; t += 500) s = tick(s, now + t, result.score, result.partial)
     now += 20000
     expect(s.lifecycle.phase).toBe('completing')
@@ -72,7 +74,9 @@ it('completes all four desk holds without crediting full-body alignment on the r
   }
   expect(s).toMatchObject({ completed: 3, elapsed: 80000, lifecycle: { phase: 'done' } })
   expect(recapStats(s)).toEqual([
-    ['3', 'Poses completed'], ['1 min', 'Practice time'], ['—', 'Aligned hold'], ['—', 'Full-body alignment'],
+    ['3', 'Poses completed'], ['1 min 20 s', 'Practice time'],
+    ['1 min 16 s', 'Upper-body hold'], ['100%', 'Upper-body alignment'],
+    ['0', 'Corrections fixed'],
   ])
 })
 
@@ -140,6 +144,10 @@ const projected: Record<Slug, [id: number, x: number, y: number]> = {
 it.each(poses)('$slug uses the 3D joint angle and falls back only for unavailable joints', ({ slug }) => {
   const p = fixture(slug)
   const world = worldPose(p)
+  // Keep the hips in place and advance the upper body in a centered Chair.
+  if (slug === 'chair') {
+    for (const i of [11, 12, 13, 14, 15, 16]) world[i].z! -= 0.06
+  }
   const [id, x, y] = projected[slug]
   const original = evaluatePose(slug, p, 'RIGHT', world)
   expect(original.score).toBe(100)

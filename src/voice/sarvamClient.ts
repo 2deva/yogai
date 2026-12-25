@@ -1,4 +1,5 @@
 import type { Language } from '../catalog'
+import { coachLanguage } from '../engine/coachLanguage'
 import type { SessionClockContext } from '../engine/coaching'
 export type Reply = {
   language_code: Language
@@ -25,8 +26,11 @@ async function post<T>(
       body: form ? data : JSON.stringify(data),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
-    if (res.ok && res.headers.get('content-type')?.includes('application/json'))
-      return await res.json()
+    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+      const result = await res.json()
+      signal?.throwIfAborted()
+      if (result && !result.offline) return result
+    }
   } catch {
     signal?.throwIfAborted()
     /* Local practice remains available. */
@@ -73,7 +77,7 @@ export const coach = (
     {
       language_code,
       speech_text: '',
-      caption_text: 'Breathe slowly and move at your own pace.',
+      caption_text: coachLanguage(language_code).retry,
       action: 'none',
     },
     signal,

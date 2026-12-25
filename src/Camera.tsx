@@ -1,8 +1,7 @@
-import { preferences } from './engine/guardrails'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { loadPose, track } from './vision/mediapipePose'
 import {
-  detectFraming,
+  inspectFraming,
   evaluatePose,
   maskOutsideFrame,
   visible,
@@ -220,7 +219,7 @@ export function Camera(props: {
         const { W, H } = resizeCanvas()
         const points = raw.map((q) => ({ ...q, x: q.x * W, y: q.y * H }))
         const cal = latest.current.calibrate
-        const framing = detectFraming(raw)
+        const { framing, prompt } = inspectFraming(raw)
         if (framing !== lastFraming) {
           lastFraming = framing
           latest.current.framing?.(framing)
@@ -230,7 +229,7 @@ export function Camera(props: {
           framing === 'none' ? [] : raw,
           s.side,
           world,
-          preferences.getState().guardrails,
+          s.comfort,
           framing,
           { aspectRatio: W / H, easier: s.easier },
         )
@@ -240,13 +239,10 @@ export function Camera(props: {
             latest.current.feedback(result)
             latest.current.ready()
           } else {
-            setStatus(
-              framing === 'none'
-                ? 'Step back slightly so your head and shoulders are in view'
-                : 'Checking framing…',
-            )
+            setStatus(prompt || 'Checking framing…')
           }
         } else if (!s.paused) {
+          setStatus(prompt)
           if (gesture(framing === 'none' ? [] : points, now, pose.slug.startsWith('seated-')))
             latest.current.barge()
           latest.current.feedback(result)
@@ -317,7 +313,7 @@ export function Camera(props: {
         </div>
         {props.pill}
         {status && !error && (
-          <div className="camstatus">
+          <div className="camstatus" role="status">
             {status}
           </div>
         )}

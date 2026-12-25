@@ -105,6 +105,17 @@ it('keeps upper-body practice out of full alignment and held-time statistics', (
   let s = practicing([0])
   for (let t = 0; t <= 2000; t += 500) s = tick(s, t, 100, true)
   expect(s).toMatchObject({ samples: 0, points: 0, total: 0, elapsed: 2000, locked: false })
+  expect(s.upper).toMatchObject({ samples: 5, points: 500, total: 1000 })
+  expect(s.held.RIGHT).toBe(0)
+  s = tick(tick(s, 2500, null), 3000, 100, true)
+  expect(s.upper).toMatchObject({ samples: 6, total: 1000, locked: false })
+  s = tick(s, 3100, 100)
+  expect(s).toMatchObject({ samples: 1, points: 100, total: 0, locked: false })
+  expect(s.upper).toMatchObject({ samples: 6, total: 1000, locked: false })
+})
+it('reports seated checks as upper body even if the legs fit in frame', () => {
+  const s = tick(practicing([10]), 0, 100)
+  expect(s).toMatchObject({ samples: 0, upper: { samples: 1, points: 100 } })
 })
 it('distinguishes a lifecycle side switch after the final tick from a manual flip', () => {
   const s = { ...practicing([3]), last: 0, practice: { RIGHT: 24900, LEFT: 0 } }

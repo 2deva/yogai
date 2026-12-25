@@ -5,21 +5,22 @@ import { Home, trial } from '../src/Home'
 import { flows, poses } from '../src/catalog'
 import { hasNextSide, initial } from '../src/engine/sessionMachine'
 
-const markup = renderToStaticMarkup(createElement(Home, { start: () => {}, language: 'unknown' }))
+const markup = renderToStaticMarkup(createElement(Home, { start: () => {} }))
 
-it('features two short beginner flows before the existing three', () => {
+it('features both short beginner flows first and rounds all six estimates', () => {
   const cards = markup.split('class="flow tone').slice(1)
   expect(cards.map(card => card.match(/<h3>([^<]+)<\/h3>/)?.[1].replaceAll('&amp;', '&'))).toEqual([
     'Desk & Seated Calm', 'Beginner Standing Surya',
-    'Morning Energizer', 'Balance & Strength', 'Full 10-Asana Flow',
+    'Morning Energizer', 'Balance & Strength', 'Strength & Mobility', 'Full 10-Asana Flow',
   ])
   expect(cards[0]).toContain('Try right at your laptop - no standing needed')
-  expect(cards.map(card => card.match(/\d+ min/)?.[0])).toEqual(['2 min', '2 min', '3 min', '3 min', '5 min'])
+  expect(cards.map(card => card.match(/\d+ min/)?.[0])).toEqual(['2 min', '2 min', '3 min', '3 min', '2 min', '5 min'])
   for (const card of cards) expect(card).toContain('preserveAspectRatio="xMidYMid meet"')
 })
 
 it('queues both sides of each stretch and comes back to Mountain in Surya', () => {
   const slugs = (index: number) => flows[index].ids.map(id => poses[id].slug)
+  expect(slugs(4)).toEqual(['chair', 'goddess', 'warrior-i', 'warrior-ii'])
   expect(slugs(0)).toEqual(['seated-namaste', 'seated-side-stretch', 'seated-cactus'])
   expect(slugs(1)).toEqual(['mountain', 'raised-arms', 'standing-side-bend', 'chair', 'mountain'])
   for (const [flow, index] of [[0, 1], [1, 2]]) {
@@ -30,7 +31,8 @@ it('queues both sides of each stretch and comes back to Mountain in Surya', () =
 })
 
 it('keeps the beginner trial, Vision and all single poses accessible on Home', () => {
-  expect(trial.map(id => poses[id].slug)).toEqual(['mountain', 'raised-arms'])
+  expect(trial).toBe(flows[0].ids)
+  expect(trial.map(id => poses[id].slug)).toEqual(['seated-namaste', 'seated-side-stretch', 'seated-cactus'])
   expect(markup).toContain('Start live practice')
   expect(markup).not.toContain('Two beginner poses')
   expect(markup).not.toContain('Uses camera and microphone')

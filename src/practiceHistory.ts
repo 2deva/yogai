@@ -1,11 +1,69 @@
+import { flows, poses } from './catalog'
+import { observedAlignment, type SessionState } from './engine/sessionMachine'
+
 type Screen = 'home' | 'calibration' | 'session' | 'recap'
-export type RecapSummary = { simulated: boolean; stats: string[][]; date: string }
+export type RecapSummary = { simulated: boolean; stats: string[][]; date: string; flow?: string }
 type Page = { screen: Screen; exit: AbortSignal; summary?: RecapSummary }
 type Browser = {
   location: Pick<Location, 'href'>
   history: Pick<History, 'state' | 'pushState' | 'replaceState' | 'back'>
   addEventListener(type: 'popstate', listener: () => void): void
   removeEventListener(type: 'popstate', listener: () => void): void
+}
+
+const logKey = 'yogai-recent-sessions'
+const limit = 10
+type SessionRecord = ReturnType<typeof observedAlignment> & {
+  date: string
+  flow: string
+  duration: number
+  poses: number
+  correctionsFixed: number
+}
+
+export function sessionFlow(s: SessionState) {
+  const requested = s.requestedIds
+  const flow = flows.find(({ ids }) =>
+    ids.length === requested.length && ids.every((id, index) => id === requested[index]))
+  return flow?.name ?? (s.ids.length === 1 ? poses[s.ids[0]].name : 'Custom practice')
+}
+
+function validRecord(item: SessionRecord) {
+  return typeof item?.flow === 'string' && typeof item.date === 'string' &&
+    Number.isFinite(Date.parse(item.date)) && Number.isFinite(item.duration) && item.duration > 0 &&
+    Number.isInteger(item.poses) && item.poses >= 0 &&
+    Number.isInteger(item.correctionsFixed) && item.correctionsFixed >= 0 &&
+    (item.scope === null ? item.alignment === null :
+      ['upper', 'full', 'mixed'].includes(item.scope) && item.alignment !== null &&
+      Number.isInteger(item.alignment) && item.alignment >= 0 && item.alignment <= 100)
+}
+
+export function recentSessions(): SessionRecord[] {
+  try {
+    const entries = JSON.parse(localStorage.getItem(logKey) ?? '[]')
+    return Array.isArray(entries) ? entries.filter(validRecord).slice(0, limit) : []
+  } catch {
+    return []
+  }
+}
+
+// Only save measured practice totals. Exclude notes, transcripts, camera
+// frames and permission-free previews from the device's practice history.
+export function saveSession(s: SessionState) {
+  if (s.simulated || s.elapsed <= 0) return
+  const entry: SessionRecord = {
+    date: new Date().toISOString(),
+    flow: sessionFlow(s),
+    duration: s.elapsed,
+    poses: s.completed,
+    ...observedAlignment(s),
+    correctionsFixed: s.correctionsFixed,
+  }
+  try {
+    localStorage.setItem(logKey, JSON.stringify([entry, ...recentSessions()].slice(0, limit)))
+  } catch {
+    // The current recap remains available if storage is blocked or full.
+  }
 }
 
 // Stop a resource immediately on Back, or on ordinary React unmount (for
@@ -63,8 +121,14 @@ export function practiceHistory(browser: Browser) {
       return () => browser.removeEventListener('popstate', pop)
     },
     start(demo: boolean) {
-      if (page.screen !== 'home') return
-      history.pushState(entry, '', routeURL('session'))
+      if (leaving || (page.screen !== 'home' && page.screen !== 'recap')) return
+      if (page.screen === 'recap') {
+        visit.abort()
+        visit = new AbortController()
+        history.replaceState(entry, '', routeURL('session'))
+      } else {
+        history.pushState(entry, '', routeURL('session'))
+      }
       page = { screen: demo ? 'session' : 'calibration', exit: visit.signal }
       return page
     },

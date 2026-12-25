@@ -1,5 +1,6 @@
 import type { Language } from '../catalog'
 import manifest from '../../public/audio/cues/manifest.json'
+import { postureCues } from './postureCues'
 import { cachedBuffer, cachedSpeech } from './speechAudio'
 
 const keys: Record<string, string> = {
@@ -19,6 +20,8 @@ const keys: Record<string, string> = {
   'Lift your wrists': 'lift_wrists',
   'Step your feet wider': 'widen_stance',
   'Adjust your torso angle': 'adjust_torso',
+  'Lean forward slightly from your hips': 'chair_hinge',
+  'Lift your chest a little': 'chair_lift_chest',
   'Lean toward your left': 'lean_left',
   'Lean toward your right': 'lean_right',
   'Lift your left foot': 'lift_left_foot',
@@ -27,22 +30,24 @@ const keys: Record<string, string> = {
   'Sit tall': 'sit_tall',
   'Relax and level your shoulders': 'level_shoulders',
   'Bring your palms together at your chest': 'palms_together',
+  'Show both hands at chest level': 'show_hands',
   'Relax your lower shoulder': 'relax_lower_shoulder',
   'Bring your elbows level with your shoulders': 'elbows_level',
   'Bend your elbows to a right angle': 'bend_elbows',
   'Open your chest gently': 'open_chest',
 }
 export function cueKeyFor(primaryCueKey: string | null, score: number | null) {
-  return score === null
-    ? 'step_into_view'
-    : primaryCueKey === null
-      ? 'aligned'
-      : (keys[primaryCueKey] ?? '')
+  const key = primaryCueKey === null ? 'aligned' : (keys[primaryCueKey] ?? '')
+  if (score === null && key !== 'show_hands' && key !== 'limit_shoulders') return 'step_into_view'
+  return key
 }
 
 // Speech and captions share the same source, including cues without an MP3.
 type Entry = { url?: string; text: string }
-const cues: Record<string, Record<string, Entry>> = manifest
+const cues: Record<string, Record<string, Entry>> = Object.fromEntries(
+  Object.entries(manifest).map(([code, entries]) =>
+    [code, { ...postureCues[code as keyof typeof postureCues], ...entries }]),
+)
 export function cueText(key: string, language: string): string | undefined {
   return cues[language]?.[key]?.text ?? cues['en-IN'][key]?.text
 }

@@ -7,10 +7,12 @@ it.each([[0, 1], [15, 1], [90, 2], [175, 3], [325, 5]])(
     expect(formatMinutes(seconds)).toBe(minutes + ' min')
   },
 )
-it('keeps short measured holds exact and rounds longer ones for sharing', () => {
+it('keeps elapsed time exact to the last completed second for sharing', () => {
   expect(formatElapsed(0)).toBe('0 s')
   expect(formatElapsed(18500)).toBe('18 s')
-  expect(formatElapsed(175000)).toBe('3 min')
+  expect(formatElapsed(60000)).toBe('1 min')
+  expect(formatElapsed(80000)).toBe('1 min 20 s')
+  expect(formatElapsed(175000)).toBe('2 min 55 s')
 })
 
 const space = {
