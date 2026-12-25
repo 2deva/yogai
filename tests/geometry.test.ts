@@ -77,9 +77,9 @@ describe.each(poses)('$slug', ({ slug, activeScreenSide }) => {
   it('cues a visible error', () => {
     const p = fixture(slug)
     const joint =
-      slug === 'raised-arms'
+      slug === 'raised-arms' || slug === 'seated-namaste' || slug === 'seated-cactus'
         ? 15
-        : slug === 'standing-side-bend'
+        : slug === 'standing-side-bend' || slug === 'seated-side-stretch'
           ? 11
           : slug === 'chair'
             ? 25

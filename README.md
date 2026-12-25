@@ -2,14 +2,14 @@
 
 **Live demo:** https://yogai-omega.vercel.app
 
-YOGAI plays a looping 3D demonstration of each asana, watches your posture through your webcam, and coaches you out loud in Indian languages. You can talk back to it mid-pose without touching the screen.
+YOGAI demonstrates each asana, checks your posture through your webcam, and guides you aloud in 11 languages. You can ask questions mid-pose without touching the screen.
 
 ## What it does
 
-- **10 standing asanas with 3D demonstrations.** Mountain, Raised Arms, Five-Pointed Star, Warrior I, Warrior II, Goddess, Standing Side Bend, Tree, Triangle and Chair, each with a looping 3D clip. Three guided flows: Morning Energizer, Balance & Strength, and Full 10-Asana Flow.
-- **On-device posture tracking.** MediaPipe Pose Landmarker runs in the browser, so camera frames and landmarks never leave the device. Framing adapts to laptops (taller 4:3 capture) and phones (portrait), and switches to close-up mode when only the upper body or hips are in frame instead of forcing you to stand far back.
+- **10 standing and 3 seated asanas.** Try Desk & Seated Calm or Beginner Standing Surya first. Morning Energizer, Balance & Strength and Full 10-Asana Flow are also available. The three desk poses have seated voice instructions and posture checks. Their temporary videos show standing examples, so stay seated and follow the voice cues.
+- **On-device posture tracking.** MediaPipe Pose Landmarker runs in the browser. Joint angles use 3D landmarks when available and fall back to the image for individual missing joints. A laptop camera can check the seated poses without seeing your legs. Upper-body observations count toward practice time and stay separate from full-body alignment scores.
 - **4-beat calm coaching arc.** Every asana moves through `Enter` → `Align` → `Hold` → `Release`, paced to its own hold time (15–25 s per side). Corrections are spoken only when the same drift stays for 1.5 s, one at a time; once you are aligned the coach switches to breath cues.
-- **Hands-free voice conversation.** Ask questions or give commands ("how much longer?", "what's next?", "make it easier", "pause", "next") in 11 voice languages with auto-detect. The coach keeps the last few turns, so follow-ups work. Common questions and commands are answered instantly from the live session state.
+- **Hands-free voice conversation.** Ask questions or give commands such as “how much longer?” or “make it easier”. Auto-detect follows the language of your latest supported question for the rest of practice. Selecting a language keeps guidance in that language. The coach remembers recent turns for follow-ups.
 - **Health Note scanner.** Upload a doctor's note or medical report and YOGAI turns it into comfort guardrails (gentle knees, gentle back, gentle shoulders, no balance holds) that adjust pose scoring and coaching. It is a comfort filter, not a medical assessment.
 
 ## Sarvam AI stack
@@ -18,7 +18,7 @@ YOGAI plays a looping 3D demonstration of each asana, watches your posture throu
 |---|---|---|
 | **Saaras v4** (`saaras:v4`) | `api/stt.ts` | Multilingual speech-to-text with auto language detection (`language_code=unknown`) and Sanskrit asana names as keyterms |
 | **Sarvam 105B** (`sarvam-105b-conversations`) | `api/coach.ts`, `server/sarvam.ts` | Live context-aware yoga coach with multi-turn dialogue; receives the current asana, phase, seconds held and remaining, next pose and comfort guardrails |
-| **Bulbul v4** (`bulbul:v4-pro`, `bulbul:v4-flash`) | `api/tts.ts`, `public/audio/cues/` | Expressive Indian-language voice coaching: pre-generated studio cues in English, Hindi and Telugu, plus live spoken replies |
+| **Bulbul v4** (`bulbul:v4-pro`, `bulbul:v4-flash`) | `api/tts.ts`, `public/audio/cues/` | Pose guidance, corrections, conversation and recap in all 11 languages. The player reuses bundled audio where available and preloads upcoming speech. |
 | **Document AI / Sarvam Vision** (`sarvam-vision-v1`, `/doc-ai/v1`) | `api/vision.ts` | Parses doctor's notes and health reports into comfort guardrails |
 
 ## Local setup
@@ -58,6 +58,12 @@ npm run build
 
 Refreshing `#session` or returning with Forward opens a guided preview without requesting camera or microphone access. A refresh on `#recap` keeps the displayed totals in the current history entry. Previous preview links still work with `?screen=session`, `?demo=1`, `?screen=calibration`, and `?screen=recap`.
 
+## Replacing instructor clips
+
+Use the existing slug for both the MP4 and JPG in `public/poses/`. Each video should start and end on the same neutral frame for its standing or seated group. Set the entry, hold, release and duration times in seconds in `src/poseTimings.ts`. Choose matching frames at the two ends of the breathing loop. The player repeats only that interval for the live hold and preloads the next different pose.
+
+Update the asset metadata in `public/poses/manifest.json` and remove the seated clip's `placeholderSource` when its real demonstration is ready. Verify the unmirrored direction against `activeScreenSide` in `src/catalog.ts`.
+
 ## Project structure
 
 ```
@@ -69,8 +75,8 @@ yogai/
 │   └── vision.ts         # Document AI health-note parsing
 ├── server/               # Shared Sarvam client and Document AI markdown reader
 ├── public/
-│   ├── poses/            # 3D asana demonstration loops and posters
-│   ├── audio/cues/       # Pre-generated Bulbul cues (en-IN, hi-IN, te-IN)
+│   ├── poses/            # Full-length demonstrations and posters
+│   ├── audio/cues/       # Native cue text and available pre-generated audio
 │   └── models/           # On-device MediaPipe Pose and Silero VAD models
 ├── src/
 │   ├── engine/           # Pose evaluation, mirror math, session state machine, coaching arc, guardrails

@@ -24,6 +24,13 @@ const keys: Record<string, string> = {
   'Lift your left foot': 'lift_left_foot',
   'Lift your right foot': 'lift_right_foot',
   'Reach one hand down and the other up': 'triangle_arms',
+  'Sit tall': 'sit_tall',
+  'Relax and level your shoulders': 'level_shoulders',
+  'Bring your palms together at your chest': 'palms_together',
+  'Relax your lower shoulder': 'relax_lower_shoulder',
+  'Bring your elbows level with your shoulders': 'elbows_level',
+  'Bend your elbows to a right angle': 'bend_elbows',
+  'Open your chest gently': 'open_chest',
 }
 export function cueKeyFor(primaryCueKey: string | null, score: number | null) {
   return score === null
@@ -40,14 +47,21 @@ export function cueText(key: string, language: string): string | undefined {
   return cues[language]?.[key]?.text ?? cues['en-IN'][key]?.text
 }
 
-function loadClip(context: AudioContext, url: string, signal?: AbortSignal) {
+function loadClip(context: AudioContext, url: string, signal?: AbortSignal, background = false) {
   return cachedBuffer(url, signal, async () => {
-    const response = await fetch(url, { signal })
+    const response = await fetch(url, { signal, priority: background ? 'low' : 'auto' })
     if (!response.ok) throw Error('Cue unavailable')
     const data = await response.arrayBuffer()
     signal?.throwIfAborted()
     return context.decodeAudioData(data)
   })
+}
+// Fetch/decode only. No voice ticket, AudioContext.resume or source node.
+export async function prefetchCue(context: AudioContext, language: Language, key: string, signal: AbortSignal) {
+  const entry = cues[language]?.[key]
+  if (!entry) return
+  if (entry.url) return loadClip(context, entry.url, signal, true)
+  return cachedSpeech(context, language, entry.text, signal, true)
 }
 export async function playCue(
   context: AudioContext,

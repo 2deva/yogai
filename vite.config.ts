@@ -6,6 +6,18 @@ export default defineConfig({
   // Sarvam credentials belong to the server. The browser and unit tests
   // need no local environment files.
   envDir: false,
+  build: {
+    rollupOptions: {
+      output: {
+        // Cache the native scripts separately from the player. All languages
+        // remain immediately available, including on a mid-session switch.
+        manualChunks(id) {
+          if (id.includes('/src/engine/scripts/') || id.endsWith('/src/engine/coachLanguage.ts'))
+            return 'guidance'
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     tailwind(),

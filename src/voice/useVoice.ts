@@ -37,8 +37,16 @@ function releaseMic(mic?: Mic) {
   void mic?.vad?.destroy().catch(() => {})
 }
 
-function supported(code: Language, fallback: Language) {
-  return Object.hasOwn(languages, code) && code !== 'unknown' ? code : fallback
+function supported(code: string | null | undefined, fallback: Language) {
+  return code && Object.hasOwn(languages, code) && code !== 'unknown' ? code as Language : fallback
+}
+
+// REST also sends a normalized fallback of en-IN for unsupported detections.
+// Only an actual supported utterance can change the session's language.
+export function guidanceLanguage(selected: Language, current: Language, detected?: string | null): Language {
+  if (selected !== 'unknown') return selected
+  const code = detected === 'or-IN' ? 'od-IN' : detected
+  return supported(code, supported(current, 'en-IN'))
 }
 
 export function useVoice(
@@ -58,6 +66,7 @@ export function useVoice(
   const [transcript, setTranscript] = useState('')
   const [message, setMessage] = useState('')
   const [guideUnavailable, setGuideUnavailable] = useState(false)
+  const [guidanceText, setGuidanceText] = useState<string>()
   const [dialogue, setDialogue] = useState(false)
   const turns = useRef<Turn[]>([])
   const latest = useRef({ language, live })
@@ -129,11 +138,15 @@ export function useVoice(
   useLayoutEffect(() => {
     audio.guide = connectGuide(session, player, {
       view: () => ({ ...latest.current.live, context: audio.context }),
-      started: () => {
+      started: text => {
+        setGuidanceText(text)
         clearDialogue()
         pauseMic()
       },
-      ended: resumeAfterPlayback,
+      ended: () => {
+        setGuidanceText(undefined)
+        resumeAfterPlayback()
+      },
       unavailable: setGuideUnavailable,
     })
     return releaseOnExit(live.exit, () => {
@@ -187,8 +200,10 @@ export function useVoice(
       if (!player.accept(ticket, r.transcript)) return
       setMessage('')
       setTranscript(r.transcript)
-      const code = language === 'unknown' ? supported(r.language_code, 'en-IN') : language
-      if (language === 'unknown') latest.current.live.onDetectedLanguage(code)
+      const { language: selected, live } = latest.current
+      const detected = r.detected_language_code === undefined ? r.language_code : r.detected_language_code
+      const code = guidanceLanguage(selected, live.language, detected)
+      if (selected === 'unknown' && code !== live.language) live.onDetectedLanguage(code)
       const snap = latest.current.live.snapshot(code)
       const intent = localIntent(r.transcript, snap, code)
       let answer: Reply & { offline?: boolean }
@@ -213,6 +228,7 @@ export function useVoice(
           ticket.signal,
         )
         if (!player.owns(ticket)) return
+        if (answer.offline) answer = { ...answer, caption_text: snap.breath }
         if (answer.action !== 'none' && !negatedCommand(r.transcript)) runCommand(answer.action)
       }
       if (!player.owns(ticket)) return
@@ -325,7 +341,7 @@ export function useVoice(
     runCommand(action)
   }
   return {
-    state, micOn, reply, transcript, dialogue, talk, interrupt, unlock, enableMic, manual,
+    state, micOn, reply, transcript, dialogue, guidanceText, talk, interrupt, unlock, enableMic, manual,
     message: message || (guideUnavailable ? 'Spoken guidance unavailable' : ''),
   }
 }

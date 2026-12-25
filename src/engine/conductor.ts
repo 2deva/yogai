@@ -7,6 +7,7 @@ import type { Beat } from './coaching'
 export type LifecyclePhase = Lifecycle['phase']
 export const SETTLE_MS = 2000
 export const LOAD_LIMIT_MS = 4500
+export const AUDIO_END_GRACE_MS = 1500
 export const SILENCE_MS = 500
 export const TRANSITION_MS = 650
 export type BoundaryLine = 'intro' | 'release' | 'switch_sides' | 'session_complete'
@@ -62,7 +63,7 @@ export function lineStarted(s: SessionState, now: number, durationSec: number): 
   // Slow synthesis must not truncate a healthy line once playback has begun.
   // Recover if a suspended/broken audio device never delivers onended.
   const duration = Number.isFinite(durationSec) ? durationSec * 1000 : LOAD_LIMIT_MS
-  return { ...s, lifecycle: { ...s.lifecycle, playingUntil: now + duration + 1500 } }
+  return { ...s, lifecycle: { ...s.lifecycle, playingUntil: now + duration + AUDIO_END_GRACE_MS } }
 }
 
 export function lineEnded(s: SessionState, now: number): SessionState {

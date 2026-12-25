@@ -1,41 +1,78 @@
 import { useLayoutEffect, useRef } from 'react'
-import type { poses } from './catalog'
-import type { LifecyclePhase } from './engine/conductor'
-import { shouldFlipDemo, type Side } from './engine/mirrorMath'
+import { clipUrl, InstructorPlayer, mirror, type InstructorState } from './engine/instructorPlayer'
 
-export function syncInstructorVideo(
-  video: Pick<HTMLVideoElement, 'currentTime' | 'paused' | 'pause' | 'play'>,
-  phase: LifecyclePhase,
-  previous: LifecyclePhase | undefined,
-  paused: boolean,
-) {
-  // Enter each demonstration once, even if dialogue interrupts the intro.
-  if (phase === 'intro' && previous !== 'intro') video.currentTime = 0
-  if (paused || (phase !== 'intro' && phase !== 'active')) video.pause()
-  else if (video.paused) void video.play().catch(() => {})
+// One outstanding callback, even when a seek completes in the middle of a
+// React update. A timeupdate listener also covers browsers without rAF.
+export function connectInstructor(videos: [HTMLVideoElement, HTMLVideoElement], initial: InstructorState) {
+  const player = new InstructorPlayer(videos, initial)
+  let state = initial
+  let cancel: (() => void) | undefined
+  function draw(mediaTime?: number) {
+    cancel?.()
+    cancel = undefined
+    const pending = player.step(state, performance.now(), mediaTime)
+    if (!pending) return
+    const video = videos[player.active]
+    if (pending === 'video' && typeof video.requestVideoFrameCallback === 'function') {
+      const id = video.requestVideoFrameCallback((_, frame) => draw(frame.mediaTime))
+      cancel = () => video.cancelVideoFrameCallback(id)
+    } else if (typeof requestAnimationFrame === 'function') {
+      const id = requestAnimationFrame(refresh)
+      cancel = () => cancelAnimationFrame(id)
+    } else if (pending === 'fade') {
+      const id = setTimeout(refresh, 16)
+      cancel = () => clearTimeout(id)
+    }
+  }
+  function refresh() { draw() }
+  const events = ['loadeddata', 'canplay', 'seeked', 'ended']
+  if (typeof videos[0].requestVideoFrameCallback !== 'function') events.push('timeupdate')
+  for (const video of videos)
+    for (const event of events) video.addEventListener(event, refresh)
+  return {
+    update(next: InstructorState) {
+      state = next
+      draw()
+    },
+    close() {
+      cancel?.()
+      for (const video of videos)
+        for (const event of events) video.removeEventListener(event, refresh)
+      player.stop()
+    },
+  }
 }
 
-export function InstructorVideo({ pose, side, phase, paused }: {
-  pose: (typeof poses)[number]
-  side: Side
-  phase: LifecyclePhase
-  paused: boolean
-}) {
-  const video = useRef<HTMLVideoElement>(null)
-  const previous = useRef<LifecyclePhase | undefined>(undefined)
+export function InstructorVideo(props: InstructorState) {
+  // The initial sources and layer styles stay fixed in React. From mount to
+  // unmount the player owns the same two elements, including across sides.
+  const initial = useRef(props).current
+  const first = useRef<HTMLVideoElement>(null)
+  const second = useRef<HTMLVideoElement>(null)
+  const player = useRef<ReturnType<typeof connectInstructor>>(undefined)
   useLayoutEffect(() => {
-    syncInstructorVideo(video.current!, phase, previous.current, paused)
-    previous.current = phase
-  }, [phase, paused])
+    const connection = connectInstructor([first.current!, second.current!], initial)
+    player.current = connection
+    return connection.close
+  }, [initial])
+  const { pose, nextPose, phase, side, paused, entry, reuseClip, lineUntil } = props
+  useLayoutEffect(() => {
+    player.current?.update({ pose, nextPose, phase, side, paused, entry, reuseClip, lineUntil })
+  }, [pose, nextPose, phase, side, paused, entry, reuseClip, lineUntil])
   return (
-    <video
-      ref={video}
-      loop
-      muted
-      playsInline
-      poster={'/poses/' + pose.slug + '.jpg'}
-      src={'/poses/' + pose.slug + '.mp4'}
-      style={{ transform: shouldFlipDemo(pose, side) ? 'scaleX(-1)' : 'none' }}
-    />
+    <>
+      <video
+        ref={first}
+        muted playsInline preload="auto"
+        src={clipUrl(initial.pose.slug)}
+        style={{ opacity: 1, zIndex: 0, transform: mirror(initial.pose, initial.side) }}
+      />
+      <video
+        ref={second}
+        muted playsInline preload="auto"
+        src={initial.nextPose ? clipUrl(initial.nextPose.slug) : undefined}
+        style={{ opacity: 0, zIndex: 1, transform: mirror(initial.nextPose) }}
+      />
+    </>
   )
 }

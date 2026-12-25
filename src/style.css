@@ -182,7 +182,7 @@ h2 {
   gap: 20px;
 }
 .flows {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .flow,
 .poses button {
@@ -196,9 +196,13 @@ h2 {
   border: 1px solid #5534100e;
 }
 .flow {
+  grid-column: span 2;
   padding: 23px 25px 21px;
   background: linear-gradient(112deg, var(--wash), var(--deep));
   isolation: isolate;
+}
+.flow.featured {
+  grid-column: span 3;
 }
 .tone0 {
   --wash: #fce7d6;
@@ -216,14 +220,35 @@ h2 {
   --color: #a3712d;
 }
 .flowIcon {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   color: var(--color);
-  height: 31px;
+  min-height: 31px;
 }
 .flowIcon svg {
+  flex: none;
   width: 29px;
   height: 29px;
   stroke-width: 1.6;
+}
+.flow-badge,
+.poster small {
+  padding: 5px 10px;
+  background: #fffcf8c9;
+  color: #463c31;
+  border-radius: 15px;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 500;
+}
+.voice-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #385442;
 }
 .branch {
   position: absolute;
@@ -323,12 +348,20 @@ h2 small {
 }
 .poses button {
   background: #fffcf8;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   border: 1px solid var(--line);
   border-radius: 18px;
   box-shadow: 0 3px 10px #40221405;
 }
 .poster {
   position: relative;
+}
+.poster small {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
 }
 .poster img {
   width: 100%;
@@ -560,6 +593,19 @@ header:has(+ main .studio) nav {
   aspect-ratio: 1;
   border-radius: 50%;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .studio[data-phase='active'] .hold-ring {
+    animation: hold-breath 4.8s ease-in-out infinite;
+    animation-play-state: paused;
+  }
+  .studio[data-phase='active'] .hold-ring[data-running='true'] {
+    animation-play-state: running;
+  }
+}
+@keyframes hold-breath {
+  0%, 100% { box-shadow: 0 0 0 1px #647e5908; }
+  50% { box-shadow: 0 0 0 6px #647e5926, 0 0 16px #647e5926; }
+}
 .hold-ring > div {
   width: 90%;
   height: 90%;
@@ -762,19 +808,31 @@ header:has(+ main .studio) nav {
     margin-bottom: 15px;
   }
   .flows {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .flow,
+  .flow.featured {
+    grid-column: auto;
   }
   .flow {
     padding: 17px 20px;
     border-radius: 18px;
   }
-  .flowIcon {
+  .flowIcon svg {
     position: absolute;
-    right: 24px;
+    right: 19px;
     top: 18px;
+  }
+  .flowIcon {
+    min-height: 0;
+  }
+  .flow-badge {
+    margin: 0 36px 10px 0;
+    font-size: 11px;
   }
   .flow h3 {
     margin: 0 0 8px;
+    max-width: calc(100% - 34px);
     font-size: 24px;
   }
   .meta {
@@ -1407,8 +1465,9 @@ header:has(+ main .studio) nav {
   border-radius: 0;
 }
 .studio .guide video {
-  position: relative;
-  inset: auto;
+  position: absolute;
+  inset: 0;
+  margin: auto;
   width: min(100cqw, 100cqh);
   height: min(100cqw, 100cqh);
   max-width: 100%;

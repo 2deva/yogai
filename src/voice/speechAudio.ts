@@ -7,8 +7,9 @@ export async function synthesize(
   text: string,
   live = false,
   signal?: AbortSignal,
+  background = false,
 ) {
-  const result = await tts(text, language, live, signal)
+  const result = await tts(text, language, live, signal, background)
   signal?.throwIfAborted()
   const encoded = result.audios?.[0]
   if (!encoded) throw Error('Speech unavailable')
@@ -41,8 +42,8 @@ export function cachedBuffer(key: string, signal: AbortSignal | undefined, load:
 }
 
 // Personal answers go straight to synthesize and are never cached.
-export function cachedSpeech(context: AudioContext, language: Language, text: string, signal?: AbortSignal) {
+export function cachedSpeech(context: AudioContext, language: Language, text: string, signal?: AbortSignal, background = false) {
   return cachedBuffer(language + '\n' + text, signal, () =>
-    synthesize(context, language, text, false, signal),
+    synthesize(context, language, text, false, signal, background),
   )
 }

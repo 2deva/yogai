@@ -1,3 +1,5 @@
+import poseManifest from '../public/poses/manifest.json'
+
 export const poses = [
   {
     slug: 'mountain',
@@ -38,7 +40,7 @@ export const poses = [
     sanskrit: 'Virabhadrasana II',
     activeScreenSide: 'RIGHT',
     holdSeconds: 25,
-    setup: 'Step wide, bend your front knee, float both arms level.',
+    setup: 'Step wide, bend your right knee and open both arms at shoulder height.',
     breath: 'Breathe slowly and reach gently through both arms.',
     release: 'Inhale, straighten your front leg and release.',
     modification: 'Shorten your stance and keep the front knee bend small.',
@@ -109,13 +111,62 @@ export const poses = [
     release: 'Exhale, straighten your front leg and step forward.',
     modification: 'Shorten your stance and keep your hands on your hips.',
   },
+  {
+    slug: 'seated-namaste',
+    name: 'Seated Calm Breath',
+    sanskrit: 'Pranamasana',
+    activeScreenSide: null,
+    holdSeconds: 20,
+    setup: 'Sit tall. Join your palms at your chest in Namaste, shoulders relaxed.',
+    breath: 'Breathe slowly and feel your rib cage expand.',
+    release: 'Soften your fingers and lower your hands to your lap.',
+    modification: 'Rest your hands on your thighs and sit against the chair back.',
+  },
+  {
+    slug: 'seated-side-stretch',
+    name: 'Seated Side Stretch',
+    sanskrit: 'Parsva Sukhasana',
+    activeScreenSide: 'LEFT',
+    holdSeconds: 20,
+    setup: 'Sit tall. Raise your left arm and lean gently to your right.',
+    breath: 'Breathe into your side, keeping both hips on the chair.',
+    release: 'Inhale back to centre and rest your hand on your thigh.',
+    modification: 'Keep both hands on your thighs and lean just a little.',
+  },
+  {
+    slug: 'seated-cactus',
+    name: 'Seated Chest Opener',
+    sanskrit: 'Cactus Arms',
+    activeScreenSide: null,
+    holdSeconds: 20,
+    setup: 'Sit tall. Lift your elbows to shoulder height, forearms pointing up.',
+    breath: 'Breathe in gently, keeping your chest open and shoulders relaxed.',
+    release: 'Breathe out and lower your arms to your sides.',
+    modification: 'Keep elbows by your sides, forearms low and chest gently open.',
+  },
 ] as const
 export type Slug = (typeof poses)[number]['slug']
+// Replacing a clip and removing its placeholderSource also retires the notice.
+export const isStandingPlaceholder = (slug: Slug) =>
+  poseManifest.poses.some(p => p.slug === slug && 'placeholderSource' in p)
+
 export const flows = [
-  { name: 'Morning Energizer', ids: [0, 1, 5, 2, 3] },
-  { name: 'Balance & Strength', ids: [6, 3, 4, 8, 9] },
-  { name: 'Full 10-Asana Flow', ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
-]
+  {
+    name: 'Desk & Seated Calm',
+    ids: [10, 11, 12],
+    motif: 'leaf',
+    badge: 'Try right at your laptop - no standing needed',
+  },
+  {
+    name: 'Beginner Standing Surya',
+    ids: [0, 1, 5, 8, 0],
+    motif: 'sun',
+    badge: 'A gentle start to standing yoga',
+  },
+  { name: 'Morning Energizer', ids: [0, 1, 5, 2, 3], motif: 'sun' },
+  { name: 'Balance & Strength', ids: [6, 3, 4, 8, 9], motif: 'leaf' },
+  { name: 'Full 10-Asana Flow', ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], motif: 'lotus' },
+] satisfies { name: string; ids: number[]; motif: 'leaf' | 'sun' | 'lotus'; badge?: string }[]
 export const languages = {
   unknown: 'Auto-detect',
   'en-IN': 'English (India)',

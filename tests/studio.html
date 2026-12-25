@@ -10,6 +10,11 @@
   const output = document.querySelector('pre')
   const find = selector => frame.contentDocument.querySelector(selector)
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+  const scripts = {
+    'en-IN': 'Latin', 'hi-IN': 'Devanagari', 'te-IN': 'Telugu', 'ta-IN': 'Tamil',
+    'kn-IN': 'Kannada', 'ml-IN': 'Malayalam', 'bn-IN': 'Bengali', 'gu-IN': 'Gujarati',
+    'mr-IN': 'Devanagari', 'pa-IN': 'Gurmukhi', 'od-IN': 'Oriya',
+  }
   async function until(condition, message) {
     for (let i = 0; i < 100; i++) {
       if (condition()) return
@@ -28,9 +33,8 @@
     const phase = find('.voicebar .phase-pill')
     if (!phase?.textContent || !cue?.textContent) return false
     if (cue.getBoundingClientRect().top < find('.stage').getBoundingClientRect().bottom) return false
-    if (code === 'hi-IN') return /\p{Script=Devanagari}/u.test(cue.textContent)
-    if (code === 'te-IN') return /\p{Script=Telugu}/u.test(cue.textContent)
-    return true
+    const script = new RegExp('\\p{Script=' + (scripts[code] ?? 'Latin') + '}', 'u')
+    return script.test(cue.textContent) && script.test(phase.textContent)
   }
 
   async function check(width, height) {
@@ -40,8 +44,11 @@
     await new Promise(resolve => frame.onload = resolve)
     await until(() => find('.placeholder button'), 'Missing camera placeholder')
     const video = find('.guide video')
-    await until(() => video.poster && video.loop && !video.paused &&
-      video.readyState >= 2 && video.currentTime > 0, 'Guide did not autoplay')
+    if (frame.contentDocument.querySelectorAll('.guide video').length !== 2 ||
+      video.loop || video.poster || video.preload !== 'auto')
+      throw Error('Guide should preload two clips without native looping or posters')
+    await until(() => !video.paused &&
+      video.readyState >= 2 && video.currentTime > 0, 'Guide did not play the intro')
     if (video.currentTime >= video.duration / 2)
       throw Error('Guide skipped the entry')
     await until(() => find('.eyebrow')?.textContent.includes('Guided preview') &&
@@ -68,7 +75,7 @@
     app.history.back()
     await until(() => find('.hero') && !app.location.hash, 'Back did not return to Home')
     const cards = [...frame.contentDocument.querySelectorAll('.flow')]
-    for (const [i, label] of ['3 min', '3 min', '5 min'].entries()) {
+    for (const [i, label] of ['2 min', '2 min', '3 min', '3 min', '5 min'].entries()) {
       if (!cards[i].querySelector('.meta').textContent.includes(label))
         throw Error('Incorrect flow duration')
       const matrix = cards[i].querySelector('.branch').getScreenCTM()

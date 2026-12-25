@@ -1,4 +1,5 @@
-import { poses, type Language } from '../catalog'
+import { poses, type Language, type Slug } from '../catalog'
+import { coachLanguage } from './coachLanguage'
 import { cueKeyFor, cueText } from '../voice/cues'
 import { guidedLines, poseName } from './guidedLines'
 import { localCommand, negatedCommand, normalizeSpeech } from './commands'
@@ -87,18 +88,16 @@ export function beat(
 ): Beat {
   const pose = poses[s.ids[s.index]]
   const remainingSeconds = secs(remainingMs(s))
-  if (!pose)
-    return { phase: 'release', pill: 'Done', text: '', speak: null, cueKey: null, remainingSeconds: 0 }
   const code = live.language ?? 'unknown'
-  const hi = code === 'hi-IN', te = code === 'te-IN'
+  const copy = coachLanguage(code)
+  if (!pose)
+    return { phase: 'release', pill: copy.done, text: '', speak: null, cueKey: null, remainingSeconds: 0 }
   const lines = guidedLines(pose.slug, code, live.guardrails, s.side)
   if (s.paused)
     return {
       phase: phaseOf(s, live.steadyCue, false),
-      pill: hi ? 'विराम' : te ? 'విరామం' : 'Paused',
-      text: hi ? 'अभ्यास रुका है। तैयार हों तो कहिए “जारी रखो”।'
-        : te ? 'సాధన ఆగింది. సిద్ధంగా ఉన్నప్పుడు “కొనసాగించండి” అనండి.'
-          : 'Practice paused. Say resume when you are ready.',
+      pill: copy.paused,
+      text: copy.resume,
       speak: null,
       cueKey: null,
       remainingSeconds,
@@ -111,11 +110,9 @@ export function beat(
         ? 'enter'
         : 'hold'
     : phaseOf(s, live.steadyCue, alignedNow)
-  const label = hi ? { enter: 'तैयारी', align: 'सुधार', hold: 'ठहरिए', release: 'विश्राम' }
-    : te ? { enter: 'సిద్ధం', align: 'సవరణ', hold: 'ఇలాగే ఉండండి', release: 'విశ్రాంతి' }
-      : phaseLabel
-  const time = hi ? `${remainingSeconds} सेकंड बाकी` : te ? `ఇంకా ${remainingSeconds} సెకన్లు` : `${remainingSeconds}s left`
-  const pill = label[phase] + (phase === 'hold' || phase === 'align' ? ' · ' + time : '')
+  const time = code === 'en-IN' || code === 'unknown' ? remainingSeconds + 's left'
+    : copy.time(remainingSeconds).replace(/[.।]$/, '')
+  const pill = copy[phase] + (phase === 'hold' || phase === 'align' ? ' · ' + time : '')
   const base = { phase, pill, remainingSeconds, cueKey: null as string | null }
   // If tracking drops, do not keep coaching a hold or release while the clock
   // is frozen. Preview deliberately has no score and uses its own clock.
@@ -123,14 +120,8 @@ export function beat(
     const upper = live.framing === 'upper'
     return {
       ...base,
-      pill: hi ? 'कैमरा' : te ? 'కెమెరా' : 'Find your frame',
-      text: upper
-        ? hi ? 'थोड़ा पीछे जाइए ताकि पैर भी दिखें।'
-          : te ? 'కాళ్లు కూడా కనిపించేలా కొంచెం వెనక్కి వెళ్లండి.'
-            : 'Step back so your legs are in view.'
-        : hi ? 'कैमरे के सामने आइए ताकि आपका आसन दिखे।'
-          : te ? 'మీ ఆసనం కనిపించేలా కెమెరా ముందుకు రండి.'
-            : 'Move into view so I can see your pose.',
+      pill: copy.camera,
+      text: upper && !pose.slug.startsWith('seated-') ? copy.legs : copy.view,
       speak: null,
     }
   }
@@ -158,11 +149,19 @@ export function beat(
     }
   }
   if (live.steadyCue) {
-    const correction = live.cueKey ? cueText(live.cueKey, code) : undefined
-    return { ...base, text: correction ?? live.steadyCue + '.', speak: 'correction', cueKey: live.cueKey }
+    const cueKey = directionalCue(live.cueKey, pose.slug, s.side)
+    const correction = cueKey ? cueText(cueKey, code) : undefined
+    return { ...base, text: correction ?? live.steadyCue + '.', speak: 'correction', cueKey }
   }
   return { ...base, text: lines.setup, speak: null }
 }
+// Only the arm opposite the lean should rise in a side stretch.
+function directionalCue(key: string | null, slug: Slug | undefined, side: Side) {
+  if (key === 'reach_higher' && (slug === 'seated-side-stretch' || slug === 'standing-side-bend'))
+    return side === 'RIGHT' ? 'lift_left_arm' : 'lift_right_arm'
+  return key
+}
+
 function easeKnee(cue: string | null, code: Language, score: number | null) {
   const key = cueKeyFor(cue, score)
   const text = key.startsWith('ease_') && cueText(key, code)
@@ -296,17 +295,33 @@ function snapshotLines(snap: SessionSnapshot, code: Language) {
 }
 
 export function commandReply(action: string, code: Language, snap?: SessionSnapshot) {
-  if (action === 'hold longer' && snap?.remainingSec === 0)
-    return code === 'hi-IN' ? 'आसन पूरा हो गया है। फिर से करने के लिए “दोहराइए” कहिए।'
-      : code === 'te-IN' ? 'ఆసనం పూర్తయింది. మళ్లీ చేయాలంటే “మళ్లీ” అనండి.'
-        : 'This hold has ended. Say “repeat” to do it again.'
-  if (action === 'hold longer')
-    return code === 'hi-IN' ? 'ज़रूर। दस सेकंड और, साँस सहज रखिए।'
-      : code === 'te-IN' ? 'సరే, ఇంకో పది సెకన్లు. హాయిగా శ్వాస తీసుకోండి.'
-        : 'Sure, ten more seconds. Stay with your breath.'
+  const copy = coachLanguage(code)
+  if (action === 'hold longer') return snap?.remainingSec === 0 ? copy.ended : copy.longer
   if (action === 'easier' && snap)
     return snapshotLines(snap, code).modification
   return ''
+}
+
+function inferredLanguage(t: string, current: Language): Language {
+  if (/\p{Script=Devanagari}/u.test(t)) return current === 'mr-IN' || /किती|पुढे|कसे|घ्यावा|आहे/.test(t) ? 'mr-IN' : 'hi-IN'
+  if (/\p{Script=Telugu}|entha|enta|tarva|tharva|shvasa|ela che|sarig/u.test(t)) return 'te-IN'
+  if (/kitn|agla|saans|kaise|sahi/.test(t)) return 'hi-IN'
+  if (/\p{Script=Tamil}/u.test(t)) return 'ta-IN'
+  if (/\p{Script=Kannada}/u.test(t)) return 'kn-IN'
+  if (/\p{Script=Malayalam}/u.test(t)) return 'ml-IN'
+  if (/\p{Script=Bengali}/u.test(t)) return 'bn-IN'
+  if (/\p{Script=Gujarati}/u.test(t)) return 'gu-IN'
+  if (/\p{Script=Gurmukhi}/u.test(t)) return 'pa-IN'
+  if (/\p{Script=Oriya}/u.test(t)) return 'od-IN'
+  return 'en-IN'
+}
+
+const questions = {
+  time: /எவ்வளவு நேரம்|எத்தனை வினாடி|ಎಷ್ಟು ಸಮಯ|ಎಷ್ಟು ಸೆಕೆಂ|എത്ര സമയം|എത്ര സെക്ക|কত সময়|কতক্ষণ|কত সেকেন্ড|किती वेळ|किती सेकंद|કેટલો સમય|કેટલી સેકન્ડ|ਕਿੰਨਾ ਸਮਾਂ|ਕਿੰਨੇ ਸਕਿੰਟ|କେତେ ସମୟ|କେତେ ସେକେଣ୍ଡ/,
+  breath: /எப்படி மூச்சு|மூச்சு எப்படி|ಉಸಿರು ಹೇಗೆ|ಹೇಗೆ ಉಸಿರಾಡ|ശ്വാസം എങ്ങനെ|എങ്ങനെ ശ്വാസ|কীভাবে শ্বাস|কিভাবে শ্বাস|শ্বাস কীভাবে|श्वास कसा|શ્વાસ કેવી રીતે|ਸਾਹ ਕਿਵੇਂ|ଶ୍ୱାସ କେମିତି|କେମିତି ଶ୍ୱାସ/,
+  setup: /(?:எப்படி செய்வது|ಹೇಗೆ ಮಾಡಬೇಕು|എങ്ങനെ ചെയ്യാം|কীভাবে করব|কিভাবে করব|कसे करायचे|कसं करायचं|કેવી રીતે કરવું|ਕਿਵੇਂ ਕਰਾਂ|କେମିତି କରିବି)$/,
+  alignment: /(?:சரியாக செய்கிறேனா|சரியாகச் செய்கிறேனா|ಸರಿಯಾಗಿ ಮಾಡುತ್ತಿದ್ದೇನಾ|ശരിയാണോ|ঠিক করছি|बरोबर आहे का|બરાબર છે|ਸਹੀ ਕਰ ਰਿਹਾ ਹਾਂ|ਸਹੀ ਕਰ ਰਹੀ ਹਾਂ|ଠିକ୍ କରୁଛି କି)$/,
+  next: /^(?:அடுத்து என்ன|ಮುಂದೇನು|ಮುಂದೆ ಏನು|അടുത്തത് എന്താണ്|അടുത്തത് എന്ത്|এরপর কী|তারপর কী|पुढे काय|पुढचं आसन कोणतं|હવે પછી શું|આગળ શું|ਅੱਗੇ ਕੀ ਹੈ|ଏହା ପରେ କଣ|ପରେ କଣ)$/,
 }
 
 export function localIntent(
@@ -318,76 +333,49 @@ export function localIntent(
   if (!t || negatedCommand(t)) return null
   const command = localCommand(t)
   if (command) return command
-  // Infer a reply language when no detection result has arrived yet.
-  const code = language && language !== 'unknown' ? language
-    : /[\u0900-\u097f]|kitn|agla|saans|kaise|sahi/.test(t) ? 'hi-IN'
-      : /[\u0c00-\u0c7f]|entha|enta|tarva|tharva|shvasa|ela che|sarig/.test(t) ? 'te-IN'
-        : 'en-IN'
-  if (code !== 'en-IN' && code !== 'hi-IN' && code !== 'te-IN') return null
+  // Detection and manual language choice take priority over script hints.
+  const code = language && language !== 'unknown' ? language : inferredLanguage(t, snap.language)
+  const copy = coachLanguage(code)
   const count = t.split(' ').length
-  const hi = code === 'hi-IN', te = code === 'te-IN'
   const seconds = snap.remainingSec
   const arriving = snap.phase === 'settling' || snap.phase === 'intro'
-  const starting = hi ? 'आसन अभी शुरू होने वाला है।'
-    : te ? 'ఆసనం త్వరలో మొదలవుతుంది.' : 'The pose is about to begin.'
   const answer = (text: string): LocalAnswer => ({ kind: 'answer', text })
-  if (count <= 9 && /(how much longer|how long(er)? (is )?(left|more)|how many seconds|time left|seconds left|how much time|time remaining|कितन[ाीे] (समय|टाइम|देर|सेकंड|time)|kitn[aiue] (time|samay|der|seconds)|ఎంత( సమయం| టైమ్| టైం| సేపు| time|సేపు)|ఎన్ని సెకన్లు|en(th|t)a ?(time|samayam|sepu))/.test(t)) {
-    const time = hi ? `${snap.side ? 'इस ओर ' : ''}${seconds} सेकंड बाकी हैं।`
-      : te ? `${snap.side ? 'ఈ వైపు ' : ''}ఇంకా ${seconds} సెకన్లు.`
-        : `${seconds} second${seconds === 1 ? '' : 's'} left${snap.side ? ' on this side' : ''}.`
-    return answer(arriving ? starting + ' ' + time : time)
+  if (count <= 9 && (questions.time.test(t) || /(how much longer|how long(er)? (is )?(left|more)|how many seconds|time left|seconds left|how much time|time remaining|कितन[ाीे] (समय|टाइम|देर|सेकंड|time)|kitn[aiue] (time|samay|der|seconds)|ఎంత( సమయం| టైమ్| టైం| సేపు| time|సేపు)|ఎన్ని సెకన్లు|en(th|t)a ?(time|samayam|sepu))/.test(t))) {
+    const time = copy.time(seconds, !!snap.side)
+    return answer(arriving ? copy.starting + ' ' + time : time)
   }
-  if (count <= 9 && /(how should i breathe|how do i breathe|when do i breathe|inhale or exhale|breathing|साँस कैसे|सांस कैसे|श्वास कैसे|saans kaise|శ్వాస ఎలా|ఊపిరి ఎలా|shvasa ela)/.test(t))
+  if (count <= 9 && (questions.breath.test(t) || /(how should i breathe|how do i breathe|when do i breathe|inhale or exhale|breathing|साँस कैसे|सांस कैसे|श्वास कैसे|saans kaise|శ్వాస ఎలా|ఊపిరి ఎలా|shvasa ela)/.test(t)))
     return answer(snapshotLines(snap, code).breath)
-  const asksHow = /how (?:do i|can i|should i|to) (?:do|perform|get into|enter) (?:this|it|the pose)(?: pose| asana)?(?: correctly)?$/.test(t)
+  const asksHow = questions.setup.test(t) || /how (?:do i|can i|should i|to) (?:do|perform|get into|enter) (?:this|it|the pose)(?: pose| asana)?(?: correctly)?$/.test(t)
     || /(?:कैसे (?:करें|करूँ|करूं|करना है|करते हैं)|kaise kar(?:e|en|u|un|na hai)|ఎలా (?:చేయాలి|చెయ్యాలి|చేస్తారు|చేయాలో చెప్పండి)|ela che(?:ya|yya)li)$/.test(t)
   if (count <= 9 && asksHow) {
     const steps = snapshotLines(snap, code)
     return answer(snap.easier ? steps.modification : steps.setup)
   }
-  const asksAlignment = /(?:am i doing (?:it|this|the pose) (?:right|correctly)|how am i doing|is (?:this|my pose|my alignment) (?:right|correct))$/.test(t)
+  const asksAlignment = questions.alignment.test(t) || /(?:am i doing (?:it|this|the pose) (?:right|correctly)|how am i doing|is (?:this|my pose|my alignment) (?:right|correct))$/.test(t)
     || /(?:सही कर (?:रहा|रही) (?:हूँ|हूं)|आसन सही है|sahi kar rah[ai] hu[nm]?|(?:సరిగ్గా|సరిగా) చేస్తున్నానా|ఆసనం సరైనదేనా|sarigg?a chestunnana)$/.test(t)
   if (count <= 9 && asksAlignment) {
     if (snap.framing === 'preview')
-      return answer(hi ? 'पूर्वाभ्यास में कैमरा बंद है, इसलिए मैं आपका आसन नहीं देख सकती।'
-        : te ? 'ప్రివ్యూలో కెమెరా ఆఫ్‌లో ఉంది, మీ ఆసనం నాకు కనిపించదు.'
-          : 'The camera is off in preview, so I can’t check your pose.')
-    if (arriving) return answer(starting)
+      return answer(copy.preview)
+    if (arriving) return answer(copy.starting)
     if (seconds === 0) return answer(snapshotLines(snap, code).release)
     if (snap.alignmentScore === null) return answer(cueText('step_into_view', code)!)
     if (snap.topIssue) {
-      const correction = cueText(cueKeyFor(snap.topIssue, snap.alignmentScore), code)
+      const slug = poses.find(pose => pose.name === snap.pose)?.slug
+      const key = directionalCue(cueKeyFor(snap.topIssue, snap.alignmentScore), slug, snap.side === 'left' ? 'LEFT' : 'RIGHT')
+      const correction = key && cueText(key, code)
       if (correction) return answer(correction)
     }
-    if (snap.partial)
-      return answer(hi ? 'अभी मैं सिर्फ़ आपके ऊपरी शरीर को देख पा रही हूँ।'
-        : te ? 'ఇప్పుడు మీ శరీరం పై భాగం మాత్రమే కనిపిస్తోంది.'
-          : 'I can only check your upper body right now.')
+    if (snap.partial) return answer(copy.partial)
     if (snap.alignmentScore === 100) return answer(cueText('aligned', code)!)
   }
-  const asksNext = /(what s next|whats next|what is next|next pose|which pose is next|what comes next)/.test(t)
+  const asksNext = questions.next.test(t) || /(what s next|whats next|what is next|next pose|which pose is next|what comes next)/.test(t)
     || /^(अगला आसन क्या है|आगे क्या है|इसके बाद क्या है|अगला क्या है|agla asan kya hai|aage kya hai|తర్వాత ఏంటి|తరువాత ఏంటి|తర్వాతి ఆసనం ఏది|tarvata enti|tharvatha enti)$/.test(t)
   if (count <= 7 && asksNext && !/\b(why|changed?|replaced?|swap)\b/.test(t)) {
     const last = snap.nextPose === 'the end of the session'
     const pose = poses.find(p => p.name === snap.nextPose)
     const name = pose ? poseName(pose.slug, code) : snap.nextPose
-    const left = snap.nextSide === 'left'
-    if (hi) return {
-      kind: 'answer',
-      text: last ? 'यह आखिरी आसन है। फिर थोड़ा आराम करेंगे।'
-        : `अब ${name}${snap.nextSide ? left ? ' बाईं ओर' : ' दाईं ओर' : ''} करेंगे।`,
-    }
-    if (te) return {
-      kind: 'answer',
-      text: last ? 'ఇదే చివరి ఆసనం. తర్వాత కాసేపు విశ్రాంతి తీసుకుందాం.'
-        : `తర్వాత ${snap.nextSide ? left ? 'ఎడమ వైపు ' : 'కుడి వైపు ' : ''}${name} చేద్దాం.`,
-    }
-    const n = snap.nextSide ? snap.nextSide + ' side of ' + name : name
-    return {
-      kind: 'answer',
-      text: last ? 'This is the last pose. Then we rest.'
-        : `Next is ${n}.`,
-    }
+    return answer(last ? copy.last : copy.next(name, snap.nextSide))
   }
   return null
 }

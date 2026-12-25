@@ -34,8 +34,8 @@ function run(s: ReturnType<typeof initial>, from: number, ms: number, score: num
 }
 
 describe('asana catalog coaching data', () => {
-  it('gives all 10 poses a 15–25 s hold and calm setup, breath, release and modification lines', () => {
-    expect(poses).toHaveLength(10)
+  it('gives all 13 poses a 15–25 s hold and calm setup, breath, release and modification lines', () => {
+    expect(poses).toHaveLength(13)
     for (const p of poses) {
       expect(p.holdSeconds).toBeGreaterThanOrEqual(15)
       expect(p.holdSeconds).toBeLessThanOrEqual(25)

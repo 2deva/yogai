@@ -7,10 +7,10 @@
       "sanskrit": "Tadasana",
       "video": "/poses/mountain.mp4",
       "poster": "/poses/mountain.jpg",
-      "durationSec": 10.0,
+      "durationSec": 12.333,
       "width": 720,
       "height": 720,
-      "sizeBytes": 496666
+      "sizeBytes": 1011571
     },
     {
       "slug": "raised-arms",
@@ -18,10 +18,10 @@
       "sanskrit": "Urdhva Hastasana",
       "video": "/poses/raised-arms.mp4",
       "poster": "/poses/raised-arms.jpg",
-      "durationSec": 10.0,
+      "durationSec": 12.042,
       "width": 720,
       "height": 720,
-      "sizeBytes": 606604
+      "sizeBytes": 1063659
     },
     {
       "slug": "five-pointed-star",
@@ -29,10 +29,10 @@
       "sanskrit": "Utthita Tadasana",
       "video": "/poses/five-pointed-star.mp4",
       "poster": "/poses/five-pointed-star.jpg",
-      "durationSec": 10.0,
+      "durationSec": 12.042,
       "width": 720,
       "height": 720,
-      "sizeBytes": 610203
+      "sizeBytes": 1067039
     },
     {
       "slug": "warrior-ii",
@@ -40,10 +40,10 @@
       "sanskrit": "Virabhadrasana II",
       "video": "/poses/warrior-ii.mp4",
       "poster": "/poses/warrior-ii.jpg",
-      "durationSec": 8.333333,
+      "durationSec": 12.042,
       "width": 720,
       "height": 720,
-      "sizeBytes": 534225
+      "sizeBytes": 1057541
     },
     {
       "slug": "goddess",
@@ -51,10 +51,10 @@
       "sanskrit": "Utkata Konasana",
       "video": "/poses/goddess.mp4",
       "poster": "/poses/goddess.jpg",
-      "durationSec": 10.0,
+      "durationSec": 12.042,
       "width": 720,
       "height": 720,
-      "sizeBytes": 655923
+      "sizeBytes": 1060334
     },
     {
       "slug": "standing-side-bend",
@@ -62,10 +62,10 @@
       "sanskrit": "Parsva Tadasana",
       "video": "/poses/standing-side-bend.mp4",
       "poster": "/poses/standing-side-bend.jpg",
-      "durationSec": 10.0,
+      "durationSec": 12.042,
       "width": 720,
       "height": 720,
-      "sizeBytes": 585236
+      "sizeBytes": 1028093
     },
     {
       "slug": "tree",
@@ -73,10 +73,10 @@
       "sanskrit": "Vrikshasana",
       "video": "/poses/tree.mp4",
       "poster": "/poses/tree.jpg",
-      "durationSec": 10.0,
+      "durationSec": 12.042,
       "width": 720,
       "height": 720,
-      "sizeBytes": 526913
+      "sizeBytes": 1035792
     },
     {
       "slug": "triangle",
@@ -84,10 +84,10 @@
       "sanskrit": "Utthita Trikonasana",
       "video": "/poses/triangle.mp4",
       "poster": "/poses/triangle.jpg",
-      "durationSec": 12.0,
+      "durationSec": 12.042,
       "width": 720,
       "height": 720,
-      "sizeBytes": 746468
+      "sizeBytes": 1089277
     },
     {
       "slug": "chair",
@@ -95,10 +95,10 @@
       "sanskrit": "Utkatasana",
       "video": "/poses/chair.mp4",
       "poster": "/poses/chair.jpg",
-      "durationSec": 7.5,
+      "durationSec": 12.042,
       "width": 720,
       "height": 720,
-      "sizeBytes": 504489
+      "sizeBytes": 1044888
     },
     {
       "slug": "warrior-i",
@@ -106,10 +106,43 @@
       "sanskrit": "Virabhadrasana I",
       "video": "/poses/warrior-i.mp4",
       "poster": "/poses/warrior-i.jpg",
-      "durationSec": 12.0,
+      "durationSec": 12.042,
       "width": 720,
       "height": 720,
-      "sizeBytes": 803932
+      "sizeBytes": 1106739
+    },
+    {
+      "slug": "seated-namaste",
+      "name": "Seated Calm Breath",
+      "sanskrit": "Pranamasana",
+      "video": "/poses/seated-namaste.mp4",
+      "poster": "/poses/seated-namaste.jpg",
+      "durationSec": 12.042,
+      "width": 720,
+      "height": 720,
+      "sizeBytes": 1104745
+    },
+    {
+      "slug": "seated-side-stretch",
+      "name": "Seated Side Stretch",
+      "sanskrit": "Parsva Sukhasana",
+      "video": "/poses/seated-side-stretch.mp4",
+      "poster": "/poses/seated-side-stretch.jpg",
+      "durationSec": 12.042,
+      "width": 720,
+      "height": 720,
+      "sizeBytes": 1140772
+    },
+    {
+      "slug": "seated-cactus",
+      "name": "Seated Chest Opener",
+      "sanskrit": "Cactus Arms",
+      "video": "/poses/seated-cactus.mp4",
+      "poster": "/poses/seated-cactus.jpg",
+      "durationSec": 12.042,
+      "width": 720,
+      "height": 720,
+      "sizeBytes": 1145163
     }
   ]
 }

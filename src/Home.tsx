@@ -14,11 +14,17 @@ import {
   Upload,
   ShieldPlus,
   FileText,
+  Headphones,
   Video,
 } from 'lucide-react'
-import { flows, poses, type Language } from './catalog'
+import { flows, isStandingPlaceholder, poses, type Language } from './catalog'
 import { Branch, Landscape, Lotus } from './Art'
 export const trial = [0, 1]
+const artwork = {
+  sun: { Icon: Sun, tone: 0 },
+  leaf: { Icon: Leaf, tone: 1 },
+  lotus: { Icon: Lotus, tone: 2 },
+}
 
 export function Home({
   start,
@@ -38,14 +44,14 @@ export function Home({
           <h1>
             Find your <em>flow.</em>
           </h1>
-          <p>Your voice-first yoga coach in 11 Indian languages.</p>
+          <p>Follow gentle voice cues in 11 Indian languages.</p>
           <div className="start-row">
             <button className="pill primary" onClick={() => start(trial)}>
               <Video /> Start live practice
             </button>
             <div>
               <strong>{plan.ids.map(id => poses[id].name).join(' → ')}</strong>
-              <small>Uses camera and microphone</small>
+              <small>Two beginner poses · Uses camera and microphone</small>
             </div>
           </div>
         </div>
@@ -54,7 +60,8 @@ export function Home({
         <ShieldPlus size={30} />
         <div>
           <h3>Sarvam Vision</h3>
-          <p>Adapt your practice with a physio note. Sarvam reads the PDF or image for comfort preferences only.</p>
+          <p>Have knee or shoulder pain? Scan a note or try a sample.<br />
+            Sarvam reads your PDF or image for comfort preferences only.</p>
           <div role="status">
             {status && <p>{status}</p>}
             <Badges />
@@ -99,22 +106,27 @@ export function Home({
       <section>
         <h2>Guided flows</h2>
         <div className="flows">
-          {flows.map(({ name, ids }, i) => {
+          {flows.map(({ name, ids, motif, badge }) => {
             const queue = practicePlan(ids, saved.guardrails).ids
+            const { Icon, tone } = artwork[motif]
+            // The short beginner flows include time for a guided setup and
+            // release on each side. Longer flows retain their hold estimates.
+            const guidance = badge ? 5 : 0
             const seconds = queue.reduce(
               (s, id) =>
-                s + (poses[id].activeScreenSide ? 2 : 1) * poses[id].holdSeconds,
+                s + (poses[id].activeScreenSide ? 2 : 1) * (poses[id].holdSeconds + guidance),
               0,
             )
             return (
               <button
-                className={'flow tone' + i}
+                className={'flow tone' + tone + (badge ? ' featured' : '')}
                 key={name}
                 onClick={() => start(ids)}
               >
-                <Branch n={i} />
+                <Branch n={tone} />
                 <span className="flowIcon">
-                  {i === 0 ? <Sun /> : i === 1 ? <Leaf /> : <Lotus size={27} />}
+                  <Icon />
+                  {badge && <span className="flow-badge">{badge}</span>}
                 </span>
                 <h3>{name}</h3>
                 <span className="meta">
@@ -124,16 +136,23 @@ export function Home({
                   {ids.length} poses
                 </span>
                 <span className="bottom">
-                  <span className="strip">
-                    {queue.slice(0, 5).map((id, index) => (
-                      <img
-                        key={index}
-                        src={'/poses/' + poses[id].slug + '.jpg'}
-                        alt=""
-                      />
-                    ))}
-                    {ids.length > 5 && <b>+5</b>}
-                  </span>
+                  {queue.some(id => isStandingPlaceholder(poses[id].slug)) ? (
+                    <span className="voice-note">
+                      <Headphones size={18} />
+                      Follow the seated cues.<br />Clips show standing poses.
+                    </span>
+                  ) : (
+                    <span className="strip">
+                      {queue.slice(0, 5).map((id, index) => (
+                        <img
+                          key={index}
+                          src={'/poses/' + poses[id].slug + '.jpg'}
+                          alt=""
+                        />
+                      ))}
+                      {ids.length > 5 && <b>+{ids.length - 5}</b>}
+                    </span>
+                  )}
                   <span className="play">
                     <Play size={16} fill="currentColor" />
                   </span>
@@ -152,6 +171,7 @@ export function Home({
             <button key={p.slug} onClick={() => start([i])}>
               <div className="poster">
                 <img alt="" src={'/poses/' + p.slug + '.jpg'} />
+                {isStandingPlaceholder(p.slug) && <small>Standing clip</small>}
                 <span>
                   <ArrowUpRight size={16} />
                 </span>

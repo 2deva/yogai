@@ -1,5 +1,6 @@
 import { endpoint, language, raw, sarvam } from '../server/sarvam.js'
-const speakers: Record<string, string> = {
+import type { Language } from '../src/catalog.js'
+const speakers: Record<Exclude<Language, 'unknown'>, string> = {
   'en-IN': 'simran_en_customer',
   'hi-IN': 'aparna_hi_customer',
   'te-IN': 'kavitha_te_conversation',
@@ -9,14 +10,21 @@ const speakers: Record<string, string> = {
   'mr-IN': 'ishita_mr_conversational',
   'gu-IN': 'bhavik_gu_conversation',
   'pa-IN': 'anand_pa_conversation',
-  'ml-IN': 'simran_en_customer',
-  'od-IN': 'simran_en_customer',
+  'ml-IN': 'sreejith_ml_customer',
+  // Sarvam's Odia persona IDs use "or", while TTS takes od-IN.
+  'od-IN': 'ipsita_or_customer',
 }
 const flash = 'bulbul:v4-flash'
 const pro = 'bulbul:v4-pro'
 // Studio tools may explicitly request Flash. All live callers (including
 // older clients sending fast=true) get Pro, with Flash only on failure.
-export function ttsModels(input: { fast?: unknown; mode?: unknown; model?: unknown }) {
+// Bulbul v4 Pro has no Malayalam or Odia persona (live check: the native
+// sreejith_ml_customer / ipsita_or_customer voices return 400 on v4-pro but
+// 200 on v4-flash). Those two languages go straight to Flash so every line
+// uses a native voice without a failed Pro round trip first.
+const flashOnly = new Set(['ml-IN', 'od-IN'])
+export function ttsModels(input: { fast?: unknown; mode?: unknown; model?: unknown }, code?: string) {
+  if (code && flashOnly.has(code)) return [flash]
   if (input.model === flash && input.mode !== 'live' && input.fast !== true) return [flash]
   return [pro, flash]
 }
@@ -25,9 +33,9 @@ export default endpoint({ audios: [] }, async (req) => {
   const { text } = input
   if (typeof text !== 'string' || !text.trim() || text.length > 500)
     return new Response(null, { status: 400 })
-  const code = language(input.language_code)
+  const code = language(input.language_code) as keyof typeof speakers
   const signal = AbortSignal.timeout(25000)
-  for (const model of ttsModels(input)) {
+  for (const model of ttsModels(input, code)) {
     const body = {
       text,
       language_code: code,

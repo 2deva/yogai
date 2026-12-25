@@ -50,7 +50,9 @@ export function smooth(last: Point[], frame: Point[], alpha = 0.35) {
       ...p,
       x: mix(a.x, p.x),
       y: mix(a.y, p.y),
-      z: mix(a.z ?? 0, p.z ?? 0),
+      // Missing depth must stay missing so the evaluator can use 2D.
+      z: a.z !== undefined && Number.isFinite(a.z) && p.z !== undefined && Number.isFinite(p.z)
+        ? mix(a.z, p.z) : p.z,
     }
   })
 }
@@ -85,10 +87,17 @@ export function evaluatePose(
   // Anatomical right points toward decreasing x in unmirrored camera space.
   const a = side === 'RIGHT' ? 1 : 0,
     b = 1 - a
-  const joints =
-    ['chair', 'warrior-i'].includes(slug) && world?.length
-      ? world
-      : p
+  // Keep each angle in a single coordinate system. A missing or degenerate
+  // world joint only affects angles that use it, never an image-space check.
+  function measureAngle(ids: number[], measure: (points: Point[]) => number) {
+    if (world && ids.every(i => visible(world[i]) && Number.isFinite(world[i].z))) {
+      const degrees = measure(world)
+      if (Number.isFinite(degrees)) return degrees
+    }
+    return measure(p)
+  }
+  const jointAngle = (i: number, j: number, k: number) =>
+    measureAngle([i, j, k], q => angle(q[i], q[j], q[k]))
   const rules: { cue: string; ids: number[]; ok: boolean | null }[] = []
   function rule(
     cue: string,
@@ -99,7 +108,7 @@ export function evaluatePose(
     aboveMaxCue = cue,
   ) {
     let ok: boolean | null = null
-    if (ids.every((i) => visible(p[i]) && visible(joints[i]))) {
+    if (ids.every((i) => visible(p[i]))) {
       const n = test()
       if (typeof n === 'boolean') ok = n
       else if (Number.isFinite(n)) {
@@ -119,7 +128,7 @@ export function evaluatePose(
     min: number,
     max = 180,
   ) {
-    rule(cue, [i, j, k], () => angle(joints[i], joints[j], joints[k]), min, max)
+    rule(cue, [i, j, k], () => jointAngle(i, j, k), min, max)
   }
   const gentleKnee = easier || guardrails.includes('knee-gentle')
   const gentleShoulder = guardrails.includes('shoulder-gentle')
@@ -151,7 +160,7 @@ export function evaluatePose(
     const check = rule(
       ease,
       ids,
-      () => angle(joints[ids[0]], joints[ids[1]], joints[ids[2]]),
+      () => jointAngle(ids[0], ids[1], ids[2]),
       min, upper,
       'Bend your ' + which + ' knee a little more',
     )
@@ -159,13 +168,16 @@ export function evaluatePose(
     if (check.ok === false && check.cue === ease) deepKnee ??= ease
   }
   function limitArms() {
-    both.forEach((i) =>
+    both.forEach(i => {
+      // A wrist above a laptop frame must not hide a raised elbow.
+      const arm = [13 + i, 15 + i].filter(j => framing !== 'upper' || visible(p[j]))
+      if (!arm.length) return
       rule(
         'Keep your arms at or below shoulder height',
-        [11 + i, 13 + i, 15 + i],
-        () => Math.min(p[13 + i].y, p[15 + i].y) >= p[11 + i].y - 0.02,
-      ),
-    )
+        [11 + i, ...arm],
+        () => arm.every(j => p[j].y >= p[11 + i].y - 0.02),
+      )
+    })
   }
   function arm(i: number, min: number, max = 180) {
     if (gentleShoulder && min >= 130) return
@@ -177,11 +189,10 @@ export function evaluatePose(
     if (framing === 'upper' && !visible(p[hip])) {
       // At laptop distance only evaluate the visible arm's direction relative
       // to vertical. Never infer an off-screen hip from the world skeleton.
-      rule(cue, [shoulder, elbow], () => {
-        const dx = p[elbow].x - p[shoulder].x
-        const dy = p[elbow].y - p[shoulder].y
-        return dx || dy ? Math.atan2(Math.abs(dx), dy) * 180 / Math.PI : NaN
-      }, min, max)
+      const ids = [shoulder, elbow]
+      rule(cue, ids, () => measureAngle(ids, q =>
+        angle({ ...q[shoulder], y: q[shoulder].y + 1 }, q[shoulder], q[elbow]),
+      ), min, max)
       return
     }
     bend(cue, hip, shoulder, elbow, min, max)
@@ -190,21 +201,27 @@ export function evaluatePose(
   const dx = () => (p[11].x + p[12].x - p[23].x - p[24].x) / 2
   const dy = () => (p[23].y + p[24].y - p[11].y - p[12].y) / 2
   const length = () => Math.hypot(dx(), dy())
+  const torsoTilt = (directed: boolean) =>
+    length() ? Math.atan2(directed ? dx() * (a ? -1 : 1) : Math.abs(dx()), dy()) * 180 / Math.PI : NaN
   const tilt = (min: number, max: number, directed = false) =>
     rule(
       directed
         ? 'Lean toward your ' + side.toLowerCase()
         : 'Adjust your torso angle',
       torso,
-      () =>
-        length()
-          ? (Math.atan2(directed ? dx() * (a ? -1 : 1) : Math.abs(dx()), dy()) *
-              180) /
-            Math.PI
-          : NaN,
+      () => torsoTilt(directed),
       min - back,
       max + back,
     )
+  // Shoulder span is a visible scale reference even when the desk hides
+  // both hips. Projected height and lean keep their on-screen direction.
+  const span = () => Math.abs(p[11].x - p[12].x)
+  function sitTall() {
+    rule('Sit tall', torso, () => torsoTilt(false), 0, 12 + back)
+    rule('Relax and level your shoulders', [11, 12], () =>
+      Math.abs(p[11].y - p[12].y) <= span() * 0.2,
+    )
+  }
   const wide = () =>
     rule(
       'Step your feet wider',
@@ -281,11 +298,11 @@ export function evaluatePose(
         () =>
           p[15 + a].y > p[11 + a].y &&
           p[15 + b].y < p[11 + b].y &&
-          angle(
-            p[15],
-            { x: (p[11].x + p[12].x) / 2, y: (p[11].y + p[12].y) / 2 },
-            p[16],
-          ) >= 140,
+          measureAngle([11, 12, 15, 16], q => angle(q[15], {
+            x: (q[11].x + q[12].x) / 2,
+            y: (q[11].y + q[12].y) / 2,
+            z: (q[11].z! + q[12].z!) / 2,
+          }, q[16])) >= 140,
       )
       break
     case 'chair':
@@ -299,6 +316,61 @@ export function evaluatePose(
       knee(a, 90, 135)
       knee(b, 140)
       if (!easier) both.forEach((i) => arm(i, 135))
+      break
+    case 'seated-namaste': {
+      sitTall()
+      if (easier) break
+      const cue = 'Bring your palms together at your chest'
+      rule(cue, [11, 12, 15, 16], () => {
+        const width = span()
+        const centre = (p[11].x + p[12].x) / 2
+        const top = (p[11].y + p[12].y) / 2
+        return Math.hypot(p[15].x - p[16].x, p[15].y - p[16].y) <= 0.45 * width &&
+          [15, 16].every(i =>
+            Math.abs(p[i].x - centre) <= 0.35 * width &&
+            p[i].y >= top - 0.1 * width && p[i].y <= top + 0.95 * width,
+          )
+      })
+      // Hands extended straight towards the camera can also overlap in 2D.
+      both.forEach(i => bend(cue, 11 + i, 13 + i, 15 + i, 0, 145))
+      break
+    }
+    case 'seated-side-stretch': {
+      rule('Lean toward your ' + side.toLowerCase(), torso, () => torsoTilt(true),
+        back ? 2 : 7, 32, 'Sit tall')
+      rule('Relax your lower shoulder', [11, 12], () =>
+        p[11 + a].y >= p[11 + b].y - 0.12 * span(),
+      )
+      if (!easier && !gentleShoulder) {
+        arm(b, 125)
+        // With hips below the desk, use only visible signs of a lateral
+        // stretch. The upper arm may arc across, or the shoulders may tilt
+        // while the arm stays vertical. Never infer the missing torso.
+        if (framing === 'upper' && !torso.every(i => visible(p[i]))) {
+          rule('Lean toward your ' + side.toLowerCase(), [11, 12, 13 + b], () =>
+            (p[13 + b].x - p[11 + b].x) * (a ? -1 : 1) >= span() * 0.06 ||
+            p[11 + a].y - p[11 + b].y >= span() * 0.06,
+          )
+        }
+      }
+      break
+    }
+    case 'seated-cactus':
+      sitTall()
+      // The low-arm modification never competes with the shoulder limit.
+      if (easier || gentleShoulder) break
+      both.forEach(i => {
+        const shoulder = 11 + i, elbow = 13 + i, wrist = 15 + i
+        rule('Bring your elbows level with your shoulders', [11, 12, elbow], () =>
+          Math.abs(p[elbow].y - p[shoulder].y) <= 0.28 * span(),
+        )
+        rule('Open your chest gently', [11, 12, elbow], () =>
+          (p[elbow].x - p[shoulder].x) * (i ? -1 : 1) > 0.2 * span(),
+        )
+        bend('Bend your elbows to a right angle', shoulder, elbow, wrist, 75, 115)
+        rule('Lift your wrists', [elbow, wrist], () => p[wrist].y < p[elbow].y)
+      })
+      break
   }
   // Close-up mode: score only the checks whose landmarks are visible and skip
   // (never penalize) checks that need off-screen knees or ankles.

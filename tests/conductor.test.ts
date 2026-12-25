@@ -7,6 +7,10 @@ import {
 } from '../src/engine/conductor'
 import { initial, remainingMs, tick, tickPreview, type SessionState } from '../src/engine/sessionMachine'
 import { cueKeyFor, cueText } from '../src/voice/cues'
+import { cachedSpeech } from '../src/voice/speechAudio'
+import { guidanceLanguage } from '../src/voice/useVoice'
+import { ringBowl } from '../src/voice/bowl'
+import { Reinforcement, type RuleFeedback } from '../src/engine/reinforcement'
 import { Playback } from '../src/voice/playback'
 import { connectGuide, guideCaption } from '../src/voice/sessionGuide'
 import { practicing } from './sessionFixture'
@@ -25,7 +29,7 @@ function studio(state: SessionState, language: Language = 'en-IN') {
   vi.useFakeTimers()
   const store = createStore(() => state)
   const player = new Playback()
-  const options = { enabled: true, framed: true, language, issue: null as string | null }
+  const options = { enabled: true, framed: true, language, issue: null as string | null, rules: undefined as RuleFeedback[] | undefined }
   const fetcher = vi.fn(async (url: string, init: RequestInit) => {
     if (url !== '/api/tts') return new Response(url)
     return Response.json({ audios: [Buffer.from(JSON.parse(String(init.body)).text).toString('base64')] })
@@ -53,7 +57,7 @@ function studio(state: SessionState, language: Language = 'en-IN') {
     },
   } as unknown as AudioContext
   const view = () => ({
-    enabled: options.enabled, context, language: options.language, guardrails: [],
+    enabled: options.enabled, context, language: options.language, guardrails: [], rules: options.rules,
     beat: beat(store.getState(), {
       cue: options.issue, steadyCue: options.issue,
       cueKey: options.issue ? cueKeyFor(options.issue, 60) : null,
@@ -88,7 +92,8 @@ it.each([false, true])('waits two seconds after stage readiness and for actual i
   await h.step()
   expect(h.heard).toEqual([])
   await h.step(1999)
-  expect(h.fetcher).not.toHaveBeenCalled()
+  expect(h.fetcher.mock.calls.every(([, init]) => init.priority === 'low')).toBe(true)
+  expect(h.heard).toEqual([])
   expect(h.state().lifecycle.phase).toBe('settling')
   await h.step(1)
   expect(h.heard).toEqual([poses[0].setup])
@@ -190,7 +195,7 @@ it.each([0, 3])('stops an overrun at zero and waits for release, silence and the
     index: id === 3 ? 0 : 1, side: id === 3 ? 'LEFT' : 'RIGHT', lifecycle: { phase: 'intro' },
   })
   await h.step()
-  expect(h.heard[2]).toBe(id === 3 ? poses[3].setup : guidedLines('raised-arms', 'en-IN').transition)
+  expect(h.heard[2]).toBe(id === 3 ? guidedLines('warrior-ii', 'en-IN', [], 'LEFT').setup : guidedLines('raised-arms', 'en-IN').transition)
   await h.step(1000)
   expect(h.state().practice[h.state().side]).toBe(0)
   h.end()
@@ -218,7 +223,7 @@ it('finishes the final release and session_complete exactly once even if the use
   await h.step(649)
   expect(h.heard).toHaveLength(1)
   await h.step(1)
-  expect(h.heard).toEqual([poses[8].release, '/audio/cues/en-IN/session_complete.mp3'])
+  expect(h.heard).toEqual([poses[8].release, 'You completed 1 pose. Well done. Take a moment to rest.'])
   await h.step(2000)
   expect(h.state().lifecycle.phase).toBe('transition')
   h.end()
@@ -291,10 +296,21 @@ it.each(['next', 'skip', 'flip', 'repeat', 'stop'])('manual %s revokes a playing
 it('a skipped intro aborts the real TTS request and discards a late success after the next intro starts', async () => {
   const h = studio(initial([7, 4], true), 'hi-IN')
   let resolve!: (response: Response) => void
-  h.fetcher.mockReturnValueOnce(new Promise<Response>(done => { resolve = done }))
-  await h.step()
+  // The arrival lookahead now includes this pose's own intro. Fail those
+  // background requests so the intro still needs a foreground fetch, and hold
+  // only that first foreground request open.
+  let held = false
+  h.fetcher.mockImplementation(async (_url: string, init: RequestInit) => {
+    if (init.priority === 'low') return new Response(null, { status: 503 })
+    if (!held) {
+      held = true
+      return new Promise<Response>(done => { resolve = done })
+    }
+    return Response.json({ audios: [Buffer.from(JSON.parse(String(init.body)).text).toString('base64')] })
+  })
+  await h.step() // Only the low-priority lookahead may run in settling.
   await h.step(2000)
-  const signal = h.fetcher.mock.calls[0][1].signal!
+  const signal = h.fetcher.mock.calls.find(([, options]) => options.priority !== 'low')![1].signal!
   expect(signal.aborted).toBe(false)
   h.command('next')
   expect(signal.aborted).toBe(true)
@@ -373,7 +389,7 @@ it('runs a complete Telugu preview with one release, one intro and one breath pe
     expected.push(lines.setup, lines.breath, lines.release)
   }
   const chair = guidedLines('chair', 'te-IN')
-  expected.push(chair.transition, chair.breath, chair.release, '/audio/cues/te-IN/session_complete.mp3')
+  expected.push(chair.transition, chair.breath, chair.release, 'మీరు 2 ఆసనాలు చూశారు. బాగుంది. కాసేపు విశ్రాంతి తీసుకోండి.')
   for (let i = 0; i < 1000 && h.state().lifecycle.phase !== 'done'; i++) {
     await h.step(100)
     if (h.player.playing) {
@@ -421,4 +437,194 @@ it('drops a four-second decoded correction with only 4.2 seconds left and never 
   expect(remainingMs(h.state())).toBe(3900)
   expect(h.fetcher).toHaveBeenCalledOnce()
   expect(h.heard).toHaveLength(0)
+})
+
+it('preloads only upcoming guidance, decodes once and stays silent until the intro', async () => {
+  const h = studio(initial([10, 12], true), 'kn-IN')
+  const decode = vi.spyOn(h.context, 'decodeAudioData')
+  await h.step()
+  await h.step(100)
+  await h.step(100)
+  const lines = [
+    guidedLines('seated-namaste', 'kn-IN').setup,
+    guidedLines('seated-namaste', 'kn-IN').release,
+    guidedLines('seated-cactus', 'kn-IN').transition,
+  ]
+  expect(h.fetcher.mock.calls.map(([url, init]) => {
+    expect(url).toBe('/api/tts')
+    expect(init.priority).toBe('low')
+    return JSON.parse(String(init.body)).text
+  })).toEqual(lines)
+  for (const line of lines) await cachedSpeech(h.context, 'kn-IN', line)
+  expect(h.fetcher).toHaveBeenCalledTimes(3)
+  expect(decode).toHaveBeenCalledTimes(3)
+  expect(h.player.automaticPending).toBe(false)
+  expect(h.heard).toEqual([])
+  await h.step(1800)
+  expect(h.heard).toEqual([guidedLines('seated-namaste', 'kn-IN').setup])
+  h.guide.close()
+})
+
+it('aborts pending prefetch without delaying playback and ignores late data after close', async () => {
+  const h = studio(initial([12, 10], true), 'pa-IN')
+  let resolve!: (r: Response) => void
+  h.fetcher.mockReturnValueOnce(new Promise(r => { resolve = r }))
+  await h.step()
+  const signal = h.fetcher.mock.calls[0][1].signal!
+  await h.step(900)
+  expect(h.fetcher).toHaveBeenCalledOnce()
+  expect(signal.aborted).toBe(false)
+  await h.step(1100)
+  expect(signal.aborted).toBe(true)
+  expect(h.heard).toEqual([guidedLines('seated-cactus', 'pa-IN').setup])
+  h.end()
+  const decode = vi.spyOn(h.context, 'decodeAudioData')
+  let late!: (r: Response) => void
+  h.fetcher.mockReturnValueOnce(new Promise(r => { late = r }))
+  await h.step()
+  const pending = h.fetcher.mock.calls.at(-1)![1].signal!
+  h.guide.close()
+  expect(pending.aborted).toBe(true)
+  resolve(Response.json({ audios: [btoa('expired')] }))
+  late(Response.json({ audios: [btoa('late')] }))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(decode).not.toHaveBeenCalled()
+  expect(h.heard).toHaveLength(1)
+})
+
+it('changes active captions, corrections and lookahead on the next auto-detected question', async () => {
+  const s = practicing([10, 12])
+  s.practice.RIGHT = 6500
+  s.last = 0
+  const h = studio(s, 'gu-IN')
+  await h.step()
+  const ticket = h.guide.listen()!
+  h.options.language = guidanceLanguage('unknown', h.options.language, 'ml-IN')
+  h.guide.sync()
+  expect(h.player.owns(ticket)).toBe(true)
+  h.player.finish(ticket, true)
+  h.options.issue = 'Sit tall'
+  h.store.setState({ last: 100 })
+  await h.step(100)
+  await h.step(100)
+  expect(h.heard).toEqual([])
+  expect(guideCaption(h.state(), h.view()).text).toBe(cueText('sit_tall', 'ml-IN'))
+  const bodies = h.fetcher.mock.calls.map(([, init]) => JSON.parse(String(init.body)))
+  expect(bodies.map(b => b.language_code)).toEqual(['gu-IN', 'ml-IN', 'ml-IN'])
+  expect(bodies[1].text).toBe(guidedLines('seated-namaste', 'ml-IN').release)
+  expect(bodies[2].text).toBe(guidedLines('seated-cactus', 'ml-IN').transition)
+  await h.step(7800)
+  expect(h.heard).toEqual([cueText('sit_tall', 'ml-IN')])
+  h.guide.close()
+})
+
+const check = (ok: boolean | null) => [{ ids: [11, 13, 15], ok }]
+
+it('only affirms a persistent visible issue after stable recovery and enforces both cooldowns', () => {
+  const gate = new Reinforcement()
+  gate.observe(check(false), 0)
+  gate.observe(check(true), 1000)
+  expect(gate.ready(2000, Infinity)).toBe(false)
+  gate.observe(check(false), 2500)
+  gate.observe(check(null), 4500)
+  gate.observe(check(true), 5000)
+  expect(gate.ready(6000, Infinity)).toBe(false)
+  gate.observe(check(false), 6500)
+  gate.observe(check(true), 8000)
+  expect(gate.ready(8499, Infinity)).toBe(false)
+  expect(gate.ready(8500, 3999)).toBe(false)
+  expect(gate.ready(8500, 4000)).toBe(true)
+  gate.spoken(8500)
+  expect(gate.ready(8600, Infinity)).toBe(false)
+  gate.observe(check(false), 18000)
+  gate.observe(check(true), 20000)
+  expect(gate.ready(22499, Infinity)).toBe(false)
+  expect(gate.ready(22500, Infinity)).toBe(true)
+  gate.observe(check(false), 23000)
+  expect(gate.ready(24000, Infinity)).toBe(false)
+})
+
+it('plays one gentle affirmation through the normal voice channel after a real improvement', async () => {
+  const s = practicing([12])
+  s.last = 0
+  const h = studio(s, 'bn-IN')
+  h.options.rules = check(false)
+  h.guide.sync()
+  await h.step(1600)
+  h.options.rules = check(true)
+  h.guide.sync()
+  await h.step(499)
+  expect(h.heard).toEqual([])
+  await h.step(1)
+  expect(h.heard).toEqual([cueText('affirmation', 'bn-IN')])
+  expect(h.player.activeAudioCount).toBe(1)
+  h.end()
+  await h.step(1000)
+  expect(h.heard).toHaveLength(1)
+  h.guide.close()
+})
+
+it.each(['paused', 'inTurn', 'empty', 'short', 'overrun', 'drift'])('suppresses pending praise on %s', async reason => {
+  const s = practicing([10])
+  s.last = 0
+  const h = studio(s)
+  h.options.rules = check(false)
+  h.guide.sync()
+  await h.step(1600)
+  h.options.rules = check(true)
+  h.guide.sync()
+  if (reason === 'paused' || reason === 'inTurn') h.store.setState({ [reason]: true })
+  if (reason === 'empty') h.store.setState({ last: null })
+  if (reason === 'short' || reason === 'overrun')
+    h.store.setState({ practice: { LEFT: 0, RIGHT: reason === 'short' ? 16100 : 15800 } })
+  if (reason === 'drift') {
+    h.options.rules = check(false)
+    h.guide.sync()
+  }
+  await h.step(500)
+  expect(h.heard).toEqual([])
+  h.guide.close()
+})
+
+it('silently skips the bowl without a usable AudioContext', () => {
+  expect(() => ringBowl()).not.toThrow()
+  const createOscillator = vi.fn(() => { throw Error('Blocked') })
+  for (const state of ['closed', 'suspended', 'interrupted'])
+    ringBowl({ state, createOscillator } as unknown as AudioContext)
+  expect(createOscillator).not.toHaveBeenCalled()
+  expect(() => ringBowl({ state: 'running', createOscillator } as unknown as AudioContext)).not.toThrow()
+})
+
+it.each([false, true])('rings just once on entering completion and never for a stop (stop=%s)', async stop => {
+  const s = practicing([0], true)
+  s.last = 0
+  s.practice.RIGHT = 19900
+  const h = studio(s)
+  const start = vi.fn(), end = vi.fn(), ramp = vi.fn()
+  const frequencies: number[] = []
+  Object.assign(h.context, {
+    currentTime: 0,
+    createOscillator: () => {
+      const osc = { connect() {}, frequency: { value: 0 }, start() { start(); frequencies.push(osc.frequency.value) }, stop: end }
+      return osc
+    },
+    createGain: () => ({
+      connect() {}, gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime: ramp },
+    }),
+  })
+  if (stop) h.command('stop')
+  await h.step(100)
+  h.guide.sync()
+  await h.step(499)
+  expect(h.heard).toEqual([])
+  if (stop) expect(start).not.toHaveBeenCalled()
+  else {
+    expect(frequencies).toEqual([396, 528, 798, 1195])
+    expect(end).toHaveBeenCalledWith(1.1)
+    expect(ramp).toHaveBeenCalledTimes(4)
+    expect(h.player.activeAudioCount).toBe(0)
+    await h.step(1)
+    expect(h.heard).toEqual([poses[0].release])
+  }
+  h.guide.close()
 })

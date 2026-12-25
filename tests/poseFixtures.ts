@@ -16,7 +16,7 @@ export function fixture(slug: Slug) {
   const lean =
     slug === 'triangle'
       ? -4
-      : ['chair', 'standing-side-bend'].includes(slug)
+      : ['chair', 'standing-side-bend', 'seated-side-stretch'].includes(slug)
         ? -1.8
         : 0
   for (const i of [0, 1]) {
@@ -30,7 +30,7 @@ export function fixture(slug: Slug) {
     set(15 + i, x, 0)
     if (
       ['raised-arms', 'warrior-i', 'chair'].includes(slug) ||
-      (slug === 'standing-side-bend' && i === 0)
+      (['standing-side-bend', 'seated-side-stretch'].includes(slug) && i === 0)
     ) {
       set(13 + i, x + lean / 2, -6)
       set(15 + i, x + lean, -8)
@@ -52,6 +52,11 @@ export function fixture(slug: Slug) {
       set(27 + i, sign * 4, 5)
     }
     if (slug === 'triangle') set(15 + i, x, -4 - sign * 4)
+    if (slug === 'seated-namaste') set(15 + i, sign * 0.15, -3)
+    if (slug === 'seated-cactus') {
+      set(13 + i, x + sign * 2, -4)
+      set(15 + i, x + sign * 2, -6)
+    }
   }
   if (slug === 'tree') {
     set(26, -3, 2)

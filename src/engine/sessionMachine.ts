@@ -219,14 +219,22 @@ export const session = createStore<State>(() => initial([0]))
 export function gestureDetector() {
   let start: number | undefined,
     fired = false
-  return (p: Point[], now: number) => {
+  return (p: Point[], now: number, seated = false) => {
     const dist = (i: number, j: number) =>
       Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y)
-    const near = [0, 1].some(
-      (i) =>
-        [15 + i, 12 - i, 24 - i].every((j) => visible(p[j])) &&
-        dist(15 + i, 12 - i) < 0.28 * dist(12 - i, 24 - i),
-    )
+    const near = [0, 1].some(i => {
+      const wrist = 15 + i, shoulder = 12 - i, hip = 24 - i
+      if (!visible(p[wrist]) || !visible(p[shoulder])) return false
+      if (seated) {
+        // A desk can hide both hips. Scale a deliberate cross-body touch
+        // to the visible shoulders and exclude joined hands in Namaste.
+        if (!visible(p[11 + i])) return false
+        const span = dist(11, 12)
+        if (visible(p[16 - i]) && dist(15, 16) <= 0.45 * span) return false
+        return dist(wrist, shoulder) < 0.3 * span
+      }
+      return visible(p[hip]) && dist(wrist, shoulder) < 0.28 * dist(shoulder, hip)
+    })
     if (!near) {
       start = undefined
       fired = false

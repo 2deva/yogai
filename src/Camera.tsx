@@ -247,7 +247,8 @@ export function Camera(props: {
             )
           }
         } else if (!s.paused) {
-          if (gesture(framing === 'none' ? [] : points, now)) latest.current.barge()
+          if (gesture(framing === 'none' ? [] : points, now, pose.slug.startsWith('seated-')))
+            latest.current.barge()
           latest.current.feedback(result)
           // A barge-in may have locked the clock during this very frame.
           session.setState(current => tick(current, now, result.score, result.partial))

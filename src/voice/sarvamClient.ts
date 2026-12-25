@@ -12,6 +12,7 @@ async function post<T>(
   data: FormData | object,
   fallback: T,
   signal?: AbortSignal,
+  background = false,
 ): Promise<Result<T>> {
   signal?.throwIfAborted()
   try {
@@ -19,6 +20,7 @@ async function post<T>(
     const timeout = AbortSignal.timeout(30000)
     const res = await fetch('/api/' + path, {
       method: 'POST',
+      priority: background ? 'low' : 'auto',
       headers: form ? {} : { 'Content-Type': 'application/json' },
       body: form ? data : JSON.stringify(data),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
@@ -45,7 +47,7 @@ export const vision = (file: File, language: Language) =>
     disclaimer: '',
   })
 export const stt = (file: Blob, language: Language, signal?: AbortSignal) =>
-  post('stt', upload(file, language), {
+  post<{ transcript: string; language_code: Language; detected_language_code?: string | null }>('stt', upload(file, language), {
     transcript: '',
     language_code: language,
   }, signal)
@@ -76,10 +78,10 @@ export const coach = (
     },
     signal,
   )
-export const tts = (text: string, language_code: Language, live = false, signal?: AbortSignal) =>
+export const tts = (text: string, language_code: Language, live = false, signal?: AbortSignal, background = false) =>
   post(
     'tts',
     { text, language_code, model: 'bulbul:v4-pro', mode: live ? 'live' : 'guided' },
     { audios: [] as string[] },
-    signal,
+    signal, background,
   )

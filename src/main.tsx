@@ -21,13 +21,15 @@ import {
   Share2,
   ArrowLeftRight,
 } from 'lucide-react'
-import { languages, poses, type Language } from './catalog'
+import { isStandingPlaceholder, languages, poses, type Language } from './catalog'
+import { coachLanguage } from './engine/coachLanguage'
 import { Lotus } from './Art'
 import { Home, trial } from './Home'
 import { Camera, requestCamera } from './Camera'
 import { useVoice } from './voice/useVoice'
 import { guideCaption, type Guide } from './voice/sessionGuide'
 import { InstructorVideo } from './InstructorVideo'
+import { AUDIO_END_GRACE_MS } from './engine/conductor'
 import { requestPracticeMedia } from './practiceMedia'
 import { practiceHistory, type RecapSummary } from './practiceHistory'
 import { shouldFlipDemo } from './engine/mirrorMath'
@@ -47,7 +49,7 @@ import {
   snapshot,
   trackDrift,
 } from './engine/coaching'
-import { cueKeyFor } from './voice/cues'
+import { cueKeyFor, cueText } from './voice/cues'
 import { recapStats, shareCard } from './shareCard'
 import './style.css'
 const recapLink = new URLSearchParams(location.search).get('screen') === 'recap'
@@ -89,6 +91,7 @@ function Practice({
     pose = poses[s.ids[s.index]]
   const [detected, setDetected] = useState<Language>('unknown')
   const code = language === 'unknown' ? detected : language
+  const copy = coachLanguage(code)
   const { guardrails } = useStore(preferences)
   const { status } = useStore(noteScan)
   useLayoutEffect(() => {
@@ -168,8 +171,10 @@ function Practice({
     demo,
     framing,
   })
-  const guide: Guide = { beat: currentBeat, guardrails, language: code === 'unknown' ? 'en-IN' : code }
-  const caption = guideCaption(s, guide)
+  const guide: Guide = {
+    beat: currentBeat, guardrails, language: code === 'unknown' ? 'en-IN' : code,
+    rules: feedback?.score == null ? undefined : feedback.jointFeedback,
+  }
   const voice = useVoice(
     language,
     {
@@ -189,6 +194,7 @@ function Practice({
     context,
     microphone,
   )
+  const caption = guideCaption(s, guide)
   useEffect(() => {
     if (s.lifecycle.phase === 'done') finish()
   }, [s.lifecycle.phase])
@@ -215,6 +221,9 @@ function Practice({
     setCal(false)
   }
   const remaining = remainingMs(s)
+  const running = canPractice(s) && (demo || s.last !== null)
+  const timerLabel = running ? copy.hold
+    : s.paused || s.inTurn || s.lifecycle.phase === 'active' ? copy.paused : caption.pill
   const closeUp = !demo && !cal && framing === 'upper'
   const legPose = legPoses.includes(pose.slug)
   const framingLabel = demo
@@ -234,7 +243,7 @@ function Practice({
   }
   const label = voiceLabel[voice.state] ?? voice.state
   const heard = voice.transcript
-  const answer = voice.reply?.caption_text
+  const answer = voice.reply?.speech_text || voice.reply?.caption_text
   // Dialogue view while thinking, while a reply is showing, or while the
   // user is mid-question. Plain listening keeps the calm guided cue visible.
   const inDialogue =
@@ -270,6 +279,7 @@ function Practice({
               ? ' · ' + s.side.toLowerCase() + ' side'
               : ''}
           </p>
+          {isStandingPlaceholder(pose.slug) && <small lang={guide.language}>{copy.seated}</small>}
         </>
       )}
       {status && <small className="scan-status" role="status">{status}</small>}
@@ -352,11 +362,15 @@ function Practice({
         {!cal && (
           <div className="guide">
             <InstructorVideo
-              key={sideKey}
               pose={pose}
+              nextPose={s.ids.slice(s.index + 1).map(id => poses[id]).find(next => next.slug !== pose.slug)}
+              reuseClip={hasNextSide(s) || s.ids[s.index + 1] === s.ids[s.index]}
+              entry={s.lifecycle.entry}
               side={s.side}
               phase={s.lifecycle.phase}
-              paused={s.paused || s.inTurn}
+              paused={s.paused || s.inTurn || (s.lifecycle.phase === 'active' && !demo && s.last === null)}
+              lineUntil={s.lifecycle.playingUntil !== null
+                ? s.lifecycle.playingUntil - AUDIO_END_GRACE_MS : undefined}
             />
           </div>
         )}
@@ -375,6 +389,7 @@ function Practice({
           <div className="metrics">
             <div
               className="hold-ring"
+              data-running={running}
               style={{
                 background:
                   'conic-gradient(var(--sage) ' +
@@ -384,7 +399,7 @@ function Practice({
             >
               <div>
                 {Math.ceil(remaining / 1000)}s
-                <small>{canPractice(s) && (demo || feedback?.score != null) ? 'Hold' : 'Paused'}</small>
+                <small lang={guide.language}>{timerLabel}</small>
               </div>
             </div>
             {!demo && (
@@ -437,14 +452,11 @@ function Practice({
             <div className="voice-text" aria-live="polite">
               {inDialogue ? (
                 <small className={'mode-pill dialogue-pill state-' + voice.state.toLowerCase()}>
-                  {voice.state === 'Thinking'
-                    ? 'Thinking…'
-                    : voice.state === 'Listening'
-                      ? 'Listening…'
-                      : 'Coach'}
+                  {voice.state === 'Thinking' ? copy.thinking
+                    : voice.state === 'Listening' ? copy.listening : copy.coach}
                 </small>
               ) : (
-                <small className={'mode-pill phase-pill phase-' + currentBeat.phase}>
+                <small lang={guide.language} className={'mode-pill phase-pill phase-' + currentBeat.phase}>
                   {caption.pill}
                 </small>
               )}
@@ -454,16 +466,16 @@ function Practice({
                 </small>
               )}
               <span
-                lang={!inDialogue && code !== 'unknown' ? code : undefined}
+                lang={inDialogue ? voice.reply?.language_code ?? guide.language : guide.language}
                 className={'coach-line' + (inDialogue && answer ? ' is-reply' : ' is-cue')}
               >
                 {inDialogue
                   ? answer
                     ? answer
                     : voice.state === 'Thinking'
-                      ? 'Thinking…'
-                      : heard || 'I’m listening. Ask me anything.'
-                  : caption.text}
+                      ? copy.thinking
+                      : heard || cueText('listening', guide.language)
+                  : voice.guidanceText ?? caption.text}
               </span>
             </div>
           </div>

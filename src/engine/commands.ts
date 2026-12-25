@@ -9,6 +9,8 @@ export const normalizeSpeech = (text: string) =>
 // Apply this veto both locally and to actions proposed by the coach. An
 // ambiguous negative can still be answered, but must not change the session.
 const negatives = new Set([
+  'வேண்டாம்', 'வேண்டா', 'இல்லை', 'ಬೇಡ', 'ಬೇಡಿ', 'ಇಲ್ಲ', 'വേണ്ട', 'അല്ല',
+  'না', 'নয়', 'नका', 'नाही', 'નથી', 'નહીં', 'ના', 'ਨਹੀਂ', 'ਨਾ', 'ନାହିଁ', 'ନୁହେଁ',
   'no', 'not', 'never', 'dont', 'don', 'cannot', 'without',
   'मत', 'मतकरो', 'न', 'ना', 'नहीं', 'नही', 'नइ', 'नको',
   'mat', 'maat', 'nahi', 'nahin', 'nhi', 'nai', 'na',
@@ -18,6 +20,7 @@ const negatives = new Set([
 export function negatedCommand(transcript: string) {
   return normalizeSpeech(transcript).split(' ').some(word =>
     negatives.has(word) ||
+    /(?:ாதீர்கள்|ಬೇಡಿ|ക്കരുത്|രുത്|ନ୍ତୁନି)$/.test(word) ||
     /(?:వద్దు|ొద్దు|కండి|చేయకు|ఆపకు|కూడదు|aapaku|akandi|vaddu|vaddhu)$/.test(word),
   )
 }
@@ -28,17 +31,23 @@ export function negatedCommand(transcript: string) {
 // stop or end command.
 const phrases = {
   pause: [
+    'நிறுத்துங்கள்', 'ಸ್ವಲ್ಪ ನಿಲ್ಲಿಸಿ', 'നിർത്തൂ', 'থামুন',
+    'थांबा', 'થોભો', 'ਰੁਕੋ', 'ଟିକେ ରୁହନ୍ତୁ',
     'pause',
     'रुक जाओ', 'रुक जाइए', 'रुको', 'रुकिए', 'रुकें', 'ठहरो', 'ठहरिए', 'पॉज़', 'पॉज',
     'ruk jao', 'ruk jaao', 'ruko', 'rukiye', 'thahro',
     'ఆపు', 'ఆపండి', 'ఆగు', 'ఆగండి', 'aapu', 'apu', 'aapandi', 'aagu', 'aagandi',
   ],
   stop: [
+    'பயிற்சியை முடிக்கவும்', 'ಅಭ್ಯಾಸ ಮುಗಿಸಿ', 'പരിശീലനം അവസാനിപ്പിക്കൂ', 'অনুশীলন শেষ করুন',
+    'सराव संपवा', 'અભ્યાસ પૂરો કરો', 'ਅਭਿਆਸ ਖਤਮ ਕਰੋ', 'ଅଭ୍ୟାସ ଶେଷ କରନ୍ତୁ',
     'stop', 'end practice', 'end session',
     'बंद करो', 'बंद कीजिए', 'खत्म करो', 'ख़त्म करो', 'अभ्यास बंद करो', 'band karo', 'khatam karo', 'khatm karo',
     'ఆపేయి', 'ఆపేయండి', 'ముగించండి', 'సాధన ఆపండి', 'aapey', 'aapeyandi', 'muginchandi',
   ],
   resume: [
+    'தொடருங்கள்', 'ಮುಂದುವರಿಸಿ', 'തുടരൂ', 'চালিয়ে যান',
+    'पुढे सुरू ठेवा', 'सुरू ठेवा', 'ચાલુ રાખો', 'ਜਾਰੀ ਰੱਖੋ', 'ଚାଲୁ ରଖନ୍ତୁ',
     'resume', 'continue',
     'जारी रखो', 'जारी रखें', 'जारी रखिए', 'फिर से शुरू करो', 'शुरू करो', 'शुरू कीजिए',
     'jaari rakho', 'jari rakho', 'shuru karo', 'phir se shuru karo',
@@ -46,6 +55,8 @@ const phrases = {
     'konasaginchu', 'konasaginchandi', 'malli modalu pettu',
   ],
   next: [
+    'அடுத்த ஆசனம்', 'ಮುಂದಿನ ಆಸನ', 'അടുത്ത ആസനം', 'পরের আসন',
+    'पुढचे आसन', 'આગલું આસન', 'ਅਗਲਾ ਆਸਣ', 'ପରବର୍ତ୍ତୀ ଆସନ',
     'next',
     'आगे', 'आगे बढ़ो', 'आगे बढ़िए', 'आगे चलो', 'अगला', 'अगला आसन',
     'aage', 'aage badho', 'aage chalo', 'agla', 'agla asan', 'agla aasan',
@@ -53,10 +64,14 @@ const phrases = {
     'tarvata', 'taruvata', 'tharvatha', 'tarvatha', 'munduku',
   ],
   skip: [
+    'தவிர்க்கவும்', 'ಬಿಟ್ಟುಬಿಡಿ', 'ഒഴിവാക്കൂ', 'বাদ দিন',
+    'वगळा', 'છોડી દો', 'ਛੱਡ ਦਿਓ', 'ଛାଡ଼ି ଦିଅନ୍ତୁ',
     'skip', 'छोड़ो', 'छोड़ दीजिए', 'छोड़ दो', 'chhod do', 'chod do',
     'వదిలేయండి', 'వదిలేయి', 'దాటవేయండి', 'vadiley', 'vadileyandi',
   ],
   repeat: [
+    'மறுபடியும்', 'ಮತ್ತೊಮ್ಮೆ', 'ഒന്നുകൂടി', 'আরেকবার',
+    'पुन्हा', 'ફરીથી', 'ਦੁਬਾਰਾ', 'ଆଉ ଥରେ',
     'repeat',
     'दोहराओ', 'दोहराइए', 'फिर से', 'एक बार और', 'दोबारा', 'फिर से करो',
     'dobara', 'phir se', 'fir se', 'phir se karo', 'dohrao', 'ek baar aur',
@@ -64,10 +79,14 @@ const phrases = {
     'malli', 'malli cheyyi', 'malli cheyandi', 'marosari', 'inkosari',
   ],
   flip: [
+    'பக்கம் மாற்றுங்கள்', 'ಬದಿ ಬದಲಿಸಿ', 'വശം മാറ്റൂ', 'পাশ বদলান',
+    'बाजू बदला', 'બાજુ બદલો', 'ਪਾਸਾ ਬਦਲੋ', 'ପଟ ବଦଳାନ୍ତୁ',
     'flip', 'switch sides', 'दूसरी तरफ', 'दूसरी तरफ़', 'तरफ बदलो', 'dusri taraf', 'doosri taraf',
     'మరో వైపు', 'వైపు మార్చండి', 'maro vaipu',
   ],
   easier: [
+    'எளிதாகச் செய்யுங்கள்', 'ಸುಲಭವಾಗಿ ಮಾಡಿ', 'എളുപ്പമാക്കൂ', 'সহজ করে দিন',
+    'सोपं करा', 'સરળ કરો', 'ਸੌਖਾ ਕਰੋ', 'ସହଜ କରନ୍ତୁ',
     'make this easier', 'make it easier', 'easier', 'easier version', 'make it gentle', 'gentler',
     'आसान', 'आसान करो', 'आसान बनाओ', 'और आसान', 'थोड़ा आसान', 'आसान कीजिए', 'आसान बनाइए',
     'aasaan', 'asaan', 'aasaan karo', 'aasaan banao', 'aasaan kar do', 'aasan', 'aasan karo', 'asan karo', 'asaan karo',
@@ -75,6 +94,8 @@ const phrases = {
     'sulabham', 'sulabam', 'sulabhanga', 'telikaga', 'thelikaga',
   ],
   'hold longer': [
+    'இன்னும் பத்து வினாடிகள்', 'ಇನ್ನೂ ಹತ್ತು ಸೆಕೆಂಡು', 'പത്ത് സെക്കൻഡ് കൂടി', 'আরও দশ সেকেন্ড',
+    'आणखी दहा सेकंद', 'દસ સેકન્ડ વધુ', 'ਦਸ ਸਕਿੰਟ ਹੋਰ', 'ଆଉ ଦଶ ସେକେଣ୍ଡ',
     'more time', 'थोड़ी देर और', 'दस सेकंड और', 'थोड़ा और समय', 'thodi der aur', 'das second aur',
     'ఇంకొంచెం సేపు', 'ఇంకా పది సెకన్లు', 'inkonchem sepu',
   ],

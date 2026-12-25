@@ -43,7 +43,7 @@ it.each(['unknown', 'auto', 'Auto-detect', '', 'hi-IN', 'te-IN'])(
     expect(body.get('language_code')).toBe(code.endsWith('-IN') ? code : 'unknown')
   },
 )
-it('sends REST auto-detection and ten keyterms and normalizes Odia', async () => {
+it('sends REST auto-detection and thirteen keyterms and normalizes Odia', async () => {
   const calls = mockService({
     transcript: 'test',
     language_code: 'or-IN',
@@ -63,7 +63,7 @@ it('sends REST auto-detection and ten keyterms and normalizes Odia', async () =>
   const body = options.body as FormData
   expect(body.get('model')).toBe('saaras:v4')
   expect(body.get('language_code')).toBe('unknown')
-  expect(JSON.parse(String(body.get('keyterms')))).toHaveLength(10)
+  expect(JSON.parse(String(body.get('keyterms')))).toHaveLength(13)
 })
 it('keeps native speech separate from romanized captions', async () => {
   const answer = {
@@ -156,17 +156,19 @@ it.each(
     'mr-IN': 'ishita_mr_conversational',
     'gu-IN': 'bhavik_gu_conversation',
     'pa-IN': 'anand_pa_conversation',
-    'ml-IN': 'simran_en_customer',
-    'od-IN': 'simran_en_customer',
+    'ml-IN': 'sreejith_ml_customer',
+    'od-IN': 'ipsita_or_customer',
   }),
-)('streams Pro with a persona for %s', async (language_code, speaker) => {
+)('streams a native persona for %s', async (language_code, speaker) => {
   const calls = mockService(new Response('audio'))
   const result = await tts(
     request(JSON.stringify({ text: 'Breathe', language_code })),
   )
+  // v4 Pro has no Malayalam/Odia persona, so those two use native Flash voices.
+  const model = ['ml-IN', 'od-IN'].includes(language_code) ? 'bulbul:v4-flash' : 'bulbul:v4-pro'
   expect(await result.json()).toEqual({
     audios: [btoa('audio')],
-    model: 'bulbul:v4-pro',
+    model,
     codec: 'mp3',
   })
   expect(calls[0][0]).toContain('/text-to-speech/stream')
