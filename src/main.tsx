@@ -611,24 +611,26 @@ function App() {
             YOGAI
           </button>
           <div className="actions">
-            <label className="pill lang">
-              <Globe2 />
-              <span lang={language === 'unknown' ? 'en' : language}>
-                {languages[language]}
-              </span>
-              <ChevronDown />
-              <select
-                aria-label="Voice language"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as Language)}
-              >
-                {Object.entries(languages).map(([code, name]) => (
-                  <option value={code} key={code}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {screen !== 'home' && (
+              <label className="pill lang">
+                <Globe2 />
+                <span lang={language === 'unknown' ? 'en' : language}>
+                  {languages[language]}
+                </span>
+                <ChevronDown />
+                <select
+                  aria-label="Voice language"
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value as Language)}
+                >
+                  {Object.entries(languages).map(([code, name]) => (
+                    <option value={code} key={code}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {screen === 'home' && (
               <button
                 className="pill try-demo"

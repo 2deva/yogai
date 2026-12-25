@@ -49,10 +49,6 @@ export function Home({
             <button className="pill primary" onClick={() => start(trial)}>
               <Video /> Start live practice
             </button>
-            <div>
-              <strong>{plan.ids.map(id => poses[id].name).join(' → ')}</strong>
-              <small>Two beginner poses · Uses camera and microphone</small>
-            </div>
           </div>
         </div>
       </section>

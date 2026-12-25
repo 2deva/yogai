@@ -32,6 +32,9 @@ it('queues both sides of each stretch and comes back to Mountain in Surya', () =
 it('keeps the beginner trial, Vision and all single poses accessible on Home', () => {
   expect(trial.map(id => poses[id].slug)).toEqual(['mountain', 'raised-arms'])
   expect(markup).toContain('Start live practice')
+  expect(markup).not.toContain('Two beginner poses')
+  expect(markup).not.toContain('Uses camera and microphone')
+  expect(markup).not.toContain('Mountain → Raised Arms')
   expect(markup.indexOf('Sarvam Vision')).toBeLessThan(markup.indexOf('Guided flows'))
   expect(markup).toContain('Have knee or shoulder pain?')
   const quick = markup.split('Quick practice')[1]
