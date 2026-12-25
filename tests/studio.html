@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- Open /tests/studio.html on the Vite dev server. No camera access required. -->
+<title>YOGAI studio browser checks</title>
+<pre>Running…</pre>
+<iframe allow="camera 'none'"></iframe>
+<script type="module">
+  import { breath, languages } from '/src/catalog.ts'
+
+  const frame = document.querySelector('iframe')
+  const output = document.querySelector('pre')
+  const find = selector => frame.contentDocument.querySelector(selector)
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+  async function until(condition, message) {
+    for (let i = 0; i < 100; i++) {
+      if (condition()) return
+      await wait(50)
+    }
+    throw Error(message)
+  }
+  function fits() {
+    const root = frame.contentDocument.documentElement
+    return root.scrollHeight === root.clientHeight &&
+      root.scrollWidth === root.clientWidth &&
+      find('.controls').getBoundingClientRect().bottom <= root.clientHeight
+  }
+
+  async function check(width, height) {
+    frame.width = width
+    frame.height = height
+    frame.src = '/?screen=session'
+    await new Promise(resolve => frame.onload = resolve)
+    await until(() => find('.placeholder button'), 'Missing camera placeholder')
+    const video = find('.guide video')
+    await until(() => video.poster && video.loop && !video.paused &&
+      video.readyState >= 2 && video.currentTime > 0, 'Guide did not autoplay')
+    const select = find('select')
+    for (const [code, name] of Object.entries(languages)) {
+      select.value = code
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+      await until(() => find('.lang span').textContent === name &&
+        (find('.caption small')?.textContent ?? '') === breath[code][1] &&
+        fits(), 'Caption or layout failed for ' + code)
+    }
+    find('.placeholder button').click()
+    await until(() => find('.cal .camstatus')?.textContent === 'Camera unavailable' &&
+      fits(), 'Calibration fallback failed')
+    find('.cal .primary').click()
+    await until(() => find('.placeholder') && fits(), 'Demo did not resume')
+  }
+
+  try {
+    await check(1280, 800)
+    await check(390, 844)
+    output.textContent = 'Passed desktop and mobile studio checks'
+  } catch (error) {
+    output.textContent = String(error)
+    throw error
+  }
+</script>

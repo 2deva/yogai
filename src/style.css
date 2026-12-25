@@ -1,0 +1,1636 @@
+@import 'tailwindcss' source(none);
+@source "./";
+:root {
+  --ink: #1f1915;
+  --terra: #c85a32;
+  --sage: #4f775c;
+  --line: #1f191519;
+  --paper: #faf6f0;
+  --serif: Fraunces, Georgia, serif;
+  font:
+    15px Inter,
+    Arial,
+    sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+button,
+label,
+select {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+button:focus-visible,
+.pill:focus-within {
+  outline: 3px solid var(--terra);
+  outline-offset: 3px;
+}
+header {
+  border-bottom: 1px solid var(--line);
+}
+nav,
+main {
+  width: min(1180px, 91%);
+  margin: auto;
+}
+nav,
+.actions,
+.pill,
+.brand,
+.meta,
+.bottom,
+.controls,
+.caption,
+.health,
+.strip,
+.stats {
+  display: flex;
+  align-items: center;
+}
+nav,
+.bottom {
+  justify-content: space-between;
+}
+nav {
+  height: 74px;
+}
+.brand {
+  font: 500 27px var(--serif);
+  letter-spacing: 0.045em;
+  gap: 9px;
+}
+.brand svg,
+em {
+  color: var(--terra);
+}
+.actions {
+  gap: 14px;
+}
+.pill {
+  position: relative;
+  border-radius: 50px;
+  gap: 9px;
+  padding: 0 18px;
+  height: 41px;
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid #33201129;
+  white-space: nowrap;
+  justify-content: center;
+}
+.pill svg,
+.controls svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+.lang svg:last-of-type {
+  width: 15px;
+}
+select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+.primary {
+  background: var(--terra);
+  color: white;
+  border: 0;
+}
+.primary:hover {
+  background: #ad4724;
+}
+.hero {
+  height: 212px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  isolation: isolate;
+  margin-bottom: 14px;
+}
+.landscape {
+  position: absolute;
+  right: -4.94%;
+  height: 99%;
+  max-width: 70%;
+  z-index: -1;
+  mask-image:
+    linear-gradient(to top, transparent 0%, black 26%),
+    linear-gradient(to left, transparent, black 12%);
+  mask-composite: intersect;
+}
+h1,
+h2,
+h3 {
+  font: 400 1em/1.1 var(--serif);
+  letter-spacing: -0.035em;
+}
+h1 {
+  font-size: clamp(48px, 5.3vw, 78px);
+}
+.hero p,
+.studio > p {
+  margin-top: 13px;
+  color: #6f635b;
+  font-size: 17px;
+  line-height: 1.5;
+}
+h2 {
+  font-size: 32px;
+  margin-bottom: 20px;
+}
+.flows,
+.poses {
+  display: grid;
+  gap: 20px;
+}
+.flows {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.flow,
+.poses button {
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+  border-radius: 22px;
+  transition:
+    transform 0.25s,
+    box-shadow 0.25s;
+  border: 1px solid #5534100e;
+}
+.flow {
+  padding: 23px 25px 21px;
+  background: linear-gradient(112deg, var(--wash), var(--deep));
+  isolation: isolate;
+}
+.tone0 {
+  --wash: #fce7d6;
+  --deep: #f6d5bc;
+  --color: #bf5528;
+}
+.tone1 {
+  --wash: #e7eddf;
+  --deep: #d6e3cf;
+  --color: #4f775c;
+}
+.tone2 {
+  --wash: #f7ead3;
+  --deep: #efdfbb;
+  --color: #a3712d;
+}
+.flowIcon {
+  display: block;
+  color: var(--color);
+  height: 31px;
+}
+.flowIcon svg {
+  width: 29px;
+  height: 29px;
+  stroke-width: 1.6;
+}
+.branch {
+  position: absolute;
+  width: 44%;
+  right: 0;
+  top: -12%;
+  color: var(--color);
+  opacity: 0.32;
+  z-index: -1;
+}
+.tone1 .branch {
+  right: -4%;
+  top: -7%;
+}
+.flow h3 {
+  font-size: clamp(22px, 2vw, 29px);
+  margin: 13px 0 11px;
+  letter-spacing: -0.04em;
+}
+.meta {
+  gap: 7px;
+  color: #574e44;
+  font-size: 13px;
+}
+.meta svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.7;
+}
+.meta i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  margin: 0 3px;
+}
+.bottom {
+  margin-top: 25px;
+}
+.strip img,
+.strip b {
+  width: 42px;
+  height: 42px;
+  border: 2px solid var(--wash);
+  border-radius: 50%;
+  margin-left: -9px;
+  background: var(--paper);
+}
+.strip img:first-child {
+  margin-left: 0;
+}
+.strip b,
+.play,
+.poster span,
+.hold-ring,
+.hold-ring > div {
+  display: grid;
+  place-items: center;
+}
+.strip b {
+  font-size: 12px;
+  font-weight: 500;
+}
+.play {
+  color: white;
+  background: var(--color);
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  padding-left: 2px;
+}
+.quick {
+  margin-top: 42px;
+}
+h2 small {
+  font:
+    400 14px Inter,
+    Arial,
+    sans-serif;
+  color: #796f64;
+  letter-spacing: 0;
+  vertical-align: middle;
+  display: inline-block;
+  margin-left: 11px;
+  border-left: 1px solid #d6ccc1;
+  padding-left: 14px;
+}
+.poses {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 20px;
+}
+.poses button {
+  background: #fffcf8;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 3px 10px #40221405;
+}
+.poster {
+  position: relative;
+}
+.poster img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.poster span {
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #fffaf0d9;
+}
+.details {
+  padding: 15px 16px 17px;
+}
+.details strong {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.details p,
+.health p {
+  font-size: 13px;
+  color: #73675b;
+  margin-top: 5px;
+  line-height: 1.45;
+}
+.health {
+  gap: 18px;
+  border-radius: 20px;
+  background: #f3ece2;
+  margin: 36px 0 62px;
+  padding: 26px;
+}
+.health > svg {
+  color: var(--sage);
+  flex-shrink: 0;
+}
+.health h3 {
+  font-size: 23px;
+}
+.health label {
+  margin-left: auto;
+  background: var(--paper);
+}
+@media (hover: hover) {
+  .flow:hover,
+  .poses button:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 22px #48230c10;
+  }
+}
+header:has(+ main .studio) nav {
+  height: 62px;
+}
+.studio {
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  height: calc(100dvh - 63px);
+  max-height: 925px;
+  padding: 18px 0 12px;
+}
+.studio .eyebrow {
+  margin-bottom: 5px;
+}
+.recap {
+  text-align: center;
+  padding: 30px 0;
+}
+.studio h1,
+.recap h1 {
+  font-size: clamp(36px, 4vw, 58px);
+}
+.eyebrow,
+.metrics small,
+.stats small {
+  font:
+    600 11px Inter,
+    Arial,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: var(--sage);
+  margin-bottom: 10px;
+}
+.studio > p {
+  margin-top: 5px;
+}
+.stage,
+.caption,
+.recap,
+.controls {
+  max-width: 940px;
+  margin: 14px auto 0;
+  width: 100%;
+  flex-shrink: 0;
+}
+.stage {
+  flex: 1 0 300px;
+  max-width: 1120px;
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+}
+.camera,
+.guide,
+.metrics {
+  border-radius: 24px;
+  overflow: hidden;
+  position: relative;
+}
+.camera {
+  flex: 1;
+  background: #302a25;
+}
+.placeholder {
+  background: radial-gradient(ellipse at top, #49382e, #2b211c);
+  color: #ebdcd0;
+  font-size: 14px;
+}
+.placeholder,
+.camstatus {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.placeholder button,
+.camstatus button {
+  border: 1px solid #fff5;
+  background: #ffffff12;
+  color: white;
+  border-radius: 24px;
+  padding: 8px 16px;
+}
+.placeholder button:hover,
+.camstatus button:hover {
+  background: #ffffff24;
+}
+.cal .camera {
+  max-width: 760px;
+  max-height: 580px;
+}
+.camstatus {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #201710c9;
+  color: white;
+  padding: 12px 21px;
+  border-radius: 20px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.guide {
+  width: 33%;
+  background: #f3ece2;
+}
+.guide video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  position: absolute;
+  inset: 0;
+}
+.metrics {
+  background: #f3ece2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 34px;
+  width: 20%;
+  padding: 20px;
+}
+.hold-ring {
+  width: min(145px, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.hold-ring > div {
+  width: 90%;
+  height: 90%;
+  border-radius: 50%;
+  background: #f3ece2;
+  align-content: center;
+  font: 40px var(--serif);
+}
+.metrics strong {
+  font: 38px var(--serif);
+  color: var(--sage);
+}
+.metrics small,
+.stats small {
+  display: block;
+  margin: 6px 0 0;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #73675b;
+}
+.caption {
+  background: #fffaf4;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 10px 20px;
+  gap: 22px;
+  text-align: left;
+  font-size: 17px;
+  max-width: 760px;
+  line-height: 1.5;
+}
+.caption > div {
+  max-height: 12dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.caption small {
+  display: block;
+  font-size: 0.92em;
+  margin-top: 2px;
+  color: #78675b;
+}
+.orb {
+  color: var(--terra);
+  font-size: 12px;
+  text-align: center;
+  min-width: 66px;
+}
+.orb svg {
+  margin: 0 auto 5px;
+  color: white;
+  background: var(--terra);
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px #c85a3216;
+}
+.controls {
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.controls button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  padding: 12px;
+}
+.controls button:last-child:not(.primary) {
+  color: #b54521;
+}
+.recap {
+  border: 1px solid var(--line);
+  background: linear-gradient(#f6e3d2, #fffcf6);
+  border-radius: 28px;
+  margin: 8vh auto;
+  padding: 60px 20px;
+  max-width: 780px;
+}
+.recap-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.recap .brand {
+  justify-content: center;
+  margin: auto;
+}
+.recap p {
+  margin: 12px 0 36px;
+  color: #78675b;
+}
+.stats {
+  justify-content: space-evenly;
+  margin: 38px 0;
+  font: 34px var(--serif);
+}
+@media (max-width: 1000px) {
+  .flow {
+    padding: 18px 16px;
+  }
+  .flows,
+  .poses {
+    gap: 12px;
+  }
+  .strip img,
+  .strip b {
+    width: 34px;
+    height: 34px;
+  }
+  .play {
+    width: 36px;
+    height: 36px;
+  }
+  .poses {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .hero {
+    height: 175px;
+  }
+  .landscape {
+    max-width: 58%;
+  }
+  .details {
+    padding: 12px;
+  }
+  .flow h3 {
+    font-size: 21px;
+  }
+}
+@media (max-width: 760px) {
+  nav {
+    height: 65px;
+  }
+  .brand {
+    font-size: 20px;
+    gap: 4px;
+  }
+  .brand svg {
+    width: 29px;
+  }
+  .pill {
+    padding: 0 11px;
+    font-size: 12px;
+    height: 36px;
+    gap: 6px;
+  }
+  .actions {
+    gap: 6px;
+  }
+  .actions .primary svg {
+    display: none;
+  }
+  .lang svg {
+    width: 14px;
+  }
+  .lang svg:last-of-type {
+    width: 12px;
+  }
+  .hero {
+    height: 180px;
+    align-items: start;
+    padding-top: 33px;
+    margin-bottom: 0;
+  }
+  .hero p {
+    font-size: 14px;
+    max-width: 225px;
+    margin-top: 8px;
+  }
+  .landscape {
+    max-width: 72%;
+    height: auto;
+    bottom: 6px;
+    right: -4.9%;
+  }
+  h2 {
+    font-size: 27px;
+    margin-bottom: 15px;
+  }
+  .flows {
+    grid-template-columns: 1fr;
+  }
+  .flow {
+    padding: 17px 20px;
+    border-radius: 18px;
+  }
+  .flowIcon {
+    position: absolute;
+    right: 24px;
+    top: 18px;
+  }
+  .flow h3 {
+    margin: 0 0 8px;
+    font-size: 24px;
+  }
+  .meta {
+    font-size: 12px;
+  }
+  .bottom {
+    margin-top: 15px;
+  }
+  .branch {
+    width: 35%;
+    right: 10%;
+  }
+  .tone1 .branch {
+    right: 10%;
+  }
+  .strip img,
+  .strip b {
+    width: 37px;
+    height: 37px;
+  }
+  .quick {
+    margin-top: 30px;
+  }
+  .poses {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .details strong {
+    font-size: 14px;
+  }
+  .details p {
+    font-size: 12px;
+  }
+  .health {
+    flex-wrap: wrap;
+    padding: 20px;
+    gap: 12px;
+  }
+  .health label {
+    margin-left: 0;
+  }
+  .lang span {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .stage {
+    display: grid;
+    grid-template-columns: 47% 1fr;
+    grid-template-rows: 1fr min(21dvh, 46vw);
+    flex-basis: 340px;
+    gap: 10px;
+  }
+  .camera {
+    grid-column: 1 / -1;
+  }
+  .cal .stage {
+    grid-template-rows: 1fr;
+  }
+  .guide,
+  .metrics {
+    width: 100%;
+  }
+  .metrics {
+    padding: 6px;
+    gap: 8px;
+  }
+  .hold-ring {
+    width: 76px;
+    flex-shrink: 0;
+  }
+  .hold-ring > div,
+  .metrics strong {
+    font-size: 24px;
+  }
+  .metrics small {
+    font-size: 9px;
+  }
+  .caption {
+    font-size: 14px;
+    padding: 12px;
+    gap: 12px;
+  }
+  .controls {
+    gap: 3px;
+    justify-content: space-evenly;
+  }
+  .controls button {
+    flex-direction: column;
+    font-size: 12px;
+    padding: 7px;
+  }
+  .controls .pill {
+    flex-direction: row;
+    padding: 0 14px;
+  }
+  .stats {
+    font-size: 24px;
+    gap: 10px;
+  }
+  .stats small {
+    font-size: 9px;
+  }
+  .studio {
+    padding: 12px 0 8px;
+  }
+  .stage,
+  .caption,
+  .controls {
+    margin: 10px auto 0;
+  }
+}
+@media (max-width: 390px) {
+  .actions .lang svg:first-child {
+    display: none;
+  }
+  .pill {
+    padding: 0 8px;
+  }
+  .flow h3 {
+    font-size: 22px;
+  }
+  .brand {
+    font-size: 18px;
+  }
+  .metrics {
+    gap: 7px;
+  }
+  .hold-ring {
+    width: 63px;
+  }
+}
+.comfort { display:inline-block; background:#e3ebdf; color:#46604a; border-radius:1em; padding:2px 8px; margin:2px; font-size:12px; }
+
+/* ===== Practice stage layout (laptop + mobile) ===== */
+.studio .stage {
+  position: relative;
+}
+.cue-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 4;
+  max-width: min(92%, 760px);
+  padding: 12px 26px;
+  border-radius: 999px;
+  background: #fffaf2ee;
+  border: 1px solid #c85a3233;
+  box-shadow: 0 8px 26px #2b1a0e24;
+  color: var(--ink);
+  font: 500 clamp(20px, 2.1vw, 30px) var(--serif);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-align: center;
+  pointer-events: none;
+}
+.framing-pill {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: #201710b8;
+  color: #fff8ef;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  backdrop-filter: blur(6px);
+}
+.framing-pill i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #cdbfb1;
+}
+.framing-pill.full i {
+  background: #98dbac;
+}
+.framing-pill.upper {
+  background: #c85a32d9;
+}
+.framing-pill.upper i {
+  background: #ffe1c9;
+}
+.swap {
+  display: none;
+}
+/* Voice coach bar */
+.voicebar {
+  align-items: center;
+}
+.voicebar .orb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 84px;
+}
+.orb-core {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--terra);
+  color: white;
+  box-shadow: 0 0 0 6px #c85a3216;
+  transition: box-shadow 0.3s;
+}
+.orb-core svg {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: white;
+}
+.orb-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--terra);
+  white-space: nowrap;
+}
+.orb[data-state='Listening'] .orb-core {
+  background: var(--sage);
+  animation: orb-listen 1.8s ease-in-out infinite;
+}
+.orb[data-state='Listening'] .orb-label {
+  color: var(--sage);
+}
+.orb[data-state='Thinking'] .orb-core {
+  background: #b8862f;
+  animation: orb-think 1.1s ease-in-out infinite;
+}
+.orb[data-state='Thinking'] .orb-label {
+  color: #9a6f22;
+}
+.orb[data-state='Coaching'] .orb-core {
+  animation: orb-speak 0.9s ease-in-out infinite;
+}
+.orb[data-state='Gesture-Barge-In'] .orb-core {
+  background: var(--sage);
+}
+@keyframes orb-listen {
+  50% {
+    box-shadow: 0 0 0 13px #4f775c26;
+  }
+}
+@keyframes orb-think {
+  50% {
+    transform: scale(0.92);
+    opacity: 0.8;
+  }
+}
+@keyframes orb-speak {
+  50% {
+    box-shadow: 0 0 0 12px #c85a3230;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb-core {
+    animation: none !important;
+  }
+}
+.voice-text {
+  flex: 1;
+  min-width: 0;
+}
+.voice-text .heard {
+  display: block;
+  font-size: 0.82em;
+  color: #8a7a6c;
+  margin: 0 0 2px;
+}
+.voice-text .heard b {
+  color: var(--sage);
+  font-weight: 600;
+}
+.voice-text .coach-line {
+  display: block;
+  font-size: 1.05em;
+}
+
+/* Laptop / landscape: calm two-column studio, tall 4:3 panels */
+@media (min-width: 761px) and (orientation: landscape) {
+  header:has(+ main .studio) nav {
+    height: 54px;
+  }
+  .studio {
+    height: calc(100dvh - 55px);
+    padding: 10px 0 10px;
+  }
+  .studio h1 {
+    font-size: clamp(28px, 3vw, 42px);
+  }
+  .studio .eyebrow {
+    margin-bottom: 2px;
+  }
+  .studio > p {
+    margin-top: 2px;
+    font-size: 14px;
+  }
+  .studio .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 168px;
+    max-width: 1240px;
+    gap: 14px;
+    margin-top: 10px;
+    min-height: 0;
+    flex: 1 1 auto;
+  }
+  .studio .camera,
+  .studio .guide {
+    width: auto;
+    aspect-ratio: 4 / 3;
+    height: 100%;
+    max-height: 100%;
+    justify-self: center;
+    max-width: 100%;
+  }
+  .studio .camera {
+    order: 1;
+  }
+  .studio .guide {
+    order: 2;
+  }
+  .studio .metrics {
+    order: 3;
+    width: auto;
+    gap: 22px;
+  }
+  .studio .metrics .hold-ring {
+    width: 128px;
+  }
+  .studio .metrics strong {
+    font-size: 52px;
+  }
+  .studio .metrics small {
+    font-size: 11px;
+  }
+  .studio.cal .stage {
+    display: flex;
+  }
+  .studio .caption {
+    margin-top: 10px;
+    max-width: 980px;
+    font-size: 18px;
+  }
+  .studio .controls {
+    margin-top: 6px;
+  }
+  .studio .controls button {
+    padding: 8px 12px;
+  }
+}
+
+/* Mobile / portrait: zero-scroll stage, big camera, floating 3D guide card */
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1000px) {
+  body:has(.studio) {
+    overflow: hidden;
+  }
+  header:has(+ main .studio) nav {
+    height: 50px;
+  }
+  .studio {
+    height: calc(100dvh - 51px);
+    max-height: none;
+    padding: 6px 0 max(6px, env(safe-area-inset-bottom));
+  }
+  .studio .eyebrow {
+    font-size: 10px;
+    margin-bottom: 0;
+  }
+  .studio h1 {
+    font-size: 24px;
+    line-height: 1.1;
+  }
+  .studio > p {
+    font-size: 12px;
+    margin-top: 1px;
+  }
+  .studio .stage {
+    position: relative;
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 6px;
+  }
+  .studio .camera {
+    position: absolute;
+    inset: 0;
+    border-radius: 22px;
+  }
+  .studio .guide {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 31%;
+    max-width: 140px;
+    aspect-ratio: 3 / 4;
+    z-index: 3;
+    border-radius: 16px;
+    border: 2px solid #fffaf4;
+    box-shadow: 0 6px 18px #1f140c40;
+  }
+  .studio .stage.swapped .camera {
+    inset: auto;
+    top: 10px;
+    right: 10px;
+    width: 31%;
+    max-width: 140px;
+    aspect-ratio: 3 / 4;
+    z-index: 3;
+    border-radius: 16px;
+    border: 2px solid #fffaf4;
+    box-shadow: 0 6px 18px #1f140c40;
+  }
+  .studio .stage.swapped .guide {
+    inset: 0;
+    top: 0;
+    right: 0;
+    width: auto;
+    max-width: none;
+    aspect-ratio: auto;
+    border: 0;
+    border-radius: 22px;
+    z-index: 1;
+  }
+  .studio .stage.swapped .framing-pill {
+    display: none;
+  }
+  .swap {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 5;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #fffaf4e6;
+    color: var(--terra);
+    box-shadow: 0 4px 12px #1f140c33;
+  }
+  .swap svg {
+    width: 18px;
+    height: 18px;
+  }
+  .framing-pill {
+    top: 56px;
+    bottom: auto;
+    left: 10px;
+    max-width: 60%;
+    font-size: 11.5px;
+    padding: 5px 10px;
+  }
+  .studio .metrics {
+    position: absolute;
+    right: 10px;
+    bottom: 64px;
+    z-index: 3;
+    width: auto;
+    flex-direction: row;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 16px;
+    background: #fffaf4e0;
+  }
+  .studio .metrics .hold-ring {
+    width: 46px;
+  }
+  .studio .metrics .hold-ring > div {
+    font-size: 15px;
+  }
+  .studio .metrics .hold-ring small {
+    display: none;
+  }
+  .studio .metrics strong {
+    font-size: 22px;
+  }
+  .studio .metrics small {
+    font-size: 8px;
+    margin-top: 0;
+  }
+  .cue-banner {
+    bottom: 10px;
+    padding: 9px 18px;
+    font-size: clamp(18px, 5.2vw, 23px);
+    max-width: 94%;
+    white-space: normal;
+  }
+  .studio .caption {
+    margin-top: 8px;
+    padding: 8px 12px;
+    gap: 10px;
+    font-size: 14px;
+    border-radius: 18px;
+  }
+  .voicebar .orb {
+    min-width: 70px;
+  }
+  .orb-core {
+    width: 44px;
+    height: 44px;
+  }
+  .studio .controls {
+    margin-top: 4px;
+  }
+  .studio .controls button {
+    padding: 6px;
+    min-width: 64px;
+  }
+  .studio.cal .stage {
+    display: block;
+  }
+}
+
+/* Framing pill stays on the camera during calibration; mobile cue clears the metrics chip */
+.studio.cal .framing-pill {
+  top: 14px;
+  bottom: auto;
+  left: 14px;
+}
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1000px) {
+  .studio.cal .camera {
+    max-height: none;
+  }
+  .studio .metrics {
+    bottom: auto;
+    top: 10px;
+    right: 10px;
+  }
+  .studio .guide {
+    top: auto;
+    bottom: 118px;
+  }
+  .studio .stage.swapped .camera {
+    top: auto;
+    bottom: 118px;
+  }
+  .studio .cue-banner {
+    max-width: 72%;
+    left: 8px;
+    transform: none;
+    text-align: left;
+    border-radius: 20px;
+  }
+  .studio .stage.swapped .cue-banner {
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 92%;
+    text-align: center;
+  }
+}
+
+/* Demo mode on phones: the 3D guide is the hero, so let it fill the stage */
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1000px) {
+  .studio .stage:has(.placeholder) .guide {
+    inset: 0;
+    width: auto;
+    max-width: none;
+    aspect-ratio: auto;
+    border: 0;
+    border-radius: 22px;
+    box-shadow: none;
+    z-index: 1;
+  }
+  .studio .stage:has(.placeholder) .camera {
+    inset: auto;
+    top: 10px;
+    left: 10px;
+    width: 34%;
+    max-width: 140px;
+    aspect-ratio: 4 / 3;
+    z-index: 3;
+    border-radius: 16px;
+    border: 2px solid #fffaf455;
+  }
+  .studio .stage:has(.placeholder) .placeholder {
+    font-size: 0;
+    gap: 6px;
+  }
+  .studio .stage:has(.placeholder) .placeholder button {
+    font-size: 11px;
+    padding: 5px 9px;
+  }
+  .studio .stage:has(.placeholder) .placeholder svg {
+    width: 20px;
+  }
+  .studio .stage:has(.placeholder) .cue-banner {
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 92%;
+    text-align: center;
+  }
+}
+
+/* ===== Edge-to-edge 3D guide and aspect-locked camera ===== */
+/* The 3D guide video (720x720) becomes its own square card, centred in its
+   grid slot, so it always fills edge to edge with rounded corners and no bars. */
+.studio .guide {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+  border-radius: 0;
+}
+.studio .guide video {
+  position: relative;
+  inset: auto;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: cover;
+  border-radius: 24px;
+  background: #c3aa91;
+}
+/* Live camera: outer .camera is only a layout slot; the visible card is
+   .camframe, sized to the real stream aspect ratio (contain-fit inside the slot). */
+.studio .camera:not(.placeholder) {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  overflow: visible;
+  border-radius: 0;
+}
+.camframe {
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--cam-ar, 1.3333)));
+  height: min(100cqh, calc(100cqw / var(--cam-ar, 1.3333)));
+  border-radius: 24px;
+  overflow: hidden;
+  background: #302a25;
+}
+.cammirror {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(-1);
+}
+.camvideo,
+.camcanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.camvideo {
+  object-fit: contain;
+}
+/* Posture cue lives in its own strip below the stage: never over the camera or guide. */
+.cue-strip {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  max-width: 1120px;
+  margin: 10px auto 0;
+  min-height: 0;
+}
+.cue-strip .cue-banner {
+  position: static;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  max-width: 100%;
+  padding: 2px 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font: 500 clamp(22px, 2.3vw, 32px) var(--serif);
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+}
+.studio .cue-strip + .caption {
+  margin-top: 8px;
+}
+
+@media (min-width: 761px) and (orientation: landscape) {
+  .studio .camera.placeholder {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1000px) {
+  .studio .guide video {
+    border-radius: 16px;
+  }
+  .studio .stage.swapped .guide video,
+  .studio .stage:has(.placeholder) .guide video {
+    border-radius: 22px;
+  }
+  .studio .stage.swapped .camera:not(.placeholder) {
+    border: 0;
+    box-shadow: none;
+  }
+  .camframe {
+    border-radius: 22px;
+  }
+  .studio .stage.swapped .camframe {
+    border-radius: 14px;
+    border: 2px solid #fffaf4;
+    box-shadow: 0 6px 18px #1f140c40;
+  }
+  .cue-strip {
+    margin-top: 6px;
+  }
+  .cue-strip .cue-banner {
+    font-size: clamp(19px, 5.4vw, 24px);
+    padding: 0 6px;
+  }
+  .studio .cue-strip + .caption {
+    margin-top: 6px;
+  }
+}
+/* Framing pill + camera status sit on the aspect-locked camera card */
+.camframe .framing-pill {
+  top: 14px;
+  left: 14px;
+  bottom: auto;
+}
+.camframe .camstatus {
+  z-index: 4;
+}
+.studio .stage.swapped .camframe .framing-pill {
+  display: none;
+}
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1000px) {
+  .camframe .framing-pill {
+    top: 12px;
+    left: 12px;
+    max-width: 70%;
+  }
+  .studio .stage.swapped .camframe .camstatus {
+    font-size: 0;
+  }
+}
+/* Demo-mode camera-off card matches the square 3D guide card on desktop */
+@media (min-width: 761px) and (orientation: landscape) {
+  .studio .stage {
+    container-type: size;
+  }
+  .studio .camera.placeholder {
+    display: grid;
+    place-items: center;
+    background: transparent;
+    aspect-ratio: auto;
+    overflow: visible;
+  }
+  .studio .placeholder-card {
+    /* Column width = (stage - metrics column - 2 gaps) / 2 */
+    --stage-col: calc((100cqw - 168px - 28px) / 2);
+    width: min(var(--stage-col), 100cqh);
+    height: min(var(--stage-col), 100cqh);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: radial-gradient(ellipse at top, #49382e, #2b211c);
+  }
+}
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1000px) {
+  .studio .placeholder-card {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+}
+.studio .placeholder-card {
+  border-radius: 24px;
+}
+
+/* ===== Unified voice + cue bar, cards hug media on desktop, mobile camera fills stage ===== */
+.studio .voicebar .voice-text .coach-line.is-cue,
+.studio .voicebar .voice-text .coach-line.is-reply {
+  font: 500 clamp(18px, 1.8vw, 22px) var(--serif);
+  line-height: 1.25;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.studio .caption.voicebar {
+  display: flex;
+  align-items: center;
+}
+
+@media (min-width: 761px) and (orientation: landscape) {
+  .studio .stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+  }
+  .studio .camera:not(.placeholder),
+  .studio .guide,
+  .studio .camera.placeholder {
+    height: var(--card-h, 100%);
+    max-height: 100%;
+    aspect-ratio: auto;
+    flex: 0 0 auto;
+    align-self: center;
+  }
+  .studio .camera:not(.placeholder) {
+    width: calc(var(--card-h, 100%) * var(--cam-ar, 1.3333));
+    max-width: 100%;
+  }
+  .studio .guide {
+    width: var(--card-h, 100%);
+    max-width: 100%;
+  }
+  .studio .guide video {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: cover;
+  }
+  .studio .camera:not(.placeholder) .camframe {
+    width: 100%;
+    height: 100%;
+  }
+  .studio .metrics {
+    height: var(--card-h, 100%);
+    align-self: center;
+    flex: 0 0 168px;
+  }
+  .studio .camera.placeholder {
+    width: var(--card-h, 100%);
+    display: grid;
+    place-items: stretch;
+  }
+  .studio .placeholder-card {
+    width: var(--card-h, 100%);
+    height: var(--card-h, 100%);
+    max-width: 100%;
+    max-height: 100%;
+  }
+  .studio.cal .stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .studio.cal .camera:not(.placeholder) {
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    aspect-ratio: var(--cam-ar, 1.3333);
+  }
+}
+
+.camvideo {
+  object-fit: cover;
+}
+
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1000px) {
+  .studio .camera:not(.placeholder) {
+    inset: 0;
+  }
+  .studio .camera:not(.placeholder) .camframe,
+  .studio .stage .camframe {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+  }
+  .studio .guide {
+    aspect-ratio: 1 / 1;
+    height: auto;
+  }
+  .studio .guide video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .studio .stage.swapped .guide {
+    inset: 0;
+    aspect-ratio: auto;
+  }
+  .studio .stage.swapped .guide video {
+    width: min(100cqw, 100cqh);
+    height: min(100cqw, 100cqh);
+  }
+  .studio .voicebar .voice-text .coach-line.is-cue,
+  .studio .voicebar .voice-text .coach-line.is-reply {
+    font-size: clamp(18px, 4.8vw, 21px);
+  }
+}
+
+/* ===== Guided vs dialogue states inside the unified voice bar ===== */
+.studio .caption.voicebar {
+  transition:
+    background-color 0.35s ease,
+    border-color 0.35s ease,
+    box-shadow 0.35s ease;
+  border: 1px solid #eadfce;
+  background: #fbf6ee;
+}
+.studio .caption.voicebar.voice-bar--dialogue {
+  background: #fbeee6;
+  border-color: #e3b39c;
+  box-shadow: 0 0 0 3px #c85a3214;
+}
+.studio .voicebar .voice-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-height: 52px;
+}
+.studio .voicebar .mode-pill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font: 600 11px/1.5 system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin: 0;
+}
+.studio .voicebar .phase-pill {
+  background: #efe4d4;
+  color: #7a5a3c;
+}
+.studio .voicebar .phase-pill.phase-hold {
+  background: #e3ecdf;
+  color: #3f6a4c;
+}
+.studio .voicebar .phase-pill.phase-release {
+  background: #f1e3ea;
+  color: #7d4a63;
+}
+.studio .voicebar .dialogue-pill {
+  background: #f3d9cb;
+  color: #a4472a;
+}
+.studio .voicebar .voice-text .heard {
+  margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio .caption.voicebar {
+    transition: none;
+  }
+}
