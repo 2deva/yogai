@@ -91,7 +91,6 @@ export function cameraFrame(raw: Point[], w: number, h: number, W: number, H: nu
 export function Camera(props: {
   exit: AbortSignal
   camera?: Promise<MediaStream | null>
-  inTurn?: boolean
   calibrate: boolean
   ready: () => void
   barge: () => void
@@ -138,6 +137,8 @@ export function Camera(props: {
       release()
       latest.current.framing?.('none')
       latest.current.feedback(undefined)
+      if (!latest.current.calibrate)
+        session.setState(current => tick(current, performance.now(), null))
       setStatus('Camera unavailable')
       setError(true)
     }
@@ -248,8 +249,8 @@ export function Camera(props: {
         } else if (!s.paused) {
           if (gesture(framing === 'none' ? [] : points, now)) latest.current.barge()
           latest.current.feedback(result)
-          if (!latest.current.inTurn)
-            session.setState(tick(s, now, result.score, result.partial))
+          // A barge-in may have locked the clock during this very frame.
+          session.setState(current => tick(current, now, result.score, result.partial))
         }
         ctx.clearRect(0, 0, W, H)
         ctx.lineWidth = 3

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { practicing, finishHold } from './sessionFixture'
 import { poses } from '../src/catalog'
 import {
   initial,
@@ -69,7 +70,7 @@ describe('1.5 s steady-drift debounce', () => {
 
 describe('4-beat coaching arc', () => {
   it('moves enter → align → hold → release and never nags once aligned', () => {
-    let s = initial([3]) // Warrior II, 25 s per side
+    let s = practicing([3]) // Warrior II, 25 s per side
     let now = 0
     s = tick(s, now, 60)
     expect(beat(s, { cue: 'Bend your front knee a little more', score: 60, steadyCue: null, cueKey: null }).phase).toBe('enter')
@@ -105,13 +106,15 @@ describe('4-beat coaching arc', () => {
     expect(release.text).toBe(poses[3].release)
   })
   it('advances a beginner who never reaches perfect alignment', () => {
-    let s = initial([0]) // Mountain, 20 s
-    const { s: end } = run(s, 0, 20500, 50)
+    let s = practicing([0]) // Mountain, 20 s
+    const { s: atZero, now } = run(s, 0, 20500, 50)
+    expect(atZero.lifecycle.phase).toBe('completing')
+    const end = finishHold(atZero, now)
     expect(end.index).toBe(1)
     expect(end.completed).toBe(1)
   })
   it('switches to a supportive hold instead of correcting forever', () => {
-    let s = initial([3]) // Warrior II, 25 s
+    let s = practicing([3]) // Warrior II, 25 s
     const { s: later } = run(s, 0, 13000, 50)
     const b = beat(later, { cue: 'Reach higher', score: 50, steadyCue: 'Reach higher', cueKey: 'reach_higher' })
     expect(b.phase).toBe('hold')

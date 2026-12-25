@@ -26,20 +26,17 @@ import { Lotus } from './Art'
 import { Home, trial } from './Home'
 import { Camera, requestCamera } from './Camera'
 import { useVoice } from './voice/useVoice'
+import { guideCaption, type Guide } from './voice/sessionGuide'
+import { InstructorVideo } from './InstructorVideo'
 import { requestPracticeMedia } from './practiceMedia'
 import { practiceHistory, type RecapSummary } from './practiceHistory'
 import { shouldFlipDemo } from './engine/mirrorMath'
 import {
   session,
   initial,
-  advance,
-  flip,
-  tickPreview,
-  switchedAutomatically,
+  canPractice,
+  hasNextSide,
   updatePlan,
-  repeat,
-  extendHold,
-  makeEasier,
   targetMs,
   remainingMs,
 } from './engine/sessionMachine'
@@ -47,7 +44,6 @@ import { alignmentLabel, legPoses, type Framing, type evaluatePose } from './eng
 import {
   beat as coachingBeat,
   freshDrift,
-  guidedLines,
   snapshot,
   trackDrift,
 } from './engine/coaching'
@@ -98,7 +94,6 @@ function Practice({
   useLayoutEffect(() => {
     session.setState(current => updatePlan(current, guardrails))
   }, [guardrails])
-  const previous = useRef(s)
   const stageRef = useRef<HTMLDivElement>(null)
   // Desktop: give the camera card and the square 3D guide one shared height so
   // each card hugs its media edge-to-edge, with no empty band above or below.
@@ -151,8 +146,7 @@ function Practice({
   // posture cue has persisted for 1.5 s.
   const drift = useRef(freshDrift())
   const driftSide = useRef('')
-  const [replays, setReplays] = useState(0)
-  const sideKey = [s.index, pose?.slug, s.side, replays].join('-')
+  const sideKey = [s.index, pose?.slug, s.side, s.lifecycle.entry].join('-')
   useLayoutEffect(() => setFeedback(undefined), [sideKey, guardrails])
   if (driftSide.current !== sideKey) {
     driftSide.current = sideKey
@@ -174,84 +168,30 @@ function Practice({
     demo,
     framing,
   })
-  const currentBeatRef = useRef(currentBeat)
-  currentBeatRef.current = currentBeat
-  const ending = useRef(false)
-  function end() {
-    if (ending.current) return
-    ending.current = true
-    void Promise.race([
-      voice.eventCue('session_complete'),
-      new Promise((resolve) => setTimeout(resolve, 1500)),
-    ]).finally(finish)
-  }
+  const guide: Guide = { beat: currentBeat, guardrails, language: code === 'unknown' ? 'en-IN' : code }
+  const caption = guideCaption(s, guide)
   const voice = useVoice(
     language,
-    pose?.name,
-    (action) => {
-      if (action === 'stop') end()
-      if (action === 'flip') session.setState(flip)
-      if (action === 'skip' || action === 'next') session.setState(advance)
-      if (action === 'pause' || action === 'resume')
-        session.setState({ paused: action === 'pause', last: null })
-      if (action === 'repeat') {
-        setReplays(count => count + 1)
-        session.setState(repeat)
-      }
-      if (action === 'hold longer') session.setState(extendHold)
-      if (action === 'easier') session.setState(makeEasier)
-    },
-    s.paused,
     {
+      ...guide,
       exit,
-      cue: feedback?.primaryCueKey ?? null,
-      score: feedback?.score ?? null,
-      guardrails,
       enabled: !cal,
-      demo,
-      partial: feedback?.partial,
-      side: sideKey,
-      locked: s.locked,
-      detected,
       onDetectedLanguage: setDetected,
-      guided: pose
-        ? {
-            beat: currentBeat,
-            snapshot: () =>
-              snapshot(session.getState(), currentBeatRef.current, {
-                cue: feedbackRef.current?.primaryCueKey ?? null,
-                score: feedbackRef.current?.score ?? null,
-                guardrails: preferences.getState().guardrails,
-                framing: demo ? 'preview' : framingRef.current,
-                partial: feedbackRef.current?.partial,
-                language: code,
-              }),
-            ...guidedLines(pose.slug, code, guardrails, s.side),
-          }
-        : undefined,
+      snapshot: spoken => snapshot(session.getState(), currentBeat, {
+        cue: feedbackRef.current?.primaryCueKey ?? null,
+        score: feedbackRef.current?.score ?? null,
+        guardrails: preferences.getState().guardrails,
+        framing: demo ? 'preview' : framingRef.current,
+        partial: feedbackRef.current?.partial,
+        language: spoken,
+      }),
     },
     context,
     microphone,
   )
-  // Don't leave a pose while a question is being captured or answered.
-  useLayoutEffect(() => {
-    session.setState({ last: null })
-  }, [voice.inTurn])
   useEffect(() => {
-    if (!pose) {
-      end()
-      return
-    }
-    const before = previous.current
-    previous.current = s
-    if (switchedAutomatically(before, s)) void voice.eventCue('switch_sides')
-    if (!demo || s.paused || voice.inTurn) return
-    const id = setInterval(
-      () => session.setState(current => tickPreview(current, performance.now())),
-      100,
-    )
-    return () => clearInterval(id)
-  }, [demo, s.paused, pose, s.index, s.side, voice.inTurn])
+    if (s.lifecycle.phase === 'done') finish()
+  }, [s.lifecycle.phase])
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (cal) return
@@ -275,7 +215,6 @@ function Practice({
     setCal(false)
   }
   const remaining = remainingMs(s)
-  const cue = currentBeat.text
   const closeUp = !demo && !cal && framing === 'upper'
   const legPose = legPoses.includes(pose.slug)
   const framingLabel = demo
@@ -299,11 +238,12 @@ function Practice({
   // Dialogue view while thinking, while a reply is showing, or while the
   // user is mid-question. Plain listening keeps the calm guided cue visible.
   const inDialogue =
+    s.inTurn ||
     voice.state === 'Thinking' ||
     !!voice.reply ||
     (voice.dialogue && !!voice.transcript && voice.state !== 'Listening')
   return (
-    <section className={'studio ' + (cal ? 'cal' : '')}>
+    <section className={'studio ' + (cal ? 'cal' : '')} data-phase={s.lifecycle.phase}>
       {cal ? (
         <>
           <h1>
@@ -367,6 +307,7 @@ function Practice({
               <button
                 className="pill"
                 onClick={() => {
+                  voice.interrupt()
                   setCamera(requestCamera(exit))
                   void voice.enableMic()
                   setNeedsAudioGesture(false)
@@ -383,7 +324,6 @@ function Practice({
           <Camera
             exit={exit}
             camera={camera}
-            inTurn={voice.inTurn}
             calibrate={cal}
             ready={() => {
               if (s.simulated)
@@ -411,23 +351,12 @@ function Practice({
         )}
         {!cal && (
           <div className="guide">
-            <video
+            <InstructorVideo
               key={sideKey}
-              autoPlay={!s.paused}
-              loop
-              muted
-              playsInline
-              poster={'/poses/' + pose.slug + '.jpg'}
-              src={'/poses/' + pose.slug + '.mp4'}
-              style={{
-                transform: shouldFlipDemo(pose, s.side) ? 'scaleX(-1)' : 'none',
-              }}
-              ref={(el) => {
-                if (el) {
-                  if (s.paused) el.pause()
-                  else if (el.paused) void el.play().catch(() => {})
-                }
-              }}
+              pose={pose}
+              side={s.side}
+              phase={s.lifecycle.phase}
+              paused={s.paused || s.inTurn}
             />
           </div>
         )}
@@ -455,7 +384,7 @@ function Practice({
             >
               <div>
                 {Math.ceil(remaining / 1000)}s
-                <small>{s.paused || (!demo && feedback?.score == null) ? 'Paused' : 'Hold'}</small>
+                <small>{canPractice(s) && (demo || feedback?.score != null) ? 'Hold' : 'Paused'}</small>
               </div>
             </div>
             {!demo && (
@@ -516,7 +445,7 @@ function Practice({
                 </small>
               ) : (
                 <small className={'mode-pill phase-pill phase-' + currentBeat.phase}>
-                  {currentBeat.pill}
+                  {caption.pill}
                 </small>
               )}
               {inDialogue && heard && (
@@ -534,7 +463,7 @@ function Practice({
                     : voice.state === 'Thinking'
                       ? 'Thinking…'
                       : heard || 'I’m listening. Ask me anything.'
-                  : cue}
+                  : caption.text}
               </span>
             </div>
           </div>
@@ -549,29 +478,23 @@ function Practice({
           {voice.message && <small className="voice-status" role="status">{voice.message}</small>}
           <div className="controls">
             <button
-              onClick={() =>
-                session.setState({ paused: !s.paused, last: null })
-              }
+              onClick={() => voice.manual(s.paused ? 'resume' : 'pause')}
             >
               {s.paused ? <Play /> : <Pause />}
               {s.paused ? 'Resume' : 'Pause'}
             </button>
             <button
-              disabled={
-                !pose.activeScreenSide ||
-                (s.practice?.[s.side === 'RIGHT' ? 'LEFT' : 'RIGHT'] ?? 0) >=
-                  targetMs(s, s.side === 'RIGHT' ? 'LEFT' : 'RIGHT')
-              }
-              onClick={() => session.setState(flip)}
+              disabled={!hasNextSide(s)}
+              onClick={() => voice.manual('flip')}
             >
               <FlipHorizontal2 />
               Flip side
             </button>
-            <button onClick={() => session.setState(advance(s))}>
+            <button onClick={() => voice.manual('next')}>
               <SkipForward />
               Next pose
             </button>
-            <button onClick={end}>
+            <button onClick={() => voice.manual('stop')}>
               <Square />
               End session
             </button>

@@ -20,6 +20,18 @@ export function practicePlan(ids: readonly number[], guardrails: readonly string
       : '',
   }
 }
+export type Lifecycle = {
+  phase: 'settling' | 'intro' | 'active' | 'completing' | 'transition' | 'done'
+  entry: number
+  since: number | null
+  playingUntil: number | null
+  frozenAt: number | null
+}
+
+// The first clock sample comes from the mounted stage, never from calibration.
+function arrival(): Lifecycle {
+  return { phase: 'settling', entry: 0, since: null, playingUntil: null, frozenAt: null }
+}
 export function initial(ids: readonly number[], simulated = false, guardrails: readonly string[] = []) {
   return {
     ...practicePlan(ids, guardrails),
@@ -40,7 +52,9 @@ export function initial(ids: readonly number[], simulated = false, guardrails: r
     total: 0,
     points: 0,
     samples: 0,
+    lifecycle: arrival(),
     paused: false,
+    inTurn: false,
     last: null as number | null,
     alignedAt: -Infinity,
     entered: null as number | null,
@@ -58,10 +72,21 @@ export function targetMs(s: State, side: Side = s.side): number {
 export function remainingMs(s: State): number {
   return Math.max(0, targetMs(s) - (s.practice?.[s.side] ?? 0))
 }
+export function canPractice(s: State) {
+  return s.lifecycle.phase === 'active' && !s.paused && !s.inTurn && s.index < s.ids.length
+}
+function newEntry(s: State): Lifecycle {
+  const { lifecycle: l } = s
+  // A manual change during arrival must not cut the initial silence short.
+  return l.phase === 'settling'
+    ? { ...l, entry: l.entry + 1 }
+    : { ...arrival(), phase: 'intro', entry: l.entry + 1 }
+}
 export function advance(s: State, done = false): State {
   return {
     ...s,
     index: s.index + 1,
+    lifecycle: s.index + 1 === s.ids.length ? { ...arrival(), phase: 'done' } : newEntry(s),
     side: 'RIGHT',
     held: zero(),
     practice: zero(),
@@ -74,15 +99,16 @@ export function advance(s: State, done = false): State {
     locked: false,
   }
 }
+export function hasNextSide(s: State) {
+  return !!poses[s.ids[s.index]]?.activeScreenSide &&
+    s.practice[opposite(s.side)] < targetMs(s, opposite(s.side))
+}
 export function flip(s: State): State {
-  if (
-    !poses[s.ids[s.index]]?.activeScreenSide ||
-    (s.practice?.[opposite(s.side)] ?? 0) >= targetMs(s, opposite(s.side))
-  )
-    return s
+  if (!hasNextSide(s)) return s
   return {
     ...s,
     side: opposite(s.side),
+    lifecycle: newEntry(s),
     easier: false,
     last: null,
     alignedAt: -Infinity,
@@ -95,6 +121,7 @@ export function repeat(s: State): State {
   return {
     ...s,
     held: { ...s.held, [s.side]: 0 },
+    lifecycle: newEntry(s),
     practice: { ...(s.practice ?? zero()), [s.side]: 0 },
     extra: { ...(s.extra ?? zero()), [s.side]: 0 },
     easier: false,
@@ -129,7 +156,7 @@ export function switchedAutomatically(before: State, after: State) {
 }
 
 export function tick(s: State, now: number, score: number | null, partial = false): State {
-  if (s.simulated || s.paused || s.index >= s.ids.length) return s
+  if (s.simulated || !canPractice(s)) return s
   // Drop the baseline as well, so returning to frame cannot credit the gap.
   if (score === null)
     return { ...s, last: null, alignedAt: -Infinity, entered: null, locked: false }
@@ -164,7 +191,7 @@ export function tick(s: State, now: number, score: number | null, partial = fals
 
 // The preview runs on its own clock and never submits an alignment sample.
 export function tickPreview(s: State, now: number): State {
-  if (!s.simulated || s.paused || s.index >= s.ids.length) return s
+  if (!s.simulated || !canPractice(s)) return s
   return progress(s, now, s.last === null ? 0 : Math.max(0, now - s.last))
 }
 
@@ -181,12 +208,12 @@ function progress(s: State, now: number, dt: number): State {
     last: now,
   }
   if (next.practice[s.side] < target) return next
-  if (
-    poses[s.ids[s.index]].activeScreenSide &&
-    next.practice[opposite(s.side)] < targetMs(next, opposite(s.side))
-  )
-    return flip(next)
-  return advance(next, true)
+  // Reaching zero is a barrier. Neither a camera frame nor the preview
+  // clock can choose the following side or pose.
+  return {
+    ...next, last: null,
+    lifecycle: { ...s.lifecycle, phase: 'completing', since: now, playingUntil: null },
+  }
 }
 export const session = createStore<State>(() => initial([0]))
 export function gestureDetector() {

@@ -1,4 +1,5 @@
 import type { Language } from '../catalog'
+import type { SessionClockContext } from '../engine/coaching'
 export type Reply = {
   language_code: Language
   speech_text: string
@@ -10,18 +11,22 @@ async function post<T>(
   path: string,
   data: FormData | object,
   fallback: T,
+  signal?: AbortSignal,
 ): Promise<Result<T>> {
+  signal?.throwIfAborted()
   try {
     const form = data instanceof FormData
+    const timeout = AbortSignal.timeout(30000)
     const res = await fetch('/api/' + path, {
       method: 'POST',
       headers: form ? {} : { 'Content-Type': 'application/json' },
       body: form ? data : JSON.stringify(data),
-      signal: AbortSignal.timeout(30000),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
     if (res.ok && res.headers.get('content-type')?.includes('application/json'))
       return await res.json()
   } catch {
+    signal?.throwIfAborted()
     /* Local practice remains available. */
   }
   return { ...fallback, offline: true }
@@ -39,14 +44,14 @@ export const vision = (file: File, language: Language) =>
     summary: '',
     disclaimer: '',
   })
-export const stt = (file: Blob, language: Language) =>
+export const stt = (file: Blob, language: Language, signal?: AbortSignal) =>
   post('stt', upload(file, language), {
     transcript: '',
     language_code: language,
-  })
+  }, signal)
 export type Turn = { role: 'user' | 'assistant'; content: string }
 // Live session snapshot sent with every coaching turn.
-export type CoachSession = Record<string, unknown>
+export type CoachSession = SessionClockContext
 export const coach = (
   text: string,
   language_code: Language,
@@ -58,6 +63,7 @@ export const coach = (
     session?: CoachSession
   },
   history: Turn[] = [],
+  signal?: AbortSignal,
 ) =>
   post<Reply>(
     'coach',
@@ -68,10 +74,12 @@ export const coach = (
       caption_text: 'Breathe slowly and move at your own pace.',
       action: 'none',
     },
+    signal,
   )
-export const tts = (text: string, language_code: Language, live = false) =>
+export const tts = (text: string, language_code: Language, live = false, signal?: AbortSignal) =>
   post(
     'tts',
     { text, language_code, model: 'bulbul:v4-pro', mode: live ? 'live' : 'guided' },
     { audios: [] as string[] },
+    signal,
   )

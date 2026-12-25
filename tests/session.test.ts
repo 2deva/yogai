@@ -1,4 +1,5 @@
 import { it, expect } from 'vitest'
+import { practicing, finishHold } from './sessionFixture'
 import {
   initial,
   tick,
@@ -10,7 +11,7 @@ import {
 } from '../src/engine/sessionMachine'
 import { EchoDefense } from '../src/voice/echoDefense'
 it('pauses on a wobble and requires re-entry after 800 ms', () => {
-  let s = tick(initial([0]), 0, 100)
+  let s = tick(practicing([0]), 0, 100)
   s = tick(s, 600, 100)
   s = tick(s, 800, 100)
   expect(s.total).toBe(200)
@@ -29,25 +30,29 @@ it('pauses on a wobble and requires re-entry after 800 ms', () => {
   })
 })
 it('never credits unobservable frames', () => {
-  const s = tick(initial([0]), 0, 100)
+  const s = tick(practicing([0]), 0, 100)
   expect(tick(tick(s, 200, null), 300, 100).total).toBe(0)
 })
 it('requires both sides, advances the flow and finishes', () => {
-  let s = initial([3, 0])
+  let s = practicing([3, 0])
   for (let n = 0; n <= 25000; n += 100) s = tick(s, n, 100)
+  expect(s).toMatchObject({ side: 'RIGHT', lifecycle: { phase: 'completing' } })
+  s = finishHold(s, 25000)
   expect(s.side).toBe('LEFT')
   expect(s.completed).toBe(0)
-  for (let n = 25100; n <= 50100; n += 100) s = tick(s, n, 100)
+  for (let n = 29000; n <= 54000; n += 100) s = tick(s, n, 100)
+  s = finishHold(s, 54000)
   expect(s.index).toBe(1)
   expect(s.completed).toBe(1)
-  for (let n = 50200; n <= 70200; n += 100) s = tick(s, n, 100)
+  for (let n = 58000; n <= 78000; n += 100) s = tick(s, n, 100)
+  s = finishHold(s, 78000)
   expect(s.completed).toBe(2)
   expect(s.elapsed).toBe(2 * 25000 + 20000)
   // Each of the three holds has a 600 ms stable entry.
   expect(s.total).toBe(s.elapsed - 3 * 600)
 })
 it('manual side changes preserve holds and skips do not count', () => {
-  const s = tick(tick(tick(initial([6]), 0, 100), 600, 100), 1100, 100)
+  const s = tick(tick(tick(practicing([6]), 0, 100), 600, 100), 1100, 100)
   expect(flip(flip(s)).held.RIGHT).toBe(500)
   expect(advance(s).completed).toBe(0)
 })
@@ -85,7 +90,7 @@ it('filters 60% overlap then limits turns', () => {
 })
 
 it('pauses the practice clock in an empty room and resets its time baseline', () => {
-  let s = initial([0, 1])
+  let s = practicing([0, 1])
   for (let t = 0; t <= 19000; t += 500) s = tick(s, t, 100)
   for (let t = 19500; t <= 45000; t += 500) s = tick(s, t, null)
   expect(s.practice.RIGHT).toBe(19000)
@@ -94,28 +99,30 @@ it('pauses the practice clock in an empty room and resets its time baseline', ()
   expect(s.locked).toBe(false)
   s = tick(s, 45500, 75)
   expect(s.practice.RIGHT).toBe(19000)
-  expect(tick(s, 46500, 75).completed).toBe(1)
+  expect(finishHold(tick(s, 46500, 75), 46500).completed).toBe(1)
 })
 it('keeps upper-body practice out of full alignment and held-time statistics', () => {
-  let s = initial([0])
+  let s = practicing([0])
   for (let t = 0; t <= 2000; t += 500) s = tick(s, t, 100, true)
   expect(s).toMatchObject({ samples: 0, points: 0, total: 0, elapsed: 2000, locked: false })
 })
-it('distinguishes an automatic side switch on the final tick from a manual flip', () => {
-  const s = { ...initial([3]), last: 0, practice: { RIGHT: 24900, LEFT: 0 } }
+it('distinguishes a lifecycle side switch after the final tick from a manual flip', () => {
+  const s = { ...practicing([3]), last: 0, practice: { RIGHT: 24900, LEFT: 0 } }
   expect(switchedAutomatically(s, flip(s))).toBe(false)
-  expect(switchedAutomatically(s, tick(s, 100, 75))).toBe(true)
+  const atZero = tick(s, 100, 75)
+  expect(switchedAutomatically(s, atZero)).toBe(false)
+  expect(switchedAutomatically(s, finishHold(atZero, 100))).toBe(true)
 })
 it('previews the real countdown without sampling or crediting alignment', () => {
-  let s = initial([0], true)
+  let s = practicing([0], true)
   expect(tick(s, 0, 100)).toBe(s)
   for (let t = 0; t <= 20000; t += 500) s = tickPreview(s, t)
-  expect(s).toMatchObject({ completed: 1, elapsed: 20000, samples: 0, points: 0, total: 0 })
-  const live = initial([0])
+  expect(finishHold(s, 20000)).toMatchObject({ completed: 1, elapsed: 20000, samples: 0, points: 0, total: 0 })
+  const live = practicing([0])
   expect(tickPreview(live, 100)).toBe(live)
 })
 it('does not advance when camera frames stall near the target', () => {
-  const before = { ...initial([0]), last: 10, practice: { LEFT: 0, RIGHT: 19900 } }
+  const before = { ...practicing([0]), last: 10, practice: { LEFT: 0, RIGHT: 19900 } }
   expect(tick(before, 10010, 100)).toMatchObject({ index: 0, practice: before.practice })
 })
 it('replaces Raised Arms only for shoulder comfort and records the actual swap', () => {

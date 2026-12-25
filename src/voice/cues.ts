@@ -1,6 +1,6 @@
 import type { Language } from '../catalog'
 import manifest from '../../public/audio/cues/manifest.json'
-import { cachedSpeech } from './speechAudio'
+import { cachedBuffer, cachedSpeech } from './speechAudio'
 
 const keys: Record<string, string> = {
   'Bend your front knee a little more': 'adjust_knee',
@@ -40,31 +40,29 @@ export function cueText(key: string, language: string): string | undefined {
   return cues[language]?.[key]?.text ?? cues['en-IN'][key]?.text
 }
 
-const clips = new Map<string, Promise<AudioBuffer>>()
-function loadClip(context: AudioContext, url: string) {
-  let buffer = clips.get(url)
-  if (!buffer) {
-    buffer = fetch(url).then(async (response) => {
-      if (!response.ok) throw Error('Cue unavailable')
-      return context.decodeAudioData(await response.arrayBuffer())
-    })
-    clips.set(url, buffer)
-    buffer.catch(() => clips.delete(url))
-  }
-  return buffer
+function loadClip(context: AudioContext, url: string, signal?: AbortSignal) {
+  return cachedBuffer(url, signal, async () => {
+    const response = await fetch(url, { signal })
+    if (!response.ok) throw Error('Cue unavailable')
+    const data = await response.arrayBuffer()
+    signal?.throwIfAborted()
+    return context.decodeAudioData(data)
+  })
 }
 export async function playCue(
   context: AudioContext,
   language: string,
   key: string,
   play: (buffer: AudioBuffer, text: string) => Promise<void>,
+  signal?: AbortSignal,
 ) {
   const code = cues[language]?.[key] ? language as Language : 'en-IN'
   const entry = cues[code][key]
   if (!entry?.text) return
-  const synthesize = () => cachedSpeech(context, code, entry.text)
+  const synthesize = () => cachedSpeech(context, code, entry.text, signal)
   const buffer = entry.url
-    ? await loadClip(context, entry.url).catch(synthesize)
+    ? await loadClip(context, entry.url, signal).catch(synthesize)
     : await synthesize()
+  signal?.throwIfAborted()
   await play(buffer, entry.text)
 }

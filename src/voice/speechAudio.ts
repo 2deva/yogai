@@ -6,24 +6,43 @@ export async function synthesize(
   language: Language,
   text: string,
   live = false,
+  signal?: AbortSignal,
 ) {
-  const result = await tts(text, language, live)
+  const result = await tts(text, language, live, signal)
+  signal?.throwIfAborted()
   const encoded = result.audios?.[0]
   if (!encoded) throw Error('Speech unavailable')
-  return context.decodeAudioData(
+  const buffer = await context.decodeAudioData(
     Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)).buffer,
   )
+  signal?.throwIfAborted()
+  return buffer
 }
 
-// Only reusable guidance goes in this cache. Keep personal answers out of it.
-// A pending decode is shared too, so a prefetch never duplicates the request.
-const guidance = new Map<string, Promise<AudioBuffer>>()
-export function cachedSpeech(context: AudioContext, language: Language, text: string) {
-  const key = language + '\n' + text
-  const previous = guidance.get(key)
-  if (previous) return previous
-  const buffer = synthesize(context, language, text)
-  guidance.set(key, buffer)
-  buffer.catch(() => guidance.delete(key))
-  return buffer
+// Share decoded guidance across poses, but only share pending work within
+// one ticket. A late rejection must never evict a newer request for the line.
+const decoded = new Map<string, AudioBuffer>()
+const pending = new Map<string, { signal?: AbortSignal; request: Promise<AudioBuffer> }>()
+export function cachedBuffer(key: string, signal: AbortSignal | undefined, load: () => Promise<AudioBuffer>) {
+  if (signal?.aborted) return Promise.reject(signal.reason)
+  const cached = decoded.get(key)
+  if (cached) return Promise.resolve(cached)
+  const previous = pending.get(key)
+  if (previous && previous.signal === signal) return previous.request
+  const request = load().then(buffer => {
+    signal?.throwIfAborted()
+    decoded.set(key, buffer)
+    return buffer
+  }).finally(() => {
+    if (pending.get(key)?.request === request) pending.delete(key)
+  })
+  pending.set(key, { signal, request })
+  return request
+}
+
+// Personal answers go straight to synthesize and are never cached.
+export function cachedSpeech(context: AudioContext, language: Language, text: string, signal?: AbortSignal) {
+  return cachedBuffer(language + '\n' + text, signal, () =>
+    synthesize(context, language, text, false, signal),
+  )
 }
