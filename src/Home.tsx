@@ -1,7 +1,9 @@
 import { useStore } from 'zustand'
 import { preferences, savePreferences } from './engine/guardrails'
 import { Badges } from './Badges'
-import { useState } from 'react'
+import { noteScan, readNote } from './engine/healthNote'
+import { formatMinutes } from './duration'
+import { practicePlan } from './engine/sessionMachine'
 import {
   ArrowUpRight,
   Clock3,
@@ -11,10 +13,13 @@ import {
   Play,
   Upload,
   ShieldPlus,
+  FileText,
+  Video,
 } from 'lucide-react'
 import { flows, poses, type Language } from './catalog'
-import { vision } from './voice/sarvamClient'
 import { Branch, Landscape, Lotus } from './Art'
+export const trial = [0, 1]
+
 export function Home({
   start,
   language,
@@ -23,7 +28,8 @@ export function Home({
   language: Language
 }) {
   const saved = useStore(preferences)
-  const [note, setNote] = useState('')
+  const { reading, status } = useStore(noteScan)
+  const plan = practicePlan(trial, saved.guardrails)
   return (
     <>
       <section className="hero">
@@ -33,13 +39,69 @@ export function Home({
             Find your <em>flow.</em>
           </h1>
           <p>Your voice-first yoga coach in 11 Indian languages.</p>
+          <div className="start-row">
+            <button className="pill primary" onClick={() => start(trial)}>
+              <Video /> Start live practice
+            </button>
+            <div>
+              <strong>{plan.ids.map(id => poses[id].name).join(' → ')}</strong>
+              <small>Uses camera and microphone</small>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section className="health" aria-label="Sarvam Vision">
+        <ShieldPlus size={30} />
+        <div>
+          <h3>Sarvam Vision</h3>
+          <p>Adapt your practice with a physio note. Sarvam reads the PDF or image for comfort preferences only.</p>
+          <div role="status">
+            {status && <p>{status}</p>}
+            <Badges />
+            {plan.adaptationReason && <p className="swap-note">Raised Arms → Five-Pointed Star</p>}
+            {(saved.summary || saved.guardrails.length > 0) && (
+              <p>
+                {saved.summary} {saved.disclaimer}{' '}
+                <button
+                  className="clear-note"
+                  disabled={reading}
+                  onClick={() => {
+                    savePreferences()
+                    noteScan.setState({ status: '' })
+                  }}
+                >
+                  Clear
+                </button>
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="note-actions">
+          <button className="pill sample" disabled={reading} onClick={() => void readNote(language)}>
+            <FileText /> Try Hindi sample
+          </button>
+          <label className="pill">
+            <Upload /> Upload note
+            <input
+              className="sr-only"
+              type="file"
+              disabled={reading}
+              accept=".pdf,.png,.jpg,.jpeg,.webp"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (file) void readNote(language, file)
+              }}
+            />
+          </label>
         </div>
       </section>
       <section>
         <h2>Guided flows</h2>
         <div className="flows">
           {flows.map(({ name, ids }, i) => {
-            const seconds = ids.reduce(
+            const queue = practicePlan(ids, saved.guardrails).ids
+            const seconds = queue.reduce(
               (s, id) =>
                 s + (poses[id].activeScreenSide ? 2 : 1) * poses[id].holdSeconds,
               0,
@@ -57,15 +119,15 @@ export function Home({
                 <h3>{name}</h3>
                 <span className="meta">
                   <Clock3 />
-                  {seconds / 60} min <i />
+                  {formatMinutes(seconds)} <i />
                   <Layers />
                   {ids.length} poses
                 </span>
                 <span className="bottom">
                   <span className="strip">
-                    {ids.slice(0, 5).map((id) => (
+                    {queue.slice(0, 5).map((id, index) => (
                       <img
-                        key={id}
+                        key={index}
                         src={'/poses/' + poses[id].slug + '.jpg'}
                         alt=""
                       />
@@ -97,62 +159,12 @@ export function Home({
               <div className="details">
                 <strong>{p.name}</strong>
                 <p>{p.sanskrit}</p>
+                {p.slug === 'raised-arms' && plan.adaptationReason &&
+                  <p className="swap-note">Replaced by Five-Pointed Star</p>}
               </div>
             </button>
           ))}
         </div>
-      </section>
-      <section className="health">
-        <ShieldPlus size={30} />
-        <div>
-          <h3>Health Note Guardrail</h3>
-          <p>
-            Optional · Share a PDF or image with Sarvam for comfort preferences
-            only, never a diagnosis.
-          </p>
-          <p role="status">{note}</p>
-          <Badges />
-          {(saved.summary || saved.guardrails.length > 0) && (
-            <>
-              <p>
-                {saved.summary} {saved.disclaimer}
-              </p>
-              <button
-                onClick={() => {
-                  savePreferences()
-                  setNote('')
-                }}
-              >
-                Clear
-              </button>
-            </>
-          )}
-        </div>
-        <label className="pill">
-          <Upload size={17} /> Upload note
-          <input
-            className="sr-only"
-            type="file"
-            accept=".pdf,.png,.jpg,.jpeg,.webp"
-            onChange={async (e) => {
-              const f = e.target.files?.[0]
-              if (!f) return
-              e.target.value = ''
-              if (f.size > 8 * 1024 * 1024)
-                return setNote('Choose a file up to 8 MB.')
-              setNote('Reading note…')
-              const r = await vision(f, language)
-              if (!r.offline) savePreferences(r)
-              setNote(
-                r.offline
-                  ? 'Offline · Note analysis unavailable.'
-                  : r.guardrails.length || r.summary
-                    ? ''
-                    : 'No comfort preferences found.',
-              )
-            }}
-          />
-        </label>
       </section>
     </>
   )

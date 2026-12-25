@@ -89,7 +89,10 @@ export function Branch({ n }: { n: number }) {
   return (
     <svg
       className="branch"
+      width="145"
+      height="170"
       viewBox="0 0 145 170"
+      preserveAspectRatio="xMidYMid meet"
       aria-hidden="true"
       fill="none"
       stroke="currentColor"
@@ -109,35 +112,29 @@ export function Branch({ n }: { n: number }) {
           ))}
         </g>
       ) : n === 1 ? (
-        <g transform="translate(45 170) rotate(-8)">
-          <path d="M0 0Q30 -88 126 -155" />
-          {Array.from({ length: 10 }, (_, i) => (
-            <g
-              key={i}
-              transform={
-                'translate(' +
-                (i * 7 + i * i * 0.35) +
-                ' ' +
-                -i * 13 +
-                ') rotate(' +
-                (i % 2 ? 65 : -30) +
-                ')'
-              }
-            >
-              <path
-                d="M0 0Q-20 -29 0 -60Q16 -23 0 0Z"
-                fill="currentColor"
-                fillOpacity=".2"
-              />
-              <path d="M0 0V-58" />
-            </g>
-          ))}
+        <g>
+          <path d="M42 170Q55 83 132 13" />
+          {Array.from({ length: 10 }, (_, i) => {
+            // Anchor each leaf on the same quadratic Bézier as the stem.
+            const t = i * 0.09
+            const x = 42 + 26 * t + 64 * t * t
+            const y = 170 - 174 * t + 17 * t * t
+            const angle = (i % 2 ? 65 : -38) + t * 23
+            return (
+              <g key={i} transform={`translate(${x} ${y}) rotate(${angle})`}>
+                <path d="M0 0Q-18 -24 0 -54Q18 -24 0 0Z"
+                  fill="currentColor" fillOpacity=".2" />
+                <path d="M0 0V-53" />
+              </g>
+            )
+          })}
         </g>
       ) : (
-        <g transform="translate(144 98)">
-          {Array.from({ length: 24 }, (_, i) => (
-            <g key={i} transform={'rotate(' + i * 15 + ')'}>
-              <path d="M0 0Q-26 -55 0 -96Q26 -55 0 0ZM0 0Q-16 -47 0 -83Q16 -47 0 0Z" />
+        <g transform="translate(135 93)">
+          <circle r="12" />
+          {Array.from({ length: 18 }, (_, i) => (
+            <g key={i} transform={'rotate(' + i * 20 + ')'}>
+              <path d="M0 -12Q-26 -55 0 -96Q26 -55 0 -12ZM0 -12Q-16 -51 0 -83Q16 -51 0 -12Z" />
             </g>
           ))}
         </g>

@@ -10,13 +10,7 @@ export default endpoint(
     data.set('file', file)
     data.set('model', 'saaras:v4')
     data.set('mode', 'transcribe')
-    const code = input.get('language_code')
-    data.set(
-      'language_code',
-      !code || code === 'unknown' || code === 'Auto-detect'
-        ? 'unknown'
-        : language(code),
-    )
+    data.set('language_code', language(input.get('language_code'), 'stt'))
     data.set('keyterms', JSON.stringify(poses.map((p) => p.sanskrit)))
     const result = await sarvam('/speech-to-text', data)
     return {

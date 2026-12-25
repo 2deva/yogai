@@ -30,7 +30,17 @@ export function detectFraming(raw: Point[]): Framing {
   return hips || arms ? 'upper' : 'none'
 }
 // Poses whose defining checks are in the legs.
-export const legPoses: readonly string[] = ['tree', 'goddess', 'chair']
+export const legPoses: readonly string[] = [
+  'tree', 'goddess', 'chair', 'warrior-i', 'warrior-ii',
+]
+export const alignmentLabel = (partial: boolean) =>
+  partial ? 'Upper-body alignment' : 'Alignment'
+
+// Mask before smoothing so a freshly lost landmark cannot linger in the frame.
+// World coordinates are in metres and must never be bounds-checked as pixels.
+export function maskOutsideFrame(points: Point[]) {
+  return points.map((p) => (inFrame(p) ? p : { ...p, visibility: 0 }))
+}
 export function smooth(last: Point[], frame: Point[], alpha = 0.35) {
   return frame.map((p, i) => {
     const a = last[i]
@@ -57,19 +67,28 @@ function angle(a: Point, b: Point, c: Point) {
 }
 export function evaluatePose(
   slug: Slug,
-  p: Point[] = [],
+  normalized: Point[] = [],
   side: Side = 'RIGHT',
   world?: Point[],
   guardrails: readonly string[] = [],
   framing?: Framing,
+  { aspectRatio = 1, easier = false } = {},
 ) {
-  // p is aspect-corrected raw camera space. Anatomical right points toward decreasing x.
+  // Check bounds before applying aspect correction. In landscape a visible
+  // wrist near the right edge can legitimately have a corrected x above 1.
+  const p = normalized.map((q) => ({
+    ...q,
+    x: q.x * aspectRatio,
+    z: 0,
+    visibility: inFrame(q) ? q.visibility : 0,
+  }))
+  // Anatomical right points toward decreasing x in unmirrored camera space.
   const a = side === 'RIGHT' ? 1 : 0,
     b = 1 - a
   const joints =
     ['chair', 'warrior-i'].includes(slug) && world?.length
       ? world
-      : p.map((q) => ({ ...q, z: 0 }))
+      : p
   const rules: { cue: string; ids: number[]; ok: boolean | null }[] = []
   function rule(
     cue: string,
@@ -77,14 +96,20 @@ export function evaluatePose(
     test: () => boolean | number,
     min = 0,
     max = 180,
+    aboveMaxCue = cue,
   ) {
     let ok: boolean | null = null
     if (ids.every((i) => visible(p[i]) && visible(joints[i]))) {
       const n = test()
       if (typeof n === 'boolean') ok = n
-      else if (Number.isFinite(n)) ok = n >= min - 1e-6 && n <= max + 1e-6
+      else if (Number.isFinite(n)) {
+        ok = n >= min - 1e-6 && n <= max + 1e-6
+        if (n > max + 1e-6) cue = aboveMaxCue
+      }
     }
-    rules.push({ cue, ids, ok })
+    const result = { cue, ids, ok }
+    rules.push(result)
+    return result
   }
   function bend(
     cue: string,
@@ -96,34 +121,71 @@ export function evaluatePose(
   ) {
     rule(cue, [i, j, k], () => angle(joints[i], joints[j], joints[k]), min, max)
   }
-  const gentleKnee =
-    guardrails.includes('knee-gentle') &&
-    ['warrior-ii', 'warrior-i', 'chair', 'goddess'].includes(slug)
-  const balance = guardrails.includes('balance-support')
-  const back = guardrails.includes('back-gentle') ? 8 : 0
-  const knee = (i: number, min: number, max = 180) =>
-    bend(
-      min >= 140 ? 'Straighten your leg' : 'Adjust your knee bend',
-      23 + i,
-      25 + i,
-      27 + i,
-      min - (gentleKnee || (balance && slug === 'tree' && i === a) ? 10 : 0),
-      max +
-        (max < 180 && (gentleKnee || (balance && slug === 'tree')) ? 20 : 0),
+  const gentleKnee = easier || guardrails.includes('knee-gentle')
+  const gentleShoulder = guardrails.includes('shoulder-gentle')
+  const balance = easier || guardrails.includes('balance-support')
+  const back = easier || guardrails.includes('back-gentle') ? 8 : 0
+  const both = [0, 1]
+  const kneeChecks: number[] = []
+  let deepKnee: string | undefined
+  function knee(i: number, min: number, max = 180) {
+    const ids = [23 + i, 25 + i, 27 + i]
+    kneeChecks.push(rules.length)
+    const warrior = slug === 'warrior-i' || slug === 'warrior-ii'
+    if (max === 180) {
+      bend(
+        warrior ? 'Straighten your back leg' : 'Straighten your leg',
+        ids[0], ids[1], ids[2],
+        min - (gentleKnee || (balance && slug === 'tree') ? 10 : 0),
+      )
+      return
+    }
+    const which = warrior ? 'front' : i ? 'right' : 'left'
+    // A gentler bend permits a larger angle without asking someone already
+    // below the lower limit to sink any deeper.
+    const upper =
+      slug === 'tree'
+        ? balance ? 155 : max
+        : easier ? 165 : gentleKnee ? max + 20 : max
+    const ease = 'Straighten your ' + which + ' knee slightly'
+    const check = rule(
+      ease,
+      ids,
+      () => angle(joints[ids[0]], joints[ids[1]], joints[ids[2]]),
+      min, upper,
+      'Bend your ' + which + ' knee a little more',
     )
-  const arm = (i: number, min: number, max = 180) =>
-    bend(
-      max <= 40
-        ? 'Relax your arms'
-        : max < 130
-          ? 'Reach out at shoulder height'
-          : 'Reach higher',
-      23 + i,
-      11 + i,
-      13 + i,
-      min - (min >= 130 && guardrails.includes('shoulder-gentle') ? 20 : 0),
-      max,
+    // Ease an over-bent knee before asking for more bend on the other side.
+    if (check.ok === false && check.cue === ease) deepKnee ??= ease
+  }
+  function limitArms() {
+    both.forEach((i) =>
+      rule(
+        'Keep your arms at or below shoulder height',
+        [11 + i, 13 + i, 15 + i],
+        () => Math.min(p[13 + i].y, p[15 + i].y) >= p[11 + i].y - 0.02,
+      ),
     )
+  }
+  function arm(i: number, min: number, max = 180) {
+    if (gentleShoulder && min >= 130) return
+    if (gentleShoulder && min > 0) min = 35
+    const cue = max <= 40
+      ? 'Relax your arms'
+      : max < 130 ? 'Reach out at shoulder height' : 'Reach higher'
+    const hip = 23 + i, shoulder = 11 + i, elbow = 13 + i
+    if (framing === 'upper' && !visible(p[hip])) {
+      // At laptop distance only evaluate the visible arm's direction relative
+      // to vertical. Never infer an off-screen hip from the world skeleton.
+      rule(cue, [shoulder, elbow], () => {
+        const dx = p[elbow].x - p[shoulder].x
+        const dy = p[elbow].y - p[shoulder].y
+        return dx || dy ? Math.atan2(Math.abs(dx), dy) * 180 / Math.PI : NaN
+      }, min, max)
+      return
+    }
+    bend(cue, hip, shoulder, elbow, min, max)
+  }
   const torso = [11, 12, 23, 24]
   const dx = () => (p[11].x + p[12].x - p[23].x - p[24].x) / 2
   const dy = () => (p[23].y + p[24].y - p[11].y - p[12].y) / 2
@@ -149,18 +211,25 @@ export function evaluatePose(
       [...torso, 27, 28],
       () =>
         Math.abs(p[27].x - p[28].x) >
-        length() * (balance && slug === 'five-pointed-star' ? 0.9 : 1.2),
+        length() * (easier ? 0.7 : balance && slug === 'five-pointed-star' ? 0.9 : 1.2),
     )
-  const both = [0, 1]
+  if (gentleShoulder) limitArms()
   switch (slug) {
     case 'mountain':
       both.forEach((i) => {
         knee(i, 155)
-        arm(i, 0, 40)
+        arm(i, 0, easier ? 105 : 40)
       })
       tilt(0, 12)
       break
     case 'raised-arms':
+      if (gentleShoulder) break
+      if (easier) {
+        rule('Reach out at shoulder height', [11, 12, 15, 16], () =>
+          both.some((i) => p[15 + i].y <= p[11 + i].y + 0.02),
+        )
+        break
+      }
       both.forEach((i) => {
         arm(i, 145)
         bend('Straighten your elbows', 11 + i, 13 + i, 15 + i, 145)
@@ -173,7 +242,7 @@ export function evaluatePose(
       break
     case 'five-pointed-star':
       both.forEach((i) => {
-        arm(i, 75, 105)
+        arm(i, easier ? 0 : 75, 105)
         knee(i, 150)
       })
       wide()
@@ -191,7 +260,7 @@ export function evaluatePose(
       break
     case 'standing-side-bend':
       tilt(12, 35, true)
-      arm(b, 140)
+      if (!easier) arm(b, 140)
       break
     case 'tree':
       knee(b, 150)
@@ -199,12 +268,13 @@ export function evaluatePose(
       rule(
         'Lift your ' + side.toLowerCase() + ' foot',
         [...torso, 27, 28],
-        () => p[27 + b].y - p[27 + a].y > length() * (balance ? 0.05 : 0.1),
+        () => p[27 + b].y - p[27 + a].y > length() * (balance ? -0.05 : 0.1),
       )
       break
     case 'triangle':
       both.forEach((i) => knee(i, 145))
       tilt(30, 70, true)
+      if (gentleShoulder) break
       rule(
         'Reach one hand down and the other up',
         [11, 12, 15, 16],
@@ -218,41 +288,37 @@ export function evaluatePose(
           ) >= 140,
       )
       break
-    case 'chair': {
-      const near =
-        (world?.[23]?.z ?? p[23]?.z ?? 0) > (world?.[24]?.z ?? p[24]?.z ?? 0)
-          ? 1
-          : 0
-      knee(near, 95, 145)
+    case 'chair':
+      // Both knees bend in Chair. Picking only the nearer leg can hide an
+      // over-bend on the other side while asking for a deeper squat.
+      both.forEach((i) => knee(i, 95, 145))
       tilt(10, 50)
       both.forEach((i) => arm(i, 130))
       break
-    }
     case 'warrior-i':
       knee(a, 90, 135)
       knee(b, 140)
-      both.forEach((i) => arm(i, 135))
+      if (!easier) both.forEach((i) => arm(i, 135))
   }
   // Close-up mode: score only the checks whose landmarks are visible and skip
   // (never penalize) checks that need off-screen knees or ankles.
   const partial = framing === 'upper'
   const seen = rules.filter((r) => r.ok !== null)
+  const missingLegs =
+    legPoses.includes(slug) && kneeChecks.some((i) => rules[i].ok === null)
   const observable =
-    framing === 'none'
-      ? false
-      : partial
-        ? seen.length > 0
-        : rules.every((r) => r.ok !== null)
+    framing !== 'none' && !missingLegs && seen.length > 0 &&
+    (partial || seen.length === rules.length)
   const failed = rules.filter((r) => r.ok === false)
   const scored = partial ? seen : rules
   return {
     framing,
-    partial: partial && seen.length < rules.length,
+    partial,
     score: observable
       ? Math.round(100 * (1 - failed.length / scored.length))
       : null,
-    isAligned: observable && !failed.length,
-    primaryCueKey: observable ? (failed[0]?.cue ?? null) : null,
+    isAligned: observable && !partial && !failed.length,
+    primaryCueKey: observable ? (deepKnee ?? failed[0]?.cue ?? null) : null,
     side,
     jointFeedback: rules,
   }

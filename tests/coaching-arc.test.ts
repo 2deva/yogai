@@ -49,14 +49,14 @@ describe('asana catalog coaching data', () => {
 describe('1.5 s steady-drift debounce', () => {
   it('surfaces a correction only after the same drift lasts 1.5 s', () => {
     let d = freshDrift()
-    d = trackDrift(d, 'Adjust your knee bend', 0)
-    d = trackDrift(d, 'Adjust your knee bend', 1000)
+    d = trackDrift(d, 'Bend your front knee a little more', 0)
+    d = trackDrift(d, 'Bend your front knee a little more', 1000)
     expect(d.steady).toBeNull()
-    d = trackDrift(d, 'Adjust your knee bend', DRIFT_MS)
-    expect(d.steady).toBe('Adjust your knee bend')
+    d = trackDrift(d, 'Bend your front knee a little more', DRIFT_MS)
+    expect(d.steady).toBe('Bend your front knee a little more')
   })
   it('restarts the debounce when the correction changes, and clears when aligned', () => {
-    let d = trackDrift(freshDrift(), 'Adjust your knee bend', 0)
+    let d = trackDrift(freshDrift(), 'Bend your front knee a little more', 0)
     d = trackDrift(d, 'Reach higher', 1400)
     d = trackDrift(d, 'Reach higher', 2000)
     expect(d.steady).toBeNull()
@@ -72,23 +72,23 @@ describe('4-beat coaching arc', () => {
     let s = initial([3]) // Warrior II, 25 s per side
     let now = 0
     s = tick(s, now, 60)
-    expect(beat(s, { cue: 'Adjust your knee bend', score: 60, steadyCue: null, cueKey: null }).phase).toBe('enter')
+    expect(beat(s, { cue: 'Bend your front knee a little more', score: 60, steadyCue: null, cueKey: null }).phase).toBe('enter')
     expect(beat(s, { cue: null, score: 60, steadyCue: null, cueKey: null }).text).toBe(poses[3].setup)
     // Enter lasts ~4.5 s even with a drifting posture: no correction yet.
     ;({ s, now } = run(s, now, 3000, 60))
-    const early = beat(s, { cue: 'Adjust your knee bend', score: 60, steadyCue: 'Adjust your knee bend', cueKey: 'adjust_knee' })
+    const early = beat(s, { cue: 'Bend your front knee a little more', score: 60, steadyCue: 'Bend your front knee a little more', cueKey: 'adjust_knee' })
     expect(early.phase).toBe('enter')
     expect(early.speak).toBe('setup')
     // Align: one steady correction at a time.
     ;({ s, now } = run(s, now, 2500, 60))
-    const unsettled = beat(s, { cue: 'Adjust your knee bend', score: 60, steadyCue: null, cueKey: null })
+    const unsettled = beat(s, { cue: 'Bend your front knee a little more', score: 60, steadyCue: null, cueKey: null })
     expect(unsettled.phase).toBe('align')
     expect(unsettled.speak).toBeNull()
-    const align = beat(s, { cue: 'Adjust your knee bend', score: 60, steadyCue: 'Adjust your knee bend', cueKey: 'adjust_knee' })
+    const align = beat(s, { cue: 'Bend your front knee a little more', score: 60, steadyCue: 'Bend your front knee a little more', cueKey: 'adjust_knee' })
     expect(align.phase).toBe('align')
     expect(align.speak).toBe('correction')
     expect(align.cueKey).toBe('adjust_knee')
-    expect(align.text).toBe('Adjust your knee bend.')
+    expect(align.text).toBe('Bend your front knee a little more.')
     // Hold: aligned and locked → breath pacing, corrections stop.
     ;({ s, now } = run(s, now, 2000, 100))
     expect(s.locked).toBe(true)
@@ -100,7 +100,7 @@ describe('4-beat coaching arc', () => {
     // Release: final ~3 s.
     ;({ s, now } = run(s, now, 16000, 100))
     expect(remainingMs(s)).toBeLessThanOrEqual(3000)
-    const release = beat(s, { cue: 'Adjust your knee bend', score: 60, steadyCue: 'Adjust your knee bend', cueKey: 'adjust_knee' })
+    const release = beat(s, { cue: 'Bend your front knee a little more', score: 60, steadyCue: 'Bend your front knee a little more', cueKey: 'adjust_knee' })
     expect(release.phase).toBe('release')
     expect(release.text).toBe(poses[3].release)
   })
@@ -162,7 +162,7 @@ describe('local voice commands and answers', () => {
   })
 })
 
-describe('coach session context and fast TTS', () => {
+describe('coach session context and live TTS', () => {
   afterEach(() => {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
@@ -191,17 +191,17 @@ describe('coach session context and fast TTS', () => {
     expect(body.messages[0].content).toContain('25 words')
     expect(sanitizeSession(null)).toBeUndefined()
   })
-  it('selects bulbul:v4-flash for fast live replies and keeps bulbul:v4-pro for studio', () => {
-    expect(ttsModels({ fast: true })[0]).toBe('bulbul:v4-flash')
-    expect(ttsModels({ mode: 'live' })[0]).toBe('bulbul:v4-flash')
+  it('selects Pro first for live replies and studio, with Flash as fallback', () => {
+    expect(ttsModels({ fast: true })).toEqual(['bulbul:v4-pro', 'bulbul:v4-flash'])
+    expect(ttsModels({ mode: 'live' })).toEqual(['bulbul:v4-pro', 'bulbul:v4-flash'])
     expect(ttsModels({})[0]).toBe('bulbul:v4-pro')
   })
-  it('POST /api/tts with fast: true calls Bulbul v4 Flash', async () => {
+  it('POST /api/tts with fast: true calls Bulbul v4 Pro', async () => {
     vi.stubEnv('SARVAM_API_KEY', 'test-only')
     const fetcher = vi.fn(async () => Response.json({ audios: ['AAAA'] }))
     vi.stubGlobal('fetch', fetcher)
     const res = await tts(new Request('https://x/api/tts', { method: 'POST', body: JSON.stringify({ text: 'Breathe', language_code: 'en-IN', fast: true }) }))
     expect(res.status).toBe(200)
-    expect(JSON.parse(String((fetcher.mock.calls[0] as unknown as [string, RequestInit])[1].body)).model).toBe('bulbul:v4-flash')
+    expect(JSON.parse(String((fetcher.mock.calls[0] as unknown as [string, RequestInit])[1].body)).model).toBe('bulbul:v4-pro')
   })
 })

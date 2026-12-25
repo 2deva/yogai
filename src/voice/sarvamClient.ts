@@ -69,12 +69,9 @@ export const coach = (
       action: 'none',
     },
   )
-// fast = true uses Bulbul v4 Flash for live conversational replies.
-export const tts = (text: string, language_code: Language, fast = false) =>
+export const tts = (text: string, language_code: Language, live = false) =>
   post(
     'tts',
-    fast
-      ? { text, language_code, fast: true, mode: 'live' }
-      : { text, language_code, model: 'bulbul:v4-pro' },
+    { text, language_code, model: 'bulbul:v4-pro', mode: live ? 'live' : 'guided' },
     { audios: [] as string[] },
   )

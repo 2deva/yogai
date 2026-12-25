@@ -2,9 +2,10 @@ import { it, expect } from 'vitest'
 import {
   initial,
   tick,
+  tickPreview,
+  switchedAutomatically,
   flip,
   advance,
-  HOLD,
   gestureDetector,
 } from '../src/engine/sessionMachine'
 import { EchoDefense } from '../src/voice/echoDefense'
@@ -32,20 +33,21 @@ it('never credits unobservable frames', () => {
   expect(tick(tick(s, 200, null), 300, 100).total).toBe(0)
 })
 it('requires both sides, advances the flow and finishes', () => {
-  let s = initial([3, 0], true)
-  for (let n = 0; n <= HOLD; n += 500) s = tick(s, n, 100)
+  let s = initial([3, 0])
+  for (let n = 0; n <= 25000; n += 100) s = tick(s, n, 100)
   expect(s.side).toBe('LEFT')
   expect(s.completed).toBe(0)
-  for (let n = 0; n <= HOLD; n += 500) s = tick(s, HOLD + 100 + n, 100)
+  for (let n = 25100; n <= 50100; n += 100) s = tick(s, n, 100)
   expect(s.index).toBe(1)
   expect(s.completed).toBe(1)
-  for (let n = 0; n <= HOLD; n += 500) s = tick(s, HOLD * 2 + 200 + n, 100)
+  for (let n = 50200; n <= 70200; n += 100) s = tick(s, n, 100)
   expect(s.completed).toBe(2)
-  // Aligned credit is capped by each asana target: Warrior II 25 s x 2 sides + Mountain 20 s.
-  expect(s.total).toBe(2 * 25000 + 20000)
+  expect(s.elapsed).toBe(2 * 25000 + 20000)
+  // Each of the three holds has a 600 ms stable entry.
+  expect(s.total).toBe(s.elapsed - 3 * 600)
 })
 it('manual side changes preserve holds and skips do not count', () => {
-  const s = tick(tick(initial([6], true), 0, 100), 500, 100)
+  const s = tick(tick(tick(initial([6]), 0, 100), 600, 100), 1100, 100)
   expect(flip(flip(s)).held.RIGHT).toBe(500)
   expect(advance(s).completed).toBe(0)
 })
@@ -80,4 +82,48 @@ it('filters 60% overlap then limits turns', () => {
   expect(g.accept('Can I rest?', e, 1200)).toBe(true)
   expect(g.accept('pause', e, 4199)).toBe(false)
   expect(g.accept('lift your arms', e, 4200)).toBe(true)
+})
+
+it('pauses the practice clock in an empty room and resets its time baseline', () => {
+  let s = initial([0, 1])
+  for (let t = 0; t <= 19000; t += 500) s = tick(s, t, 100)
+  for (let t = 19500; t <= 45000; t += 500) s = tick(s, t, null)
+  expect(s.practice.RIGHT).toBe(19000)
+  expect(s.completed).toBe(0)
+  expect(s.index).toBe(0)
+  expect(s.locked).toBe(false)
+  s = tick(s, 45500, 75)
+  expect(s.practice.RIGHT).toBe(19000)
+  expect(tick(s, 46500, 75).completed).toBe(1)
+})
+it('keeps upper-body practice out of full alignment and held-time statistics', () => {
+  let s = initial([0])
+  for (let t = 0; t <= 2000; t += 500) s = tick(s, t, 100, true)
+  expect(s).toMatchObject({ samples: 0, points: 0, total: 0, elapsed: 2000, locked: false })
+})
+it('distinguishes an automatic side switch on the final tick from a manual flip', () => {
+  const s = { ...initial([3]), last: 0, practice: { RIGHT: 24900, LEFT: 0 } }
+  expect(switchedAutomatically(s, flip(s))).toBe(false)
+  expect(switchedAutomatically(s, tick(s, 100, 75))).toBe(true)
+})
+it('previews the real countdown without sampling or crediting alignment', () => {
+  let s = initial([0], true)
+  expect(tick(s, 0, 100)).toBe(s)
+  for (let t = 0; t <= 20000; t += 500) s = tickPreview(s, t)
+  expect(s).toMatchObject({ completed: 1, elapsed: 20000, samples: 0, points: 0, total: 0 })
+  const live = initial([0])
+  expect(tickPreview(live, 100)).toBe(live)
+})
+it('does not advance when camera frames stall near the target', () => {
+  const before = { ...initial([0]), last: 10, practice: { LEFT: 0, RIGHT: 19900 } }
+  expect(tick(before, 10010, 100)).toMatchObject({ index: 0, practice: before.practice })
+})
+it('replaces Raised Arms only for shoulder comfort and records the actual swap', () => {
+  const ids = [0, 1, 5]
+  const adapted = initial(ids, false, ['shoulder-gentle'])
+  expect(adapted.ids).toEqual([0, 2, 5])
+  expect(adapted.adaptationReason).toMatch(/Raised Arms.*Five-Pointed Star.*shoulder height/)
+  expect(advance(adapted).adaptationReason).toBe(adapted.adaptationReason)
+  expect(initial([0], false, ['shoulder-gentle']).adaptationReason).toBe('')
+  expect(initial(ids, false, ['knee-gentle']).ids).toEqual([0, 1, 5])
 })

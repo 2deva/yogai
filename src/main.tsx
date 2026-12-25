@@ -1,4 +1,6 @@
 import { preferences } from './engine/guardrails'
+import { noteScan } from './engine/healthNote'
+import { spaceAction, spaceFocus } from './voice/shortcut'
 import { Badges } from './Badges'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -19,61 +21,64 @@ import {
   Share2,
   ArrowLeftRight,
 } from 'lucide-react'
-import { breath, languages, poses, type Language } from './catalog'
+import { languages, poses, type Language } from './catalog'
 import { Lotus } from './Art'
-import { Home } from './Home'
-import { Camera } from './Camera'
+import { Home, trial } from './Home'
+import { Camera, requestCamera } from './Camera'
 import { useVoice } from './voice/useVoice'
+import { requestPracticeMedia } from './practiceMedia'
+import { practiceHistory, type RecapSummary } from './practiceHistory'
 import { shouldFlipDemo } from './engine/mirrorMath'
 import {
   session,
   initial,
   advance,
   flip,
-  tick,
+  tickPreview,
+  switchedAutomatically,
+  updatePlan,
   repeat,
   extendHold,
   makeEasier,
   targetMs,
   remainingMs,
 } from './engine/sessionMachine'
-import { legPoses, type Framing, type evaluatePose } from './engine/poseEvaluator'
+import { alignmentLabel, legPoses, type Framing, type evaluatePose } from './engine/poseEvaluator'
 import {
   beat as coachingBeat,
   freshDrift,
+  guidedLines,
   snapshot,
   trackDrift,
 } from './engine/coaching'
 import { cueKeyFor } from './voice/cues'
-import { shareCard } from './shareCard'
+import { recapStats, shareCard } from './shareCard'
 import './style.css'
-const query = new URLSearchParams(location.search)
-const direct = query.get('screen'),
-  demoLink = direct === 'session' || query.get('demo') === '1'
+const recapLink = new URLSearchParams(location.search).get('screen') === 'recap'
+const navigation = practiceHistory(window)
 const sample = [3, 6, 7, 4, 0]
-session.setState(initial(sample, demoLink))
-if (direct === 'recap')
-  session.setState({
-    simulated: true,
-    completed: 5,
-    total: 240000,
-    samples: 1,
-    points: 94,
-  })
-type Screen = 'home' | 'calibration' | 'session' | 'recap'
+session.setState(initial(sample, navigation.current.screen === 'session', preferences.getState().guardrails))
+const exampleRecap = recapLink
+  ? summary({ ...initial(sample, true), completed: 5, elapsed: 240000 })
+  : undefined
 function Practice({
   language,
+  exit,
   finish,
   home,
   calibration,
   context,
-}: {
-  context?: AudioContext
+  camera: initialCamera,
+  microphone,
+}: Partial<ReturnType<typeof requestPracticeMedia>> & {
   language: Language
+  exit: AbortSignal
   finish: () => void
   home: () => void
   calibration: boolean
 }) {
+  const [camera, setCamera] = useState(initialCamera)
+  const [needsAudioGesture, setNeedsAudioGesture] = useState(!context)
   const [demo, setDemo] = useState(!calibration),
     [cal, setCal] = useState(calibration)
   const [feedback, setFeedback] = useState<ReturnType<typeof evaluatePose>>()
@@ -87,7 +92,12 @@ function Practice({
   const s = useStore(session),
     pose = poses[s.ids[s.index]]
   const [detected, setDetected] = useState<Language>('unknown')
+  const code = language === 'unknown' ? detected : language
   const { guardrails } = useStore(preferences)
+  const { status } = useStore(noteScan)
+  useLayoutEffect(() => {
+    session.setState(current => updatePlan(current, guardrails))
+  }, [guardrails])
   const previous = useRef(s)
   const stageRef = useRef<HTMLDivElement>(null)
   // Desktop: give the camera card and the square 3D guide one shared height so
@@ -141,7 +151,9 @@ function Practice({
   // posture cue has persisted for 1.5 s.
   const drift = useRef(freshDrift())
   const driftSide = useRef('')
-  const sideKey = s.index + '-' + s.side
+  const [replays, setReplays] = useState(0)
+  const sideKey = [s.index, pose?.slug, s.side, replays].join('-')
+  useLayoutEffect(() => setFeedback(undefined), [sideKey, guardrails])
   if (driftSide.current !== sideKey) {
     driftSide.current = sideKey
     drift.current = freshDrift()
@@ -153,7 +165,10 @@ function Practice({
   )
   const currentBeat = coachingBeat(s, {
     cue: feedback?.primaryCueKey ?? null,
-    score: demo ? 100 : (feedback?.score ?? null),
+    score: feedback?.score ?? null,
+    partial: feedback?.partial,
+    language: code,
+    guardrails,
     steadyCue: drift.current.steady,
     cueKey: drift.current.steady ? cueKeyFor(drift.current.steady, 50) || null : null,
     demo,
@@ -179,17 +194,23 @@ function Practice({
       if (action === 'skip' || action === 'next') session.setState(advance)
       if (action === 'pause' || action === 'resume')
         session.setState({ paused: action === 'pause', last: null })
-      if (action === 'repeat') session.setState(repeat)
+      if (action === 'repeat') {
+        setReplays(count => count + 1)
+        session.setState(repeat)
+      }
       if (action === 'hold longer') session.setState(extendHold)
       if (action === 'easier') session.setState(makeEasier)
     },
     s.paused,
     {
+      exit,
       cue: feedback?.primaryCueKey ?? null,
       score: feedback?.score ?? null,
       guardrails,
-      enabled: !cal && !demo,
-      side: s.index + '-' + s.side,
+      enabled: !cal,
+      demo,
+      partial: feedback?.partial,
+      side: sideKey,
       locked: s.locked,
       detected,
       onDetectedLanguage: setDetected,
@@ -201,17 +222,21 @@ function Practice({
                 cue: feedbackRef.current?.primaryCueKey ?? null,
                 score: feedbackRef.current?.score ?? null,
                 guardrails: preferences.getState().guardrails,
-                framing: framingRef.current,
+                framing: demo ? 'preview' : framingRef.current,
+                partial: feedbackRef.current?.partial,
+                language: code,
               }),
-            setup: pose.setup,
-            breath: pose.breath,
-            release: pose.release,
-            modification: pose.modification,
+            ...guidedLines(pose.slug, code, guardrails, s.side),
           }
         : undefined,
     },
     context,
+    microphone,
   )
+  // Don't leave a pose while a question is being captured or answered.
+  useLayoutEffect(() => {
+    session.setState({ last: null })
+  }, [voice.inTurn])
   useEffect(() => {
     if (!pose) {
       end()
@@ -219,32 +244,21 @@ function Practice({
     }
     const before = previous.current
     previous.current = s
-    if (s.completed > before.completed) void voice.eventCue('pose_complete')
-    else if (
-      s.index === before.index &&
-      s.side !== before.side &&
-      s.held[before.side] >= 0 &&
-      (before.practice?.[before.side] ?? 0) >= targetMs(before, before.side)
-    )
-      void voice.eventCue('switch_sides')
-    if (!demo || s.paused) return
+    if (switchedAutomatically(before, s)) void voice.eventCue('switch_sides')
+    if (!demo || s.paused || voice.inTurn) return
     const id = setInterval(
-      () =>
-        session.setState((current) => tick(current, performance.now(), 100)),
+      () => session.setState(current => tickPreview(current, performance.now())),
       100,
     )
     return () => clearInterval(id)
-  }, [demo, s.paused, pose, s.index, s.side])
+  }, [demo, s.paused, pose, s.index, s.side, voice.inTurn])
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (
-        e.code === 'Space' &&
-        !(e.target instanceof HTMLButtonElement) &&
-        !cal
-      ) {
-        e.preventDefault()
-        void voice.talk()
-      }
+      if (cal) return
+      const action = spaceAction(e, spaceFocus(e.target))
+      if (action === 'native') return
+      e.preventDefault()
+      if (action === 'toggle') voice.talk()
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
@@ -252,7 +266,11 @@ function Practice({
   if (!pose) return null
   const bypass = () => {
     voice.unlock()
-    session.setState({ simulated: true })
+    setNeedsAudioGesture(false)
+    setFeedback(undefined)
+    setFraming('none')
+    setSwapped(false)
+    session.setState({ simulated: true, last: null, locked: false })
     setDemo(true)
     setCal(false)
   }
@@ -270,11 +288,10 @@ function Practice({
           : 'Close-up mode'
         : 'Looking for you'
   const voiceLabel: Record<string, string> = {
-    Idle: 'Tap to talk',
+    Idle: voice.micOn ? 'Mic on' : 'Tap to talk',
     Listening: 'Listening…',
     Thinking: 'Thinking…',
     Coaching: 'Speaking…',
-    'Gesture-Barge-In': 'Listening…',
   }
   const label = voiceLabel[voice.state] ?? voice.state
   const heard = voice.transcript
@@ -290,17 +307,16 @@ function Practice({
       {cal ? (
         <>
           <h1>
-            Raise your <em>right hand.</em>
+            Step into <em>view.</em>
           </h1>
           <p>
-            Stand close or far — head and shoulders in view is enough — then
-            hold for 3 seconds.
+            Keep your head and shoulders in view. Practice starts when you’re in frame.
           </p>
         </>
       ) : (
         <>
           <div className="eyebrow">
-            {demo ? 'Demo mode' : 'Live practice'} · Pose {s.index + 1} of{' '}
+            {demo ? 'Guided preview' : 'Live practice'} · Pose {s.index + 1} of{' '}
             {s.ids.length}
             {language === 'unknown' && detected !== 'unknown' && (
               <small> · Auto · {languages[detected]}</small>
@@ -316,6 +332,12 @@ function Practice({
           </p>
         </>
       )}
+      {status && <small className="scan-status" role="status">{status}</small>}
+      {s.adaptationReason && (
+        <div className="swap-note" role="status">
+          {cal && <Badges />} Raised Arms → Five-Pointed Star
+        </div>
+      )}
       <div
         ref={stageRef}
         className={
@@ -325,27 +347,48 @@ function Practice({
         {demo ? (
           <div className="camera placeholder">
             <div className="placeholder-card">
-            <CameraOff size={30} strokeWidth={1.4} />
-            Demo mode · camera off
-            <button
-              className="pill"
-              onClick={() => {
-                setFeedback(undefined)
-                setDemo(false)
-                setCal(true)
-              }}
-            >
-              Use camera
-            </button>
+              <strong>Follow the guide</strong>
+              <ol className="preview-queue" aria-label="Preview poses">
+                {s.ids.slice(s.index, s.index + 2).map((id, i) => (
+                  <li key={s.index + i}>
+                    <img
+                      alt=""
+                      src={'/poses/' + poses[id].slug + '.jpg'}
+                      style={{ transform: shouldFlipDemo(poses[id], i ? 'RIGHT' : s.side) ? 'scaleX(-1)' : 'none' }}
+                    />
+                    <div>
+                      <small>{i ? 'Up next' : 'Now'}</small>
+                      {poses[id].name}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <span>Turn on your camera for alignment feedback.</span>
+              <button
+                className="pill"
+                onClick={() => {
+                  setCamera(requestCamera(exit))
+                  void voice.enableMic()
+                  setNeedsAudioGesture(false)
+                  setFeedback(undefined)
+                  setDemo(false)
+                  setCal(true)
+                }}
+              >
+                Use camera
+              </button>
             </div>
           </div>
         ) : (
           <Camera
+            exit={exit}
+            camera={camera}
+            inTurn={voice.inTurn}
             calibrate={cal}
             ready={() => {
               if (s.simulated)
                 session.setState({
-                  ...initial(s.ids),
+                  ...initial(s.requestedIds, false, guardrails),
                   index: s.index,
                   side: s.side,
                   paused: s.paused,
@@ -369,13 +412,8 @@ function Practice({
         {!cal && (
           <div className="guide">
             <video
-              key={pose.slug}
+              key={sideKey}
               autoPlay={!s.paused}
-              onLoadedMetadata={({ currentTarget }) => {
-                // Open on the held pose, then loop the entire demonstration.
-                if (Number.isFinite(currentTarget.duration))
-                  currentTarget.currentTime = currentTarget.duration / 2
-              }}
               loop
               muted
               playsInline
@@ -416,13 +454,16 @@ function Practice({
               }}
             >
               <div>
-                {Math.ceil(remaining / 1000)}s<small>Hold</small>
+                {Math.ceil(remaining / 1000)}s
+                <small>{s.paused || (!demo && feedback?.score == null) ? 'Paused' : 'Hold'}</small>
               </div>
             </div>
-            <div>
-              <strong>{demo ? '100' : (feedback?.score ?? '–')}%</strong>
-              <small>{demo ? 'Simulated alignment' : 'Alignment'}</small>
-            </div>
+            {!demo && (
+              <div>
+                <strong>{feedback?.score == null ? '–' : feedback.score + '%'}</strong>
+                <small>{alignmentLabel(!!feedback?.partial)}</small>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -433,7 +474,7 @@ function Practice({
           </button>
           <button className="pill primary" onClick={bypass}>
             <CameraOff />
-            Use demo mode
+            Guided preview
           </button>
         </div>
       ) : (
@@ -449,20 +490,27 @@ function Practice({
             <button
               className="orb"
               data-state={voice.state}
+              data-mic
               onClick={voice.talk}
-              aria-label="Tap to speak or interrupt coach"
+              aria-pressed={voice.micOn}
+              aria-keyshortcuts="Space"
+              aria-label="Toggle microphone or interrupt coach"
             >
               <span className="orb-core">
                 {voice.state === 'Coaching' ? <AudioLines /> : <Mic />}
               </span>
               <span className="orb-label">{label}</span>
+              <span className="space-hint">
+                {voice.state === 'Listening' ? 'Space to mute' :
+                  voice.state === 'Coaching' ? 'Space to interrupt' : 'Tap or press Space'}
+              </span>
             </button>
             <div className="voice-text" aria-live="polite">
               {inDialogue ? (
                 <small className={'mode-pill dialogue-pill state-' + voice.state.toLowerCase()}>
                   {voice.state === 'Thinking'
                     ? 'Thinking…'
-                    : voice.state === 'Listening' || voice.state === 'Gesture-Barge-In'
+                    : voice.state === 'Listening'
                       ? 'Listening…'
                       : 'Coach'}
                 </small>
@@ -476,19 +524,29 @@ function Practice({
                   <b>You:</b> {heard}
                 </small>
               )}
-              <span className={'coach-line' + (inDialogue && answer ? ' is-reply' : ' is-cue')}>
+              <span
+                lang={!inDialogue && code !== 'unknown' ? code : undefined}
+                className={'coach-line' + (inDialogue && answer ? ' is-reply' : ' is-cue')}
+              >
                 {inDialogue
                   ? answer
                     ? answer
                     : voice.state === 'Thinking'
                       ? 'Thinking…'
                       : heard || 'I’m listening. Ask me anything.'
-                  : voice.message
-                    ? voice.message
-                    : cue}
+                  : cue}
               </span>
             </div>
           </div>
+          {needsAudioGesture && !voice.micOn && (
+            <button className="enable-guide" onClick={() => {
+              voice.unlock()
+              setNeedsAudioGesture(false)
+            }}>
+              Enable spoken guidance
+            </button>
+          )}
+          {voice.message && <small className="voice-status" role="status">{voice.message}</small>}
           <div className="controls">
             <button
               onClick={() =>
@@ -523,25 +581,27 @@ function Practice({
     </section>
   )
 }
-function Recap({ home }: { home: () => void }) {
-  const s = session.getState()
-  const ms = s.total
+function summary(s: ReturnType<typeof initial>): RecapSummary {
+  return {
+    simulated: s.simulated,
+    stats: recapStats(s),
+    date: new Date().toLocaleDateString('en-IN', {
+      day: 'numeric', month: 'long', year: 'numeric',
+    }),
+  }
+}
+function Recap({ home, result }: { home: () => void; result?: RecapSummary }) {
   const [error, setError] = useState(false)
+  if (!result) return (
+    <section className="recap">
+      <h1>No practice to recap yet.</h1>
+      <button className="pill" onClick={home}>Back to practice <ArrowRight /></button>
+    </section>
+  )
+  const { simulated, stats, date } = result
   const subtitle =
-    (s.simulated ? 'Demo · Simulated results · ' : '') +
-    new Date().toLocaleDateString('en-IN', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    })
-  const stats = [
-    [String(s.completed), 'Poses completed'],
-    [
-      Math.floor(ms / 60000) + 'm ' + (Math.floor(ms / 1000) % 60) + 's',
-      'Hold time',
-    ],
-    [s.samples ? Math.round(s.points / s.samples) + '%' : '—', 'Alignment'],
-  ]
+    (simulated ? 'Guided preview · Camera off · ' : '') + date
+  const title = simulated ? 'Preview' : 'Practice'
   return (
     <motion.section
       initial={{ opacity: 0, y: 12 }}
@@ -554,7 +614,7 @@ function Recap({ home }: { home: () => void }) {
       </div>
       <p>{subtitle}</p>
       <h1>
-        Practice <em>complete.</em>
+        {title} <em>complete.</em>
       </h1>
       <div className="stats">
         {stats.map(([v, k]) => (
@@ -569,7 +629,7 @@ function Recap({ home }: { home: () => void }) {
           className="pill primary"
           onClick={() => {
             setError(false)
-            void shareCard(subtitle, stats).catch(() => setError(true))
+            void shareCard(subtitle, stats, title).catch(() => setError(true))
           }}
         >
           <Share2 /> Share / Save card
@@ -583,27 +643,29 @@ function Recap({ home }: { home: () => void }) {
   )
 }
 function App() {
-  const [context, setContext] = useState<AudioContext>()
-  const [screen, setScreen] = useState<Screen>(
-    demoLink
-      ? 'session'
-      : direct === 'calibration' || direct === 'recap'
-        ? direct
-        : 'home',
-  )
+  const [media, setMedia] = useState<ReturnType<typeof requestPracticeMedia>>()
+  const [page, setPage] = useState(navigation.current)
+  const { screen, exit } = page
   const [language, setLanguage] = useState<Language>('unknown')
-  const home = () => {
-    history.replaceState(null, '', location.pathname)
-    setScreen('home')
-  }
+  const { home } = navigation
+  useLayoutEffect(() => navigation.listen(next => {
+    setMedia(undefined)
+    if (next.screen === 'session')
+      session.setState(initial(session.getState().requestedIds, true, preferences.getState().guardrails))
+    setPage(next)
+  }), [])
   function start(ids: number[], demo = false) {
-    if (window.AudioContext) {
-      const audio = new AudioContext()
-      void audio.resume().catch(() => {})
-      setContext(audio)
-    }
-    session.setState(initial(ids, demo))
-    setScreen(demo ? 'session' : 'calibration')
+    const next = navigation.start(demo)
+    if (!next) return
+    setMedia(requestPracticeMedia(demo, next.exit))
+    session.setState(initial(ids, demo, preferences.getState().guardrails))
+    setPage(next)
+  }
+  function finish() {
+    const next = navigation.finish(page, summary(session.getState()))
+    if (!next) return
+    setMedia(undefined)
+    setPage(next)
   }
   return (
     <>
@@ -634,8 +696,8 @@ function App() {
             </label>
             {screen === 'home' && (
               <button
-                className="pill primary"
-                onClick={() => start(sample, true)}
+                className="pill try-demo"
+                onClick={() => start(trial, true)}
               >
                 <AudioLines />
                 Try demo
@@ -648,13 +710,14 @@ function App() {
         {screen === 'home' ? (
           <Home start={start} language={language} />
         ) : screen === 'recap' ? (
-          <Recap home={home} />
+          <Recap home={home} result={page.summary ?? exampleRecap} />
         ) : (
           <Practice
-            context={context}
+            {...media}
+            exit={exit}
             language={language}
             home={home}
-            finish={() => setScreen('recap')}
+            finish={finish}
             calibration={screen === 'calibration'}
           />
         )}

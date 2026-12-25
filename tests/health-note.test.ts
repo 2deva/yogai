@@ -1,0 +1,61 @@
+import { readFileSync } from 'node:fs'
+import { afterEach, expect, it, vi } from 'vitest'
+import { noteScan, readNote } from '../src/engine/healthNote'
+import { preferences, savePreferences } from '../src/engine/guardrails'
+import { initial, updatePlan } from '../src/engine/sessionMachine'
+import { poses } from '../src/catalog'
+import { trial } from '../src/Home'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  savePreferences()
+  noteScan.setState({ reading: false, status: '' })
+})
+
+it.each([[], ['shoulder-gentle'], ['knee-gentle']].map(guardrails => ({ guardrails })))(
+  'uploads the actual sample and uses only the returned preference $guardrails',
+  async ({ guardrails }) => {
+    const sample = readFileSync('public/samples/hindi-physio-note.png')
+    const network = vi.fn(async (url: string, request?: RequestInit) => {
+      if (url === '/samples/hindi-physio-note.png')
+        return new Response(sample, { headers: { 'content-type': 'image/png' } })
+      if (url === '/api/vision' && request?.method === 'POST')
+        return Response.json({ guardrails, summary: '', disclaimer: '' })
+      throw Error('Unexpected request')
+    })
+    vi.stubGlobal('fetch', network)
+    const start = initial(trial)
+    const reading = readNote('te-IN')
+    expect(noteScan.getState().reading).toBe(true)
+    expect(preferences.getState().guardrails).toEqual([])
+    await reading
+    expect(network).toHaveBeenCalledTimes(2)
+    const body = network.mock.calls[1][1]?.body as FormData
+    const upload = body.get('file') as File
+    expect(upload.name).toBe('hindi-physio-note.png')
+    expect(upload.type).toBe('image/png')
+    expect(Buffer.from(await upload.arrayBuffer()).equals(sample)).toBe(true)
+    expect(body.get('language_code')).toBe('hi-IN')
+    expect(preferences.getState().guardrails).toEqual(guardrails)
+    const plan = updatePlan(start, preferences.getState().guardrails)
+    expect(poses[plan.ids[1]].slug).toBe(guardrails.includes('shoulder-gentle')
+      ? 'five-pointed-star' : 'raised-arms')
+  },
+)
+
+it('retains existing preferences when Vision is unavailable', async () => {
+  savePreferences({ guardrails: ['knee-gentle'], summary: '', disclaimer: '' })
+  const network = vi.fn(async () => Response.json({ offline: true }))
+  vi.stubGlobal('fetch', network)
+  await readNote('unknown', new File(['image'], 'note.png'))
+  expect(preferences.getState().guardrails).toEqual(['knee-gentle'])
+  expect(noteScan.getState().status).toContain('unavailable')
+})
+
+it('resets the current hold if Vision changes that pose during practice', () => {
+  const s = { ...initial(trial), index: 1, practice: { LEFT: 0, RIGHT: 18000 } }
+  const adapted = updatePlan(s, ['shoulder-gentle'])
+  expect(adapted.practice.RIGHT).toBe(0)
+  expect(adapted.index).toBe(1)
+  expect(poses[adapted.ids[1]].name).toBe('Five-Pointed Star')
+})

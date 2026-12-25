@@ -13,8 +13,22 @@ export const noMedicalSummary =
 // Words that indicate the parsed text is actually a health/injury/medical note.
 const medical =
   /\b(knee|knees|shoulder|shoulders|back|spine|spinal|neck|lumbar|cervical|pain|painful|injur\w*|doctor|dr\.?|physio\w*|ortho\w*|fracture|surgery|sprain|strain|arthr\w*|sciatica|disc|vertigo|dizz\w*|balance|fall|medical|health|diagnos\w*|patient|clinic\w*|hospital|avoid|restrict\w*|gentle|limit\w*|prescription|therapy|rehab\w*)\b/i
+// JavaScript's \b only recognizes ASCII word characters. Match native roots
+// directly so inflections and postpositions (कंधे, మోకాలికి) still qualify.
+const indicMedical = [
+  /दर्द|कंध[ाेो]|कन्ध[ाेो]|घुटन|पीठ|चोट|फ़?िज़?ियो|डॉक्टर|बचें|रीढ़|मोच|दुखण|वेदना|खांद|गुडघ|पाठदुखी/,
+  /నొప్పి|(?<![\p{L}\p{M}])భుజ|మోకా|వెన్ను|గాయం|వైద్య|ఫిజియో|డాక్టర్|బెణుకు/u,
+  /வலி|தோள்பட்டை|முழங்கால்|முதுகு|காயம்|மருத்துவர்|பிசியோ/,
+  /ನೋವು|ಭುಜ|ಮೊಣಕಾಲು|ಬೆನ್ನು|ಗಾಯ|ವೈದ್ಯ|ಫಿಸಿಯೋ/,
+  /വേദന|തോൾ|തോളിൽ|കാൽമുട്ട്|മുതുക്|പരിക്ക്|ഡോക്ടർ|ഫിസിയോ/,
+  /ব্যথা|কাঁধ|হাঁটু|পিঠ|আঘাত|ডাক্তার|ফিজিও/,
+  /દુખાવ|ખભા|ઘૂંટણ|પીઠ|ઈજા|ડૉક્ટર|ફિઝિયો/,
+  /ਦਰਦ|ਮੋਢ|ਗੋਡ|ਪਿੱਠ|ਸੱਟ|ਡਾਕਟਰ|ਫਿਜ਼ਿਓ/,
+  /ଯନ୍ତ୍ରଣା|ବ୍ୟଥା|କାନ୍ଧ|ଆଣ୍ଠୁ|ପିଠି|ଆଘାତ|ଡାକ୍ତର|ଫିଜିଓ/,
+]
 export function looksMedical(note: string) {
-  return medical.test(note)
+  const normalized = note.normalize('NFC')
+  return medical.test(normalized) || indicMedical.some((term) => term.test(normalized))
 }
 export default endpoint(
   { tags: [], guardrails: [], summary: '', model, disclaimer },
@@ -82,11 +96,7 @@ export default endpoint(
             ? noMedicalSummary
             : guardrails.length && typeof result.summary === 'string'
               ? result.summary.slice(0, 300)
-              : typeof result.summary === 'string' &&
-                  result.summary.trim() &&
-                  !/knee|shoulder|back|spine|balance/i.test(result.summary)
-                ? result.summary.slice(0, 300)
-                : 'No specific comfort restrictions were found in this note.',
+              : 'No specific comfort restrictions were found in this note.',
           disclaimer,
           model,
         }

@@ -9,9 +9,21 @@ export const HOLD = 30000
 export const EXTEND_MS = 10000
 // Long gaps between frames (tab hidden, camera stall) never count as practice.
 const MAX_STEP = 1000
-export function initial(ids: number[], simulated = false) {
+export function practicePlan(ids: readonly number[], guardrails: readonly string[]) {
+  const replace = guardrails.includes('shoulder-gentle') &&
+    ids.some((id) => poses[id].slug === 'raised-arms')
+  const star = poses.findIndex((pose) => pose.slug === 'five-pointed-star')
   return {
-    ids,
+    ids: ids.map((id) => replace && poses[id].slug === 'raised-arms' ? star : id),
+    adaptationReason: replace
+      ? 'Raised Arms was replaced with Five-Pointed Star to keep hands at or below shoulder height for shoulder comfort, based on your note.'
+      : '',
+  }
+}
+export function initial(ids: readonly number[], simulated = false, guardrails: readonly string[] = []) {
+  return {
+    ...practicePlan(ids, guardrails),
+    requestedIds: ids,
     simulated,
     index: 0,
     side: 'RIGHT' as Side,
@@ -24,6 +36,7 @@ export function initial(ids: number[], simulated = false) {
     // "Easier" asked for the gentle modification on this pose/side.
     easier: false,
     completed: 0,
+    elapsed: 0,
     total: 0,
     points: 0,
     samples: 0,
@@ -98,45 +111,74 @@ export function extendHold(s: State, ms = EXTEND_MS): State {
 export function makeEasier(s: State): State {
   return { ...s, easier: true }
 }
-export function tick(s: State, now: number, score: number | null): State {
-  if (s.paused || s.index >= s.ids.length) return s
-  const aligned = score === 100
+// A note started on Home may finish while the camera is opening or a pose
+// is under way. Never rewrite a pose already completed or carry its hold over.
+export function updatePlan(s: State, guardrails: readonly string[]): State {
+  const plan = practicePlan(s.requestedIds.slice(s.index), guardrails)
+  const ids = [...s.ids.slice(0, s.index), ...plan.ids]
+  if (ids.every((id, i) => s.ids[i] === id)) return s
+  return {
+    ...(ids[s.index] === s.ids[s.index] ? s : repeat(s)),
+    ids,
+    adaptationReason: plan.adaptationReason,
+  }
+}
+export function switchedAutomatically(before: State, after: State) {
+  return before.index === after.index && before.side !== after.side &&
+    after.practice[before.side] >= targetMs(after, before.side)
+}
+
+export function tick(s: State, now: number, score: number | null, partial = false): State {
+  if (s.simulated || s.paused || s.index >= s.ids.length) return s
+  // Drop the baseline as well, so returning to frame cannot credit the gap.
+  if (score === null)
+    return { ...s, last: null, alignedAt: -Infinity, entered: null, locked: false }
+  const aligned = !partial && score === 100
   const dt = s.last === null ? 0 : Math.max(0, now - s.last)
   // Pause credit during a wobble. After the grace window require a fresh stable entry.
-  const continuous = s.last !== null && dt <= 1000
+  const continuous = s.last !== null && dt <= MAX_STEP
   const retained =
     continuous &&
     s.locked &&
-    score !== null &&
+    !partial &&
     ((s.last === s.alignedAt && aligned) || now - s.alignedAt <= 800)
   const entered = aligned ? (continuous ? (s.entered ?? now) : now) : null
-  const locked =
-    retained || (entered !== null && (s.simulated || now - entered >= 600))
+  const locked = retained || (entered !== null && now - entered >= 600)
   const target = targetMs(s)
   const credit =
     aligned && retained && s.last === s.alignedAt
-      ? Math.min(target - s.held[s.side], dt)
+      ? Math.min(target - s.practice[s.side], dt)
       : 0
-  // Practice time flows while the pose is on screen, aligned or not, so a
-  // beginner who never reaches perfect alignment still moves through the flow.
-  const practice = s.practice ?? zero()
-  const step = Math.min(dt, MAX_STEP)
-  const next = {
+  return progress({
     ...s,
-    practice: {
-      ...practice,
-      [s.side]: Math.min(target, practice[s.side] + step),
-    },
-    extra: s.extra ?? zero(),
-    easier: s.easier ?? false,
-    last: now,
     entered,
     locked,
-    alignedAt: aligned ? now : score === null ? -Infinity : s.alignedAt,
-    points: s.points + (score ?? 0),
-    samples: s.samples + Number(score !== null),
+    alignedAt: aligned ? now : partial ? -Infinity : s.alignedAt,
+    // Partial observations help practice, but never enter whole-pose statistics.
+    points: s.points + (partial ? 0 : score),
+    samples: s.samples + Number(!partial),
     total: s.total + Math.max(0, credit),
     held: { ...s.held, [s.side]: s.held[s.side] + Math.max(0, credit) },
+  }, now, continuous ? dt : 0)
+}
+
+// The preview runs on its own clock and never submits an alignment sample.
+export function tickPreview(s: State, now: number): State {
+  if (!s.simulated || s.paused || s.index >= s.ids.length) return s
+  return progress(s, now, s.last === null ? 0 : Math.max(0, now - s.last))
+}
+
+function progress(s: State, now: number, dt: number): State {
+  const target = targetMs(s)
+  const step = Math.min(dt, MAX_STEP, remainingMs(s))
+  const next = {
+    ...s,
+    elapsed: s.elapsed + step,
+    practice: {
+      ...s.practice,
+      [s.side]: s.practice[s.side] + step,
+    },
+    last: now,
   }
   if (next.practice[s.side] < target) return next
   if (

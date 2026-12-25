@@ -1,0 +1,147 @@
+import { expect, it, vi } from 'vitest'
+import { practiceHistory, releaseOnExit } from '../src/practiceHistory'
+import { Playback } from '../src/voice/playback'
+
+// Only traversal dispatches popstate. Back is asynchronous, just like in a
+// browser, so a second Home click can race it.
+function browser(path = '/') {
+  const location = new URL(path, 'https://yogai.test')
+  const entries = [{ url: location.href, state: null as unknown }]
+  let index = 0
+  const events = new EventTarget()
+  function move(by: number) {
+    if (!entries[index + by]) throw Error('Left the app')
+    index += by
+    location.href = entries[index].url
+    events.dispatchEvent(new Event('popstate'))
+  }
+  const history = {
+    get state() { return entries[index].state },
+    replaceState(state: unknown, _: string, url?: string | URL | null) {
+      location.href = new URL(url ?? '', location).href
+      entries[index] = { url: location.href, state }
+    },
+    pushState(state: unknown, title: string, url?: string | URL | null) {
+      entries.splice(++index)
+      history.replaceState(state, title, url)
+    },
+    back: vi.fn(() => queueMicrotask(() => move(-1))),
+  }
+  return Object.assign(events, { location, history, entries, back: () => move(-1), forward: () => move(1) })
+}
+
+const summary = { simulated: false, stats: [['2', 'Poses completed']], date: '1 January' }
+
+it('Back from live practice stops media and returns to Home in one traversal', async () => {
+  const tab = browser()
+  const nav = practiceHistory(tab)
+  const render = vi.fn()
+  nav.listen(render)
+  expect(nav.current.screen).toBe('home')
+  const live = nav.start(false)!
+  expect(live.screen).toBe('calibration')
+  expect(tab.location.hash).toBe('#session')
+  const camera = vi.fn(), microphone = vi.fn(), destroyVad = vi.fn()
+  const player = new Playback()
+  const source = { start: vi.fn(), connect: vi.fn(), stop: vi.fn() }
+  const context = { createBufferSource: () => source } as unknown as AudioContext
+  await player.play(player.automatic()!, context, {} as AudioBuffer, 'Breathe', vi.fn())
+  const releaseCamera = releaseOnExit(live.exit, camera)
+  const releaseVoice = releaseOnExit(live.exit, () => {
+    microphone()
+    destroyVad()
+    player.interrupt(false)
+  })
+  tab.back()
+  expect(render).toHaveBeenCalledWith(nav.current)
+  expect(nav.current.screen).toBe('home')
+  expect(tab.location.hash).toBe('')
+  expect(player.playing).toBe(false)
+  for (const stop of [camera, microphone, destroyVad, source.stop]) expect(stop).toHaveBeenCalledOnce()
+  // Unmount must not re-release the same resources.
+  releaseCamera()
+  releaseVoice()
+  expect(camera).toHaveBeenCalledOnce()
+  expect(destroyVad).toHaveBeenCalledOnce()
+})
+
+it('replaces the session with recap and cancels its last cue on Back', () => {
+  const tab = browser()
+  const nav = practiceHistory(tab)
+  nav.listen(vi.fn())
+  const practice = nav.start(true)!
+  expect(practice.screen).toBe('session')
+  const recap = nav.finish(practice, summary)!
+  expect(recap.screen).toBe('recap')
+  expect(tab.location.hash).toBe('#recap')
+  expect(tab.entries).toHaveLength(2)
+  expect(practice.exit.aborted).toBe(false)
+  tab.back()
+  expect(nav.current.screen).toBe('home')
+  expect(practice.exit.aborted).toBe(true)
+  tab.forward()
+  expect(nav.current).toMatchObject({ screen: 'recap', summary })
+  expect(nav.current.exit.aborted).toBe(false)
+})
+
+it('uses the same Back for calibration, the brand and recap without duplicate entries', async () => {
+  const tab = browser()
+  const nav = practiceHistory(tab)
+  nav.listen(vi.fn())
+  nav.home()
+  expect(tab.history.back).not.toHaveBeenCalled()
+  for (const recap of [false, true]) {
+    const page = nav.start(false)!
+    expect(nav.start(false)).toBeUndefined()
+    if (recap) nav.finish(page, summary)
+    nav.home()
+    nav.home()
+    expect(nav.finish(page, summary)).toBeUndefined()
+    await Promise.resolve()
+    expect(nav.current.screen).toBe('home')
+    expect(tab.entries).toHaveLength(2)
+  }
+  expect(tab.history.back).toHaveBeenCalledTimes(2)
+})
+
+it('ignores a late completion after Back, including after another start', () => {
+  const tab = browser()
+  const nav = practiceHistory(tab)
+  nav.listen(vi.fn())
+  const first = nav.start(false)!
+  tab.back()
+  expect(nav.finish(first, summary)).toBeUndefined()
+  const second = nav.start(true)!
+  expect(nav.finish(first, summary)).toBeUndefined()
+  expect(nav.current).toBe(second)
+  expect(tab.location.hash).toBe('#session')
+})
+
+it.each(['#session', '?screen=session', '?demo=1', '?screen=calibration'])(
+  'keeps a single Home entry for %s and restores a preview on refresh and Forward', path => {
+    const tab = browser('/' + path)
+    const nav = practiceHistory(tab)
+    expect(nav.current.screen).toBe(path.includes('calibration') ? 'calibration' : 'session')
+    const refreshed = practiceHistory(tab)
+    refreshed.listen(vi.fn())
+    expect(refreshed.current.screen).toBe('session')
+    expect(tab.entries).toHaveLength(2)
+    tab.back()
+    expect(tab.location.href).toBe('https://yogai.test/')
+    expect(refreshed.current.screen).toBe('home')
+    tab.forward()
+    expect(refreshed.current.screen).toBe('session')
+  },
+)
+
+it('refreshes recap with the original totals and preserves unrelated query parameters', () => {
+  const tab = browser('/?lang=hi')
+  const nav = practiceHistory(tab)
+  nav.finish(nav.start(false)!, summary)
+  const refreshed = practiceHistory(tab)
+  refreshed.listen(vi.fn())
+  expect(refreshed.current).toMatchObject({ screen: 'recap', summary })
+  tab.back()
+  expect(tab.location.href).toBe('https://yogai.test/?lang=hi')
+  expect(refreshed.current.screen).toBe('home')
+})

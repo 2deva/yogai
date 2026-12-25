@@ -3,6 +3,9 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwind from '@tailwindcss/vite'
 export default defineConfig({
+  // Sarvam credentials belong to the server. The browser and unit tests
+  // need no local environment files.
+  envDir: false,
   plugins: [
     react(),
     tailwind(),

@@ -2,9 +2,9 @@
 <!-- Open /tests/studio.html on the Vite dev server. No camera access required. -->
 <title>YOGAI studio browser checks</title>
 <pre>Running…</pre>
-<iframe allow="camera 'none'"></iframe>
+<iframe allow="camera 'none'; microphone 'none'"></iframe>
 <script type="module">
-  import { breath, languages } from '/src/catalog.ts'
+  import { languages } from '/src/catalog.ts'
 
   const frame = document.querySelector('iframe')
   const output = document.querySelector('pre')
@@ -23,6 +23,15 @@
       root.scrollWidth === root.clientWidth &&
       find('.controls').getBoundingClientRect().bottom <= root.clientHeight
   }
+  function hasGuidance(code) {
+    const cue = find('.voicebar .coach-line.is-cue')
+    const phase = find('.voicebar .phase-pill')
+    if (!phase?.textContent || !cue?.textContent) return false
+    if (cue.getBoundingClientRect().top < find('.stage').getBoundingClientRect().bottom) return false
+    if (code === 'hi-IN') return /\p{Script=Devanagari}/u.test(cue.textContent)
+    if (code === 'te-IN') return /\p{Script=Telugu}/u.test(cue.textContent)
+    return true
+  }
 
   async function check(width, height) {
     frame.width = width
@@ -33,19 +42,45 @@
     const video = find('.guide video')
     await until(() => video.poster && video.loop && !video.paused &&
       video.readyState >= 2 && video.currentTime > 0, 'Guide did not autoplay')
+    if (video.currentTime >= video.duration / 2)
+      throw Error('Guide skipped the entry')
+    await until(() => find('.eyebrow')?.textContent.includes('Guided preview') &&
+      !find('.metrics').textContent.includes('%'), 'Preview shows a measured score')
+    const style = frame.contentWindow.getComputedStyle(video)
+    const rect = video.getBoundingClientRect()
+    if (style.objectFit !== 'contain' || !rect.width || !rect.height)
+      throw Error('Guide is hidden or cropped')
+    if (width > height && Math.abs(rect.width - rect.height) > 1)
+      throw Error('Desktop guide card is not square')
     const select = find('select')
     for (const [code, name] of Object.entries(languages)) {
       select.value = code
       select.dispatchEvent(new Event('change', { bubbles: true }))
       await until(() => find('.lang span').textContent === name &&
-        (find('.caption small')?.textContent ?? '') === breath[code][1] &&
-        fits(), 'Caption or layout failed for ' + code)
+        hasGuidance(code) && fits(), 'Caption or layout failed for ' + code)
     }
     find('.placeholder button').click()
     await until(() => find('.cal .camstatus')?.textContent === 'Camera unavailable' &&
       fits(), 'Calibration fallback failed')
     find('.cal .primary').click()
-    await until(() => find('.placeholder') && fits(), 'Demo did not resume')
+    await until(() => find('.placeholder') && fits(), 'Preview did not resume')
+    const app = frame.contentWindow
+    app.history.back()
+    await until(() => find('.hero') && !app.location.hash, 'Back did not return to Home')
+    const cards = [...frame.contentDocument.querySelectorAll('.flow')]
+    for (const [i, label] of ['3 min', '3 min', '5 min'].entries()) {
+      if (!cards[i].querySelector('.meta').textContent.includes(label))
+        throw Error('Incorrect flow duration')
+      const matrix = cards[i].querySelector('.branch').getScreenCTM()
+      if (!matrix.a || Math.abs(matrix.a - matrix.d) > 0.001)
+        throw Error('Flow artwork stretched')
+    }
+    find('.try-demo').click()
+    await until(() => find('.placeholder') && app.location.hash === '#session', 'Session route failed')
+    find('.controls button:last-child').click()
+    await until(() => find('.recap') && app.location.hash === '#recap', 'Recap route failed')
+    app.history.back()
+    await until(() => find('.hero') && !app.location.hash, 'Back from recap did not return to Home')
   }
 
   try {

@@ -1,0 +1,35 @@
+import { createStore } from 'zustand/vanilla'
+import type { Language } from '../catalog'
+import { vision } from '../voice/sarvamClient'
+import { savePreferences } from './guardrails'
+
+export const noteScan = createStore(() => ({ reading: false, status: '' }))
+
+async function sampleNote() {
+  const response = await fetch('/samples/hindi-physio-note.png')
+  if (!response.ok) throw Error('Sample unavailable')
+  const image = await response.blob()
+  if (image.type !== 'image/png') throw Error('Sample unavailable')
+  return new File([image], 'hindi-physio-note.png', { type: image.type })
+}
+
+// The scan can finish after the user has already started practice.
+export async function readNote(language: Language, file?: File) {
+  if (noteScan.getState().reading) return
+  if (file && file.size > 8 * 1024 * 1024) {
+    noteScan.setState({ status: 'Choose a file up to 8 MB.' })
+    return
+  }
+  noteScan.setState({ reading: true, status: file ? 'Reading note…' : 'Reading Hindi sample…' })
+  try {
+    const result = await vision(file ?? await sampleNote(), file ? language : 'hi-IN')
+    if (result.offline) throw Error('Vision unavailable')
+    savePreferences(result)
+    noteScan.setState({ status: result.guardrails.length || result.summary
+      ? '' : 'No comfort preferences found.' })
+  } catch {
+    noteScan.setState({ status: 'Note analysis unavailable. Preferences unchanged.' })
+  } finally {
+    noteScan.setState({ reading: false })
+  }
+}

@@ -99,6 +99,27 @@
    "url": "/audio/cues/en-IN/listening.mp3",
    "text": "I'm listening. Go ahead.",
    "bytes": 10884
+  },
+  "ease_front_knee": {
+   "text": "Straighten your front knee slightly."
+  },
+  "ease_left_knee": {
+   "text": "Straighten your left knee slightly."
+  },
+  "ease_right_knee": {
+   "text": "Straighten your right knee slightly."
+  },
+  "bend_left_knee": {
+   "text": "Bend your left knee a little more."
+  },
+  "bend_right_knee": {
+   "text": "Bend your right knee a little more."
+  },
+  "straighten_one_leg": {
+   "text": "Gently straighten your leg."
+  },
+  "limit_shoulders": {
+   "text": "Keep your arms at or below shoulder height."
   }
  },
  "hi-IN": {
@@ -201,6 +222,27 @@
    "url": "/audio/cues/hi-IN/listening.mp3",
    "text": "मैं सुन रहा हूँ, बोलिए।",
    "bytes": 9003
+  },
+  "ease_front_knee": {
+   "text": "आगे वाला घुटना थोड़ा सीधा कीजिए।"
+  },
+  "ease_left_knee": {
+   "text": "बायाँ घुटना थोड़ा सीधा कीजिए।"
+  },
+  "ease_right_knee": {
+   "text": "दायाँ घुटना थोड़ा सीधा कीजिए।"
+  },
+  "bend_left_knee": {
+   "text": "बायाँ घुटना थोड़ा और मोड़िए।"
+  },
+  "bend_right_knee": {
+   "text": "दायाँ घुटना थोड़ा और मोड़िए।"
+  },
+  "straighten_one_leg": {
+   "text": "धीरे से पैर सीधा कीजिए।"
+  },
+  "limit_shoulders": {
+   "text": "बाँहें कंधों की ऊँचाई तक या उससे नीचे रखिए।"
   }
  },
  "te-IN": {
@@ -303,6 +345,27 @@
    "url": "/audio/cues/te-IN/listening.mp3",
    "text": "నేను వింటున్నాను, చెప్పండి.",
    "bytes": 15116
+  },
+  "ease_front_knee": {
+   "text": "ముందు మోకాలిని కాస్త నిటారుగా చేయండి."
+  },
+  "ease_left_knee": {
+   "text": "ఎడమ మోకాలిని కాస్త నిటారుగా చేయండి."
+  },
+  "ease_right_knee": {
+   "text": "కుడి మోకాలిని కాస్త నిటారుగా చేయండి."
+  },
+  "bend_left_knee": {
+   "text": "ఎడమ మోకాలిని ఇంకొంచెం వంచండి."
+  },
+  "bend_right_knee": {
+   "text": "కుడి మోకాలిని ఇంకొంచెం వంచండి."
+  },
+  "straighten_one_leg": {
+   "text": "కాలును మెల్లగా నిటారుగా చేయండి."
+  },
+  "limit_shoulders": {
+   "text": "చేతులు భుజాల ఎత్తులో లేదా అంతకంటే కింద ఉంచండి."
   }
  },
  "ta-IN": {
@@ -365,6 +428,27 @@
   },
   "listening": {
    "text": "நான் கேக்குறேன். தொடருங்க."
+  },
+  "ease_front_knee": {
+   "text": "முன் முழங்காலைச் சற்று நேராக்குங்கள்."
+  },
+  "ease_left_knee": {
+   "text": "இடது முழங்காலைச் சற்று நேராக்குங்கள்."
+  },
+  "ease_right_knee": {
+   "text": "வலது முழங்காலைச் சற்று நேராக்குங்கள்."
+  },
+  "bend_left_knee": {
+   "text": "இடது முழங்காலை இன்னும் கொஞ்சம் வளையுங்கள்."
+  },
+  "bend_right_knee": {
+   "text": "வலது முழங்காலை இன்னும் கொஞ்சம் வளையுங்கள்."
+  },
+  "straighten_one_leg": {
+   "text": "காலை மெதுவாக நேராக்குங்கள்."
+  },
+  "limit_shoulders": {
+   "text": "கைகளைத் தோள் உயரத்தில் அல்லது அதற்குக் கீழே வைத்துக் கொள்ளுங்கள்."
   }
  },
  "kn-IN": {
@@ -427,6 +511,27 @@
   },
   "listening": {
    "text": "ನಾನು ಕೇಳಿಸಿಕೊಳ್ಳುತ್ತಿದ್ದೇನೆ. ಮುಂದುವರಿಸಿ."
+  },
+  "ease_front_knee": {
+   "text": "ಮುಂದಿನ ಮೊಣಕಾಲನ್ನು ಸ್ವಲ್ಪ ನೇರಗೊಳಿಸಿ."
+  },
+  "ease_left_knee": {
+   "text": "ಎಡ ಮೊಣಕಾಲನ್ನು ಸ್ವಲ್ಪ ನೇರಗೊಳಿಸಿ."
+  },
+  "ease_right_knee": {
+   "text": "ಬಲ ಮೊಣಕಾಲನ್ನು ಸ್ವಲ್ಪ ನೇರಗೊಳಿಸಿ."
+  },
+  "bend_left_knee": {
+   "text": "ಎಡ ಮೊಣಕಾಲನ್ನು ಇನ್ನೂ ಸ್ವಲ್ಪ ಬಗ್ಗಿಸಿ."
+  },
+  "bend_right_knee": {
+   "text": "ಬಲ ಮೊಣಕಾಲನ್ನು ಇನ್ನೂ ಸ್ವಲ್ಪ ಬಗ್ಗಿಸಿ."
+  },
+  "straighten_one_leg": {
+   "text": "ಕಾಲನ್ನು ನಿಧಾನವಾಗಿ ನೇರಗೊಳಿಸಿ."
+  },
+  "limit_shoulders": {
+   "text": "ಕೈಗಳನ್ನು ಭುಜದ ಎತ್ತರದಲ್ಲಿ ಅಥವಾ ಅದಕ್ಕಿಂತ ಕೆಳಗೆ ಇಡಿ."
   }
  },
  "ml-IN": {
@@ -489,6 +594,27 @@
   },
   "listening": {
    "text": "ഞാൻ ശ്രദ്ധിക്കുന്നുണ്ട്. തുടങ്ങാം."
+  },
+  "ease_front_knee": {
+   "text": "മുൻവശത്തെ കാൽമുട്ട് അല്പം നേരെയാക്കൂ."
+  },
+  "ease_left_knee": {
+   "text": "ഇടത് കാൽമുട്ട് അല്പം നേരെയാക്കൂ."
+  },
+  "ease_right_knee": {
+   "text": "വലത് കാൽമുട്ട് അല്പം നേരെയാക്കൂ."
+  },
+  "bend_left_knee": {
+   "text": "ഇടത് കാൽമുട്ട് കുറച്ചുകൂടി വളയ്ക്കൂ."
+  },
+  "bend_right_knee": {
+   "text": "വലത് കാൽമുട്ട് കുറച്ചുകൂടി വളയ്ക്കൂ."
+  },
+  "straighten_one_leg": {
+   "text": "കാൽ പതുക്കെ നേരെയാക്കൂ."
+  },
+  "limit_shoulders": {
+   "text": "കൈകൾ തോളിന്റെ ഉയരത്തിലോ അതിനു താഴെയോ വയ്ക്കൂ."
   }
  },
  "bn-IN": {
@@ -551,6 +677,27 @@
   },
   "listening": {
    "text": "আমি শুনছি। বলুন।"
+  },
+  "ease_front_knee": {
+   "text": "সামনের হাঁটুটা একটু সোজা করুন।"
+  },
+  "ease_left_knee": {
+   "text": "বাঁ হাঁটুটা একটু সোজা করুন।"
+  },
+  "ease_right_knee": {
+   "text": "ডান হাঁটুটা একটু সোজা করুন।"
+  },
+  "bend_left_knee": {
+   "text": "বাঁ হাঁটুটা আরেকটু ভাঁজ করুন।"
+  },
+  "bend_right_knee": {
+   "text": "ডান হাঁটুটা আরেকটু ভাঁজ করুন।"
+  },
+  "straighten_one_leg": {
+   "text": "ধীরে ধীরে পা সোজা করুন।"
+  },
+  "limit_shoulders": {
+   "text": "হাত কাঁধের উচ্চতায় বা তার নিচে রাখুন।"
   }
  },
  "mr-IN": {
@@ -613,6 +760,27 @@
   },
   "listening": {
    "text": "मी ऐकत आहे. सांगा पुढे."
+  },
+  "ease_front_knee": {
+   "text": "पुढचा गुडघा थोडा सरळ करा."
+  },
+  "ease_left_knee": {
+   "text": "डावा गुडघा थोडा सरळ करा."
+  },
+  "ease_right_knee": {
+   "text": "उजवा गुडघा थोडा सरळ करा."
+  },
+  "bend_left_knee": {
+   "text": "डावा गुडघा आणखी थोडा वाकवा."
+  },
+  "bend_right_knee": {
+   "text": "उजवा गुडघा आणखी थोडा वाकवा."
+  },
+  "straighten_one_leg": {
+   "text": "पाय हळूच सरळ करा."
+  },
+  "limit_shoulders": {
+   "text": "हात खांद्याच्या उंचीवर किंवा त्याखाली ठेवा."
   }
  },
  "gu-IN": {
@@ -675,6 +843,27 @@
   },
   "listening": {
    "text": "હું સાંભળી રહ્યો છું. આગળ વધો."
+  },
+  "ease_front_knee": {
+   "text": "આગળનો ઘૂંટણ થોડો સીધો કરો."
+  },
+  "ease_left_knee": {
+   "text": "ડાબો ઘૂંટણ થોડો સીધો કરો."
+  },
+  "ease_right_knee": {
+   "text": "જમણો ઘૂંટણ થોડો સીધો કરો."
+  },
+  "bend_left_knee": {
+   "text": "ડાબો ઘૂંટણ થોડો વધુ વાળો."
+  },
+  "bend_right_knee": {
+   "text": "જમણો ઘૂંટણ થોડો વધુ વાળો."
+  },
+  "straighten_one_leg": {
+   "text": "પગ ધીમેથી સીધો કરો."
+  },
+  "limit_shoulders": {
+   "text": "હાથ ખભાની ઊંચાઈ પર કે તેનાથી નીચે રાખો."
   }
  },
  "pa-IN": {
@@ -737,6 +926,27 @@
   },
   "listening": {
    "text": "ਮੈਂ ਸੁਣ ਰਿਹਾ ਹਾਂ। ਤੁਸੀਂ ਅੱਗੇ ਵਧੋ।।"
+  },
+  "ease_front_knee": {
+   "text": "ਅੱਗੇ ਵਾਲਾ ਗੋਡਾ ਥੋੜ੍ਹਾ ਸਿੱਧਾ ਕਰੋ।"
+  },
+  "ease_left_knee": {
+   "text": "ਖੱਬਾ ਗੋਡਾ ਥੋੜ੍ਹਾ ਸਿੱਧਾ ਕਰੋ।"
+  },
+  "ease_right_knee": {
+   "text": "ਸੱਜਾ ਗੋਡਾ ਥੋੜ੍ਹਾ ਸਿੱਧਾ ਕਰੋ।"
+  },
+  "bend_left_knee": {
+   "text": "ਖੱਬਾ ਗੋਡਾ ਥੋੜ੍ਹਾ ਹੋਰ ਮੋੜੋ।"
+  },
+  "bend_right_knee": {
+   "text": "ਸੱਜਾ ਗੋਡਾ ਥੋੜ੍ਹਾ ਹੋਰ ਮੋੜੋ।"
+  },
+  "straighten_one_leg": {
+   "text": "ਲੱਤ ਹੌਲੀ ਜਿਹੀ ਸਿੱਧੀ ਕਰੋ।"
+  },
+  "limit_shoulders": {
+   "text": "ਬਾਹਾਂ ਮੋਢਿਆਂ ਦੀ ਉਚਾਈ ਤੱਕ ਜਾਂ ਉਸ ਤੋਂ ਹੇਠਾਂ ਰੱਖੋ।"
   }
  },
  "od-IN": {
@@ -799,6 +1009,27 @@
   },
   "listening": {
    "text": "ମୁଁ ଶୁଣୁଛି। ଆଗକୁ ବଢ଼ନ୍ତୁ।"
+  },
+  "ease_front_knee": {
+   "text": "ଆଗ ଆଣ୍ଠୁକୁ ଟିକେ ସିଧା କରନ୍ତୁ।"
+  },
+  "ease_left_knee": {
+   "text": "ବାମ ଆଣ୍ଠୁକୁ ଟିକେ ସିଧା କରନ୍ତୁ।"
+  },
+  "ease_right_knee": {
+   "text": "ଡାହାଣ ଆଣ୍ଠୁକୁ ଟିକେ ସିଧା କରନ୍ତୁ।"
+  },
+  "bend_left_knee": {
+   "text": "ବାମ ଆଣ୍ଠୁକୁ ଆଉ ଟିକେ ବଙ୍କା କରନ୍ତୁ।"
+  },
+  "bend_right_knee": {
+   "text": "ଡାହାଣ ଆଣ୍ଠୁକୁ ଆଉ ଟିକେ ବଙ୍କା କରନ୍ତୁ।"
+  },
+  "straighten_one_leg": {
+   "text": "ଗୋଡ଼କୁ ଧୀରେ ସିଧା କରନ୍ତୁ।"
+  },
+  "limit_shoulders": {
+   "text": "ହାତକୁ କାନ୍ଧ ଉଚ୍ଚତାରେ କିମ୍ବା ତା’ ତଳେ ରଖନ୍ତୁ।"
   }
  }
 }

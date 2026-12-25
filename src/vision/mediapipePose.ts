@@ -1,4 +1,4 @@
-import { smooth, type Point } from '../engine/poseEvaluator'
+import { maskOutsideFrame, smooth, visible, type Point } from '../engine/poseEvaluator'
 export async function loadPose() {
   const { FilesetResolver, PoseLandmarker } =
     await import('@mediapipe/tasks-vision')
@@ -24,7 +24,8 @@ export async function loadPose() {
 export function track(
   video: HTMLVideoElement,
   landmarker: Awaited<ReturnType<typeof loadPose>>,
-  onFrame: (raw: Point[], aspect: Point[], world: Point[], now: number) => void,
+  onFrame: (raw: Point[], world: Point[], now: number) => void,
+  visibleFrame: (frame: Point[]) => Point[] = maskOutsideFrame,
 ) {
   const interval = 1000 / (matchMedia('(pointer:coarse)').matches ? 12 : 18)
   let last = -Infinity,
@@ -41,17 +42,15 @@ export function track(
       last = now
       time = video.currentTime
       const result = landmarker.detectForVideo(video, now)
-      raw = smooth(raw, result.landmarks[0] ?? [])
-      world = smooth(world, result.worldLandmarks[0] ?? [])
-      onFrame(
-        raw,
-        raw.map((p) => ({
-          ...p,
-          x: (p.x * video.videoWidth) / video.videoHeight,
-        })),
-        world,
-        now,
+      // A cover crop can hide a joint even while it is inside the sensor.
+      // Mask in the visible viewport before smoothing either skeleton.
+      raw = smooth(raw, visibleFrame(result.landmarks[0] ?? []))
+      // A hidden joint's 3D estimate must not bleed into its first valid frame.
+      const currentWorld = (result.worldLandmarks[0] ?? []).map((p, i) =>
+        visible(raw[i]) ? p : { ...p, visibility: 0 },
       )
+      world = smooth(world, currentWorld)
+      onFrame(raw, world, now)
     }
     id = requestAnimationFrame(draw)
   }

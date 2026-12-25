@@ -7,10 +7,10 @@
       "sanskrit": "Tadasana",
       "video": "/poses/mountain.mp4",
       "poster": "/poses/mountain.jpg",
-      "durationSec": 6.042,
+      "durationSec": 10.0,
       "width": 720,
       "height": 720,
-      "sizeBytes": 318208
+      "sizeBytes": 496666
     },
     {
       "slug": "raised-arms",
@@ -18,10 +18,10 @@
       "sanskrit": "Urdhva Hastasana",
       "video": "/poses/raised-arms.mp4",
       "poster": "/poses/raised-arms.jpg",
-      "durationSec": 6.041667,
+      "durationSec": 10.0,
       "width": 720,
       "height": 720,
-      "sizeBytes": 382106
+      "sizeBytes": 606604
     },
     {
       "slug": "five-pointed-star",
@@ -29,10 +29,10 @@
       "sanskrit": "Utthita Tadasana",
       "video": "/poses/five-pointed-star.mp4",
       "poster": "/poses/five-pointed-star.jpg",
-      "durationSec": 6.042,
+      "durationSec": 10.0,
       "width": 720,
       "height": 720,
-      "sizeBytes": 378103
+      "sizeBytes": 610203
     },
     {
       "slug": "warrior-ii",
@@ -40,10 +40,10 @@
       "sanskrit": "Virabhadrasana II",
       "video": "/poses/warrior-ii.mp4",
       "poster": "/poses/warrior-ii.jpg",
-      "durationSec": 6.041667,
+      "durationSec": 8.333333,
       "width": 720,
       "height": 720,
-      "sizeBytes": 376587
+      "sizeBytes": 534225
     },
     {
       "slug": "goddess",
@@ -51,10 +51,10 @@
       "sanskrit": "Utkata Konasana",
       "video": "/poses/goddess.mp4",
       "poster": "/poses/goddess.jpg",
-      "durationSec": 6.042,
+      "durationSec": 10.0,
       "width": 720,
       "height": 720,
-      "sizeBytes": 399070
+      "sizeBytes": 655923
     },
     {
       "slug": "standing-side-bend",
@@ -62,10 +62,10 @@
       "sanskrit": "Parsva Tadasana",
       "video": "/poses/standing-side-bend.mp4",
       "poster": "/poses/standing-side-bend.jpg",
-      "durationSec": 6.042,
+      "durationSec": 10.0,
       "width": 720,
       "height": 720,
-      "sizeBytes": 361395
+      "sizeBytes": 585236
     },
     {
       "slug": "tree",
@@ -73,10 +73,10 @@
       "sanskrit": "Vrikshasana",
       "video": "/poses/tree.mp4",
       "poster": "/poses/tree.jpg",
-      "durationSec": 6.042,
+      "durationSec": 10.0,
       "width": 720,
       "height": 720,
-      "sizeBytes": 332008
+      "sizeBytes": 526913
     },
     {
       "slug": "triangle",
@@ -84,10 +84,10 @@
       "sanskrit": "Utthita Trikonasana",
       "video": "/poses/triangle.mp4",
       "poster": "/poses/triangle.jpg",
-      "durationSec": 6.042,
+      "durationSec": 12.0,
       "width": 720,
       "height": 720,
-      "sizeBytes": 390523
+      "sizeBytes": 746468
     },
     {
       "slug": "chair",
@@ -95,10 +95,10 @@
       "sanskrit": "Utkatasana",
       "video": "/poses/chair.mp4",
       "poster": "/poses/chair.jpg",
-      "durationSec": 6.042,
+      "durationSec": 7.5,
       "width": 720,
       "height": 720,
-      "sizeBytes": 390584
+      "sizeBytes": 504489
     },
     {
       "slug": "warrior-i",
@@ -106,10 +106,10 @@
       "sanskrit": "Virabhadrasana I",
       "video": "/poses/warrior-i.mp4",
       "poster": "/poses/warrior-i.jpg",
-      "durationSec": 6.042,
+      "durationSec": 12.0,
       "width": 720,
       "height": 720,
-      "sizeBytes": 422150
+      "sizeBytes": 803932
     }
   ]
 }

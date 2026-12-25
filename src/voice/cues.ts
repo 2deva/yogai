@@ -1,8 +1,17 @@
-import { tts } from './sarvamClient'
 import type { Language } from '../catalog'
+import manifest from '../../public/audio/cues/manifest.json'
+import { cachedSpeech } from './speechAudio'
+
 const keys: Record<string, string> = {
-  'Adjust your knee bend': 'adjust_knee',
-  'Straighten your leg': 'straighten_leg',
+  'Bend your front knee a little more': 'adjust_knee',
+  'Straighten your front knee slightly': 'ease_front_knee',
+  'Bend your left knee a little more': 'bend_left_knee',
+  'Bend your right knee a little more': 'bend_right_knee',
+  'Straighten your left knee slightly': 'ease_left_knee',
+  'Straighten your right knee slightly': 'ease_right_knee',
+  'Straighten your back leg': 'straighten_leg',
+  'Straighten your leg': 'straighten_one_leg',
+  'Keep your arms at or below shoulder height': 'limit_shoulders',
   'Relax your arms': 'relax_arms',
   'Reach out at shoulder height': 'shoulder_height',
   'Reach higher': 'reach_higher',
@@ -23,20 +32,24 @@ export function cueKeyFor(primaryCueKey: string | null, score: number | null) {
       ? 'aligned'
       : (keys[primaryCueKey] ?? '')
 }
-// url present: pre-cached bulbul:v4-pro mp3 (en-IN, hi-IN, te-IN).
-// text only: native-script translation, spoken on demand by live /api/tts (bulbul:v4-pro) and cached in memory.
+
+// Speech and captions share the same source, including cues without an MP3.
 type Entry = { url?: string; text: string }
-type Manifest = Record<string, Record<string, Entry>>
-let manifest: Promise<Manifest> | undefined
-const buffers = new Map<string, Promise<AudioBuffer>>()
-const decode = (context: AudioContext, bytes: ArrayBuffer) =>
-  context.decodeAudioData(bytes)
-function cached(id: string, load: () => Promise<AudioBuffer>) {
-  let buffer = buffers.get(id)
+const cues: Record<string, Record<string, Entry>> = manifest
+export function cueText(key: string, language: string): string | undefined {
+  return cues[language]?.[key]?.text ?? cues['en-IN'][key]?.text
+}
+
+const clips = new Map<string, Promise<AudioBuffer>>()
+function loadClip(context: AudioContext, url: string) {
+  let buffer = clips.get(url)
   if (!buffer) {
-    buffer = load()
-    buffers.set(id, buffer)
-    buffer.catch(() => buffers.delete(id))
+    buffer = fetch(url).then(async (response) => {
+      if (!response.ok) throw Error('Cue unavailable')
+      return context.decodeAudioData(await response.arrayBuffer())
+    })
+    clips.set(url, buffer)
+    buffer.catch(() => clips.delete(url))
   }
   return buffer
 }
@@ -46,18 +59,12 @@ export async function playCue(
   key: string,
   play: (buffer: AudioBuffer, text: string) => Promise<void>,
 ) {
-  manifest ??= fetch('/audio/cues/manifest.json').then((r) => r.json())
-  const entry = (await manifest)[language]?.[key]
+  const code = cues[language]?.[key] ? language as Language : 'en-IN'
+  const entry = cues[code][key]
   if (!entry?.text) return
-  const url = entry.url
-  const buffer = await cached(url ?? language + '/' + key, async () => {
-    if (url) return decode(context, await (await fetch(url)).arrayBuffer())
-    const result = await tts(entry.text, language as Language)
-    if (!result.audios?.length) throw Error('cue unavailable')
-    return decode(
-      context,
-      Uint8Array.from(atob(result.audios[0]), (c) => c.charCodeAt(0)).buffer,
-    )
-  })
+  const synthesize = () => cachedSpeech(context, code, entry.text)
+  const buffer = entry.url
+    ? await loadClip(context, entry.url).catch(synthesize)
+    : await synthesize()
   await play(buffer, entry.text)
 }

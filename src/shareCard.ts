@@ -1,4 +1,22 @@
-export async function shareCard(subtitle: string, stats: string[][]) {
+import { formatElapsed } from './duration'
+import type { SessionState } from './engine/sessionMachine'
+
+// The recap and saved card should always report the same measurements.
+export function recapStats(s: SessionState) {
+  const stats = [
+    [String(s.completed), s.simulated ? 'Poses previewed' : 'Poses completed'],
+    [formatElapsed(s.elapsed), s.simulated ? 'Preview time' : 'Practice time'],
+  ]
+  if (!s.simulated) {
+    stats.push(
+      [s.samples ? formatElapsed(s.total) : '—', 'Aligned hold'],
+      [s.samples ? Math.round(s.points / s.samples) + '%' : '—', 'Full-body alignment'],
+    )
+  }
+  return stats
+}
+
+export async function shareCard(subtitle: string, stats: string[][], title = 'Practice') {
   const canvas = document.createElement('canvas')
   canvas.width = 1200
   canvas.height = 720
@@ -23,15 +41,16 @@ export async function shareCard(subtitle: string, stats: string[][]) {
   ctx.fillText(subtitle, 600, 200)
   ctx.fillStyle = '#302a25'
   ctx.font = 'italic 92px Georgia, serif'
-  ctx.fillText('Practice complete.', 600, 350)
+  ctx.fillText(title + ' complete.', 600, 350)
   stats.forEach(([value, label], i) => {
-    const x = 240 + i * 360
+    const column = 1080 / stats.length
+    const x = 60 + (i + 0.5) * column
     ctx.fillStyle = '#4f775c'
     ctx.font = '64px Georgia, serif'
-    ctx.fillText(value, x, 520, 320)
+    ctx.fillText(value, x, 520, column - 18)
     ctx.fillStyle = '#78675b'
     ctx.font = '23px Arial, sans-serif'
-    ctx.fillText(label.toUpperCase(), x, 578)
+    ctx.fillText(label.toUpperCase(), x, 578, column - 18)
   })
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/png'),

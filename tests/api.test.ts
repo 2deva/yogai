@@ -31,6 +31,18 @@ function mockService(...responses: object[]) {
 }
 const request = (body: BodyInit) =>
   new Request('https://localhost/', { method: 'POST', body })
+it.each(['unknown', 'auto', 'Auto-detect', '', 'hi-IN', 'te-IN'])(
+  'normalizes %j on the outgoing Saaras REST request',
+  async (code) => {
+    const calls = mockService({ transcript: 'test' })
+    const form = new FormData()
+    form.set('file', new File(['sample'], 'clip.wav'))
+    form.set('language_code', code)
+    await stt(request(form))
+    const body = calls[0][1].body as FormData
+    expect(body.get('language_code')).toBe(code.endsWith('-IN') ? code : 'unknown')
+  },
+)
 it('sends REST auto-detection and ten keyterms and normalizes Odia', async () => {
   const calls = mockService({
     transcript: 'test',

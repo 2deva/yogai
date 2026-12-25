@@ -14,12 +14,10 @@ const speakers: Record<string, string> = {
 }
 const flash = 'bulbul:v4-flash'
 const pro = 'bulbul:v4-pro'
-// fast: true (or mode: 'live') picks the low-latency Bulbul v4 Flash voice for
-// live conversational replies. Studio / pre-generated cues keep Bulbul v4 Pro.
+// Studio tools may explicitly request Flash. All live callers (including
+// older clients sending fast=true) get Pro, with Flash only on failure.
 export function ttsModels(input: { fast?: unknown; mode?: unknown; model?: unknown }) {
-  const live = input.fast === true || input.mode === 'live'
-  if (live) return [flash, pro]
-  if (input.model === flash) return [flash]
+  if (input.model === flash && input.mode !== 'live' && input.fast !== true) return [flash]
   return [pro, flash]
 }
 export default endpoint({ audios: [] }, async (req) => {

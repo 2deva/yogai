@@ -1,5 +1,11 @@
 import { languages } from '../src/catalog.js'
-export function language(value: unknown) {
+export function language(value: unknown, target?: 'stt') {
+  // Saaras REST uses "unknown". The WebSocket spelling "auto" must never
+  // leave the REST handler, or be interpreted as the English fallback.
+  if (
+    target === 'stt' &&
+    (value == null || (typeof value === 'string' && /^(unknown|auto|auto-detect)?$/i.test(value.trim())))
+  ) return 'unknown'
   if (value === 'or-IN') return 'od-IN'
   return typeof value === 'string' &&
     value !== 'unknown' &&

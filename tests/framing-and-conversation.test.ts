@@ -1,13 +1,15 @@
 import { it, expect, vi, afterEach } from 'vitest'
 import {
+  alignmentLabel,
   detectFraming,
   evaluatePose,
   type Point,
 } from '../src/engine/poseEvaluator'
 import { cameraConstraints } from '../src/Camera'
 import coach, { requestedLanguage } from '../api/coach'
-import vision, { noMedicalSummary } from '../api/vision'
-import { poses, type Slug } from '../src/catalog'
+import vision, { looksMedical, noMedicalSummary } from '../api/vision'
+import { poses } from '../src/catalog'
+import { fixture, position } from './poseFixtures'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -69,94 +71,44 @@ it('requests tall 4:3 framing on landscape and portrait on phones', () => {
   })
 })
 
-// Aspect-corrected aligned fixtures (same geometry as geometry.test.ts).
-function fixture(slug: Slug) {
-  const p: Point[] = Array.from({ length: 33 }, () => ({
-    x: 0,
-    y: 0,
-    visibility: 1,
-  }))
-  const set = (i: number, x: number, y: number) =>
-    (p[i] = { x, y, visibility: 1 })
-  const lean =
-    slug === 'triangle'
-      ? -4
-      : ['chair', 'standing-side-bend'].includes(slug)
-        ? -1.8
-        : 0
-  for (const i of [0, 1]) {
-    const sign = i ? -1 : 1,
-      x = sign + lean
-    set(23 + i, sign, 0)
-    set(11 + i, x, -4)
-    set(25 + i, sign, 3)
-    set(27 + i, sign, 6)
-    set(13 + i, x, -2)
-    set(15 + i, x, 0)
-    if (
-      ['raised-arms', 'warrior-i', 'chair', 'standing-side-bend'].includes(slug)
-    ) {
-      set(13 + i, x + lean / 2, -6)
-      set(15 + i, x + lean, -8)
-    }
-    if (['warrior-ii', 'five-pointed-star'].includes(slug)) {
-      set(13 + i, x + sign * 2, -4)
-      set(15 + i, x + sign * 4, -4)
-    }
-    if (slug === 'five-pointed-star') {
-      set(25 + i, sign * 2, 3)
-      set(27 + i, sign * 3, 6)
-    }
-    if (
-      slug === 'goddess' ||
-      slug === 'chair' ||
-      (i && slug.startsWith('warrior'))
-    ) {
-      set(25 + i, sign * 4, 1.5)
-      set(27 + i, sign * 4, 5)
-    }
-    if (slug === 'triangle') set(15 + i, x, -4 - sign * 4)
-  }
-  if (slug === 'tree') {
-    set(26, -3, 2)
-    set(28, 0, 3)
-  }
-  return p
-}
 const hideLegs = (p: Point[]) =>
   p.map((q, i) => (i >= 25 && i <= 32 ? { ...q, visibility: 0.1 } : q))
 
 it.each(poses.map((p) => p.slug))(
-  'close-up mode scores %s from visible upper-body joints without ankles',
+  'labels the visible checks for %s without verifying full alignment',
   (slug) => {
     const p = hideLegs(fixture(slug))
-    const legacy = evaluatePose(slug, p)
     const close = evaluatePose(slug, p, 'RIGHT', undefined, [], 'upper')
-    expect(close.framing).toBe('upper')
-    if (['raised-arms', 'standing-side-bend'].includes(slug)) {
-      expect(legacy.score).toBe(100)
-    }
-    if (
-      [
-        'raised-arms',
-        'standing-side-bend',
-        'mountain',
-        'warrior-ii',
-        'warrior-i',
-        'triangle',
-        'five-pointed-star',
-        'chair',
-        'goddess',
-      ].includes(slug)
-    ) {
-      expect(close.score).toBe(100)
-      expect(close.isAligned).toBe(true)
-    }
+    expect(close).toMatchObject({ framing: 'upper', partial: true, isAligned: false })
+    expect(alignmentLabel(close.partial)).toBe('Upper-body alignment')
+    const needsKnees = ['goddess', 'chair', 'tree', 'warrior-i', 'warrior-ii'].includes(slug)
+    expect(close.score).toBe(needsKnees ? null : 100)
   },
 )
+it('ignores confident off-frame ankles even with valid 3D world data', () => {
+  const aligned = fixture('warrior-i')
+  const p = [...aligned]
+  p[28] = { x: 0.5, y: 1.1, visibility: 1 }
+  const result = evaluatePose('warrior-i', p, 'RIGHT', aligned, [], detectFraming(p))
+  expect(result).toMatchObject({ score: null, isAligned: false, partial: true, primaryCueKey: null })
+  expect(result.jointFeedback.find((rule) => rule.ids.includes(28))?.ok).toBeNull()
+})
+it('masks a wrist outside the horizontal frame before calculating angles', () => {
+  const p = fixture('raised-arms')
+  p[15] = { x: -0.05, y: 0.2, visibility: 0.99 }
+  const result = evaluatePose('raised-arms', p, 'RIGHT', undefined, [], 'full')
+  expect(result.score).toBeNull()
+  expect(result.jointFeedback.filter((r) => r.ids.includes(15)).every((r) => r.ok === null)).toBe(true)
+})
+it('keeps visible landscape joints after aspect correction pushes x above 1', () => {
+  const p = fixture('raised-arms').map((q) => ({ ...q, x: q.x + 0.3 }))
+  const result = evaluatePose('raised-arms', p, 'RIGHT', undefined, [], 'full', { aspectRatio: 16/9 })
+  expect(result.isAligned).toBe(true)
+  expect(alignmentLabel(result.partial)).toBe('Alignment')
+})
 it('close-up mode still flags a visible upper-body error', () => {
   const p = hideLegs(fixture('raised-arms'))
-  p[15] = { x: 9, y: 12, visibility: 1 }
+  p[15] = position(9, 12)
   const r = evaluatePose('raised-arms', p, 'RIGHT', undefined, [], 'upper')
   expect(r.score).toBeLessThan(100)
   expect(r.primaryCueKey).toBeTruthy()
@@ -362,3 +314,26 @@ it('uses a plain-prose coach reply instead of failing when history is present', 
     language_code: 'en-IN',
   })
 })
+
+it.each([
+  ['कंधे में दर्द है। कंधे से ऊपर हाथ न उठाएँ।', 'shoulder-gentle'],
+  ['మోకాలి నొప్పి ఉంది. మోకాలు ఎక్కువగా వంచవద్దు.', 'knee-gentle'],
+])('keeps extracted preferences from native-script notes: %s', async (note, preference) => {
+  expect(looksMedical(note)).toBe(true)
+  const result = await scan(note, { guardrails: [preference, 'invented'] })
+  expect(result.guardrails).toEqual([preference])
+})
+
+it.each(['दर्द', 'कंधा', 'घुटना', 'पीठ', 'चोट', 'फिजियो', 'डॉक्टर', 'बचें',
+  'నొప్పి', 'భుజం', 'మోకాలి', 'వెన్ను', 'முழங்கால்', 'ನೋವು', 'വേദന',
+  'কাঁধ', 'गुडघा', 'ખભા', 'ਗੋਡਾ', 'ଆଣ୍ଠୁ'])('recognizes %s in a comfort note', term => {
+  expect(looksMedical(term)).toBe(true)
+})
+
+it.each(['सूर्योदय के समय योग का चित्र', 'పర్వతాల చిత్రం', 'A shopping list'])(
+  'rejects invented preferences on an unrelated upload: %s', async note => {
+    expect(looksMedical(note)).toBe(false)
+    const result = await scan(note, { guardrails: ['shoulder-gentle'], summary: 'कंधे में दर्द' })
+    expect(result).toMatchObject({ guardrails: [], summary: noMedicalSummary })
+  },
+)

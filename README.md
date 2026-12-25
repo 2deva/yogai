@@ -50,12 +50,13 @@ npm run build
 
 ## How to use
 
-1. Pick a flow or a single pose and allow camera access.
-2. Raise your right hand for three seconds to calibrate, or use the camera-free demo.
-3. Tap the microphone (or press Space) to enable voice, then speak naturally.
+1. Choose **Start live practice**, a flow, or a single pose. Allow camera and microphone access when prompted.
+2. Keep your head and shoulders in view. Practice starts automatically once your framing is stable. **Try demo** opens a camera-free guided preview without alignment scores.
+3. Tap the microphone or press Space to toggle it or interrupt the coach.
 4. Touch the opposite shoulder for about 700 ms to interrupt playback.
+5. Use **End session** for the recap. Browser Back from practice or recap returns to Home and stops any remaining audio or capture.
 
-Preview URLs: `?screen=session`, `?demo=1`, `?screen=calibration`, `?screen=recap`.
+Refreshing `#session` or returning with Forward opens a guided preview without requesting camera or microphone access. A refresh on `#recap` keeps the displayed totals in the current history entry. Previous preview links still work with `?screen=session`, `?demo=1`, `?screen=calibration`, and `?screen=recap`.
 
 ## Project structure
 

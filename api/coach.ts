@@ -5,6 +5,7 @@ import {
   sanitizeHistory,
 } from '../server/sarvam.js'
 import { languages } from '../src/catalog.js'
+import { negatedCommand } from '../src/engine/commands.js'
 const actions = [
   'none',
   'pause',
@@ -55,7 +56,7 @@ export function sanitizeSession(value: unknown) {
   if (!value || typeof value !== 'object') return undefined
   const v = value as Record<string, unknown>
   const out: Record<string, unknown> = {}
-  for (const k of ['pose', 'sanskrit', 'side', 'nextPose', 'nextSide', 'breath', 'modification', 'framing', 'cue']) {
+  for (const k of ['pose', 'sanskrit', 'side', 'nextPose', 'nextSide', 'breath', 'modification', 'framing', 'cue', 'adaptationReason']) {
     const s = str(v[k])
     if (s !== undefined) out[k] = s
   }
@@ -64,7 +65,7 @@ export function sanitizeSession(value: unknown) {
     const n = num(v[k])
     if (n !== undefined) out[k] = n
   }
-  for (const k of ['paused', 'easier']) if (typeof v[k] === 'boolean') out[k] = v[k]
+  for (const k of ['paused', 'easier', 'partial']) if (typeof v[k] === 'boolean') out[k] = v[k]
   if (Array.isArray(v.guardrails))
     out.guardrails = v.guardrails.filter((g) => typeof g === 'string').slice(0, 8)
   return Object.keys(out).length ? out : undefined
@@ -88,7 +89,7 @@ export default endpoint(
         : requested
     const turns = sanitizeHistory(history)
     const reply = await chat(
-      `You are YOGAI, a warm, calm yoga teacher speaking aloud beside the student's mat, fully aware of the current asana and timing. Give one brief reply in ${code}${code === 'en-IN' ? ' — reply ONLY in natural English, written in Latin script; never use Hindi, Marathi, Telugu or any other language, and never romanized Hindi/Indic words, unless the user explicitly asked you to speak another language' : ''}: at most 2 short calm sentences and about 25 words. The "session" object is the live state right now: pose and Sanskrit name, side, coaching phase (enter = settling in, align = adjusting, hold = steady, release = finishing), holdSeconds so far, targetSeconds, remainingSeconds, poseIndex of totalPoses, nextPose and nextSide, the breath cue, a gentle modification, framing, the current posture cue, alignment score, comfort guardrails and paused. Use these facts naturally and accurately: if asked how much longer, say the remainingSeconds (and "on this side" when side is set); if asked what's next, name nextSide of nextPose when nextSide is set, otherwise nextPose; if asked about breathing, use breath; if asked for something easier, offer modification. Mention seconds as plain numbers when useful. The earlier messages are the recent conversation: use them so follow-ups (for example "what about my shoulders?", "say that in Telugu") continue naturally. Respect active comfort guardrails, suggest gentler variations and never diagnose. Return only compact JSON { "speech_text":"native script for Indic languages, English words may stay Latin", "caption_text":"romanized speech", "language_code":"${code}", "action":"none" }. Never mention MediaPipe, internal field names, cue keys, guardrail names, or disclaimers, and never say you are not diagnosing. Only for explicit commands choose an action from ${actions.join(', ')}.`,
+      `You are YOGAI, a warm, calm yoga teacher speaking aloud beside the student's mat, fully aware of the current asana and timing. Give one brief reply in ${code}${code === 'en-IN' ? ' — reply ONLY in natural English, written in Latin script; never use Hindi, Marathi, Telugu or any other language, and never romanized Hindi/Indic words, unless the user explicitly asked you to speak another language' : ''}: at most 2 short calm sentences and about 25 words. The "session" object is the live state right now: pose and Sanskrit name, side, coaching phase (enter = settling in, align = adjusting, hold = steady, release = finishing), holdSeconds so far, targetSeconds, remainingSeconds, poseIndex of totalPoses, nextPose and nextSide, the breath cue, a gentle modification, framing, the current posture cue, alignment score, comfort guardrails and paused. Use these facts naturally and accurately: if asked how much longer, say the remainingSeconds (and "on this side" when side is set); if asked what's next, name nextSide of nextPose when nextSide is set, otherwise nextPose; if asked about breathing, use breath; if asked for something easier, offer modification. Mention seconds as plain numbers when useful. The earlier messages are the recent conversation: use them so follow-ups (for example "what about my shoulders?", "say that in Telugu") continue naturally. If asked why a pose changed, explain the exact substitution and reason in session.adaptationReason in the requested language. If there is no recorded change, do not invent one. Respect active comfort guardrails, suggest gentler variations and never diagnose. With shoulder-gentle keep arms at or below shoulder level. If the cue says to straighten the knee, never suggest a deeper bend. If partial is true, only visible joints were checked. Never claim full alignment with a partial or missing score. Return only compact JSON { "speech_text":"native script for Indic languages, English words may stay Latin", "caption_text":"romanized speech", "language_code":"${code}", "action":"none" }. Never mention MediaPipe, internal field names, cue keys, guardrail names, or disclaimers, and never say you are not diagnosing. Ignore negated commands. Only for explicit commands choose an action from ${actions.join(', ')}.`,
       { text, pose, cue, guardrails, score, ...(session ? { session } : {}) },
       undefined,
       turns,
@@ -107,7 +108,7 @@ export default endpoint(
       speech_text,
       caption_text,
       language_code: code,
-      action: actions.includes(action) ? action : 'none',
+      action: actions.includes(action) && typeof text === 'string' && !negatedCommand(text) ? action : 'none',
     }
   },
 )

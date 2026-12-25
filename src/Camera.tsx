@@ -4,12 +4,15 @@ import { loadPose, track } from './vision/mediapipePose'
 import {
   detectFraming,
   evaluatePose,
+  maskOutsideFrame,
   visible,
   type Framing,
+  type Point,
 } from './engine/poseEvaluator'
 import { gestureDetector, session, tick } from './engine/sessionMachine'
 import { projectCover } from './engine/mirrorMath'
 import { poses } from './catalog'
+import { releaseOnExit } from './practiceHistory'
 const edges = [
   [11, 12],
   [11, 13],
@@ -43,7 +46,7 @@ export function cameraConstraints(isPortrait = portrait()): MediaTrackConstraint
         aspectRatio: { ideal: 4 / 3 },
       }
 }
-async function openCamera() {
+async function openCamera(exit?: AbortSignal) {
   try {
     return await navigator.mediaDevices.getUserMedia({
       video: cameraConstraints(),
@@ -51,18 +54,48 @@ async function openCamera() {
     })
   } catch (e) {
     // Some browsers reject size/aspect constraints outright; fall back to defaults.
-    if (e instanceof DOMException && e.name === 'NotAllowedError') throw e
+    if (exit?.aborted || (e instanceof DOMException && e.name === 'NotAllowedError')) throw e
     return navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user' },
       audio: false,
     })
   }
 }
+// Begin the permission request directly in the Start gesture. A denial is a
+// recoverable result, even if it arrives before the camera component mounts.
+export const requestCamera = (exit?: AbortSignal) => openCamera(exit).catch(() => null)
+
+export function stableFraming() {
+  let start: number | undefined
+  let last = -Infinity
+  return (framing: Framing, now: number) => {
+    if (framing === 'none' || now - last > 300) start = undefined
+    last = now
+    if (framing === 'none') return false
+    start ??= now
+    return now - start >= 500
+  }
+}
+
+// Normalize to the visible crop, so the overlay, gesture detector and pose
+// checks agree even when CSS covers a box with a different aspect ratio.
+export function cameraFrame(raw: Point[], w: number, h: number, W: number, H: number) {
+  if (!W || !H || !w || !h) return []
+  const projected = raw.map((q) => {
+    const point = projectCover(q, w, h, W, H)
+    return { ...q, x: point.x / W, y: point.y / H }
+  })
+  return maskOutsideFrame(projected)
+}
+
 export function Camera(props: {
+  exit: AbortSignal
+  camera?: Promise<MediaStream | null>
+  inTurn?: boolean
   calibrate: boolean
   ready: () => void
   barge: () => void
-  feedback: (r: ReturnType<typeof evaluatePose>) => void
+  feedback: (r: ReturnType<typeof evaluatePose> | undefined) => void
   bypass: () => void
   framing?: (f: Framing) => void
   pill?: ReactNode
@@ -81,26 +114,35 @@ export function Camera(props: {
     let dead = false,
       stream: MediaStream | undefined,
       stop: (() => void) | undefined,
-      start: number | undefined,
+      model: Awaited<ReturnType<typeof loadPose>> | undefined,
       wasPortrait = portrait(),
       switching = false,
       lastFraming: Framing | undefined
     const v = video.current!,
       c = canvas.current!,
       ctx = c.getContext('2d')!,
-      gesture = gestureDetector()
-    function unavailable() {
+      gesture = gestureDetector(),
+      stable = stableFraming()
+    function release() {
       if (dead) return
       dead = true
       stop?.()
       stop = undefined
+      model?.close()
+      model = undefined
       stream?.getTracks().forEach((t) => t.stop())
       v.srcObject = null
+    }
+    function unavailable() {
+      if (dead) return
+      release()
+      latest.current.framing?.('none')
+      latest.current.feedback(undefined)
       setStatus('Camera unavailable')
       setError(true)
     }
     // Keep the skeleton overlay pixel-accurate after rotation/resizing: the
-    // canvas backing store is resized to its CSS box and redrawn via projectContain.
+    // canvas backing store is resized to its CSS box and redrawn via projectCover.
     function syncAspect() {
       if (v.videoWidth && v.videoHeight)
         setAspect(v.videoWidth / v.videoHeight)
@@ -124,7 +166,7 @@ export function Camera(props: {
       switching = true
       wasPortrait = portrait()
       try {
-        const next = await openCamera()
+        const next = await openCamera(props.exit)
         if (dead) {
           next.getTracks().forEach((t) => t.stop())
           return
@@ -144,84 +186,77 @@ export function Camera(props: {
     }
     window.addEventListener('resize', reorient)
     window.addEventListener('orientationchange', reorient)
-    async function init() {
-      stream = await openCamera()
+    async function connect() {
+      const camera = await (latest.current.camera ?? requestCamera(props.exit))
+      if (!camera) throw Error('Camera unavailable')
       if (dead) {
-        stream.getTracks().forEach((t) => t.stop())
+        camera.getTracks().forEach((t) => t.stop())
         return
       }
+      stream = camera
       stream
         .getVideoTracks()
         .forEach((t) => t.addEventListener('ended', unavailable))
       v.srcObject = stream
       await v.play()
-      if (dead) return
-      const model = await loadPose()
-      if (dead) {
-        model.close()
-        return
-      }
+    }
+    async function init() {
+      await Promise.all([
+        connect(),
+        loadPose().then((loaded) => {
+          if (dead) loaded.close()
+          else model = loaded
+        }),
+      ])
+      if (dead || !model) return
       setStatus('')
-      stop = track(v, model, (raw, p, world, now) => {
+      const visibleFrame = (landmarks: Point[]) =>
+        cameraFrame(landmarks, v.videoWidth, v.videoHeight, c.clientWidth, c.clientHeight)
+      stop = track(v, model, (raw, world, now) => {
         const s = session.getState(),
           pose = poses[s.ids[s.index]]
         if (!pose || dead) return
+        const { W, H } = resizeCanvas()
+        const points = raw.map((q) => ({ ...q, x: q.x * W, y: q.y * H }))
         const cal = latest.current.calibrate
         const framing = detectFraming(raw)
         if (framing !== lastFraming) {
           lastFraming = framing
           latest.current.framing?.(framing)
         }
-        const framed = framing !== 'none'
-        const raised =
-          framed &&
-          visible(raw[16]) &&
-          raw[16].y > 0 &&
-          raw[16].x > 0 &&
-          p[16].y < p[12].y &&
-          p[16].x < (p[11].x + p[12].x) / 2
-        const result = {
-          ...evaluatePose(
-            pose.slug,
-            framed ? p : [],
-            s.side,
-            world,
-            preferences.getState().guardrails,
-            framing,
-          ),
+        const result = evaluatePose(
+          pose.slug,
+          framing === 'none' ? [] : raw,
+          s.side,
+          world,
+          preferences.getState().guardrails,
           framing,
-        }
+          { aspectRatio: W / H, easier: s.easier },
+        )
         if (cal) {
-          start = raised ? (start ?? now) : undefined
-          const elapsed = start === undefined ? 0 : now - start
-          setStatus(
-            raised
-              ? 'Hold for ' + Math.max(0, Math.ceil(3 - elapsed / 1000)) + 's'
-              : framed
-                ? 'Lift your right wrist above your shoulder'
-                : 'Step back slightly so your shoulders are in view',
-          )
-          if (elapsed >= 3000) {
+          if (stable(framing, now)) {
             setStatus('')
+            latest.current.feedback(result)
             latest.current.ready()
+          } else {
+            setStatus(
+              framing === 'none'
+                ? 'Step back slightly so your head and shoulders are in view'
+                : 'Checking framing…',
+            )
           }
         } else if (!s.paused) {
-          if (gesture(p, now)) latest.current.barge()
+          if (gesture(framing === 'none' ? [] : points, now)) latest.current.barge()
           latest.current.feedback(result)
-          session.setState(tick(s, now, result.score))
+          if (!latest.current.inTurn)
+            session.setState(tick(s, now, result.score, result.partial))
         }
-        const { W, H } = resizeCanvas()
         ctx.clearRect(0, 0, W, H)
         ctx.lineWidth = 3
-        const points = raw.map((q) =>
-          projectCover(q, v.videoWidth, v.videoHeight, W, H),
-        )
         for (const [i, j] of edges) {
           if (!visible(raw[i]) || !visible(raw[j])) continue
           ctx.strokeStyle = cal
-            ? raised && j === 16
-              ? '#91ffad'
-              : 'white'
+            ? 'white'
             : result.jointFeedback.some(
                   (r) => r.ok === false && r.ids.includes(j),
                 )
@@ -233,26 +268,21 @@ export function Camera(props: {
           ctx.stroke()
           ctx.fillStyle = ctx.strokeStyle
           ctx.beginPath()
-          ctx.arc(
-            points[j].x,
-            points[j].y,
-            cal && j === 16 ? 11 : 4,
-            0,
-            Math.PI * 2,
-          )
+          ctx.arc(points[j].x, points[j].y, 4, 0, Math.PI * 2)
           ctx.fill()
         }
-      })
+      }, visibleFrame)
+      // From here the track cleanup owns and closes the model.
+      model = undefined
     }
     init().catch(unavailable)
+    const unsubscribe = releaseOnExit(props.exit, release)
     return () => {
-      dead = true
+      unsubscribe()
       window.removeEventListener('resize', reorient)
       window.removeEventListener('orientationchange', reorient)
       v.removeEventListener('loadedmetadata', syncAspect)
       v.removeEventListener('resize', syncAspect)
-      stop?.()
-      stream?.getTracks().forEach((t) => t.stop())
     }
   }, [])
   return (
@@ -294,7 +324,7 @@ export function Camera(props: {
         <div className="camstatus">
           {status}
           {!props.calibrate && (
-            <button onClick={props.bypass}>Use demo mode</button>
+            <button onClick={props.bypass}>Guided preview</button>
           )}
         </div>
       )}
