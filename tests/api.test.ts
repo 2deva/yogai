@@ -227,3 +227,237 @@ it.each([['unknown', 'auto'], ['auto', 'auto'], ['hi-IN', 'hi-IN']])(
     expect((calls[0][1].body as FormData).get('language')).toBe(expected)
   },
 )
+
+function zipResponse(base64: string) {
+  return new Response(
+    Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)),
+  )
+}
+
+it.each([
+  {
+    "lang": "Hindi",
+    "file": "hindi-physio-note.png",
+    "hint": "hi-IN",
+    "expectedDocLang": "hi-IN",
+    "note": "फिजियोथेरेपी नोट नमूना\n\nकंधे में दर्द है।\nकंधे से ऊपर हाथ न उठाएँ।",
+    "guardrails": [
+      "shoulder-gentle"
+    ],
+    "tags": [
+      "gentle_shoulders"
+    ],
+    "summary": "कंधे में दर्द है, इसलिए कंधे से ऊपर हाथ न उठाएँ।",
+    "zipB64": "UEsDBBQAAAAIAMklml2pk5UjZwAAAKwAAAAHAAAAbm90ZS5tZF1NuxJAAAzbfYVPxeJ1zmRzx5DiuMPIwq/kU0RthrZpkzTEQtxE632jlYTRUmL3PtOikJic6BxhpSUOriAgGkLbKLVYUTIlQoN/qAS0nLSMhr/6+EbxxmB3HS7lvzGqnOj9UBOx7A9QSwECFAAUAAAACADJJZpdqZOVI2cAAACsAAAABwAAAAAAAAAAAAAAAAAAAAAAbm90ZS5tZFBLBQYAAAAAAQABADUAAACMAAAAAAA="
+  },
+  {
+    "lang": "Telugu",
+    "file": "telugu-note.png",
+    "hint": "unknown",
+    "expectedDocLang": "auto",
+    "note": "ఫిజియోథెరపీ నోట్\nమోకాలి నొప్పి ఉంది. లోతైన స్క్వాట్లు నివారించండి.",
+    "guardrails": [
+      "knee-gentle"
+    ],
+    "tags": [
+      "gentle_knees"
+    ],
+    "summary": "మోకాలి నొప్పి ఉంది, కాబట్టి లోతైన స్క్వాట్లు నివారించండి.",
+    "zipB64": "UEsDBBQAAAAIAMklml2AjMFvcwAAALQAAAAHAAAAbm90ZS5tZCWOPQrCYBBEe0/hCTyjWog/pEwjgggqYiCZDQRSJVd5R8l+k2bY2Z19DGrQjB7WjrihD3FCQn9iv0U/b59EtUGtTY0m1OfTer86XBX16oKO6Jtml673z5s4Zzj96GhtHUwqcOcO5pUu6yFb5Jysu/VViAtQSwECFAAUAAAACADJJZpdgIzBb3MAAAC0AAAABwAAAAAAAAAAAAAAAAAAAAAAbm90ZS5tZFBLBQYAAAAAAQABADUAAACYAAAAAAA="
+  },
+  {
+    "lang": "Tamil",
+    "file": "tamil-note.png",
+    "hint": "unknown",
+    "expectedDocLang": "auto",
+    "note": "பிசியோதெரபி குறிப்பு\nமுதுகு மற்றும் கழுத்து வலி உள்ளது. ஆழமாக குனிவதை தவிர்க்கவும்.",
+    "guardrails": [
+      "back-gentle"
+    ],
+    "tags": [
+      "gentle_back"
+    ],
+    "summary": "முதுகு மற்றும் கழுத்து வலி இருப்பதால் ஆழமாக குனிவதை தவிர்க்கவும்.",
+    "zipB64": "UEsDBBQAAAAIAMklml0nd8T7eQAAAOMAAAAHAAAAbm90ZS5tZD2Ouw2FUAxD+zfFm4AdaRAIUdJQ00Dh8G1hFY+Cr6+gsRT7OAkxEzcxWIPREiOjIpYc/YmeURKriZnRWcsfAQfCpQkSiwQmRCpXROcNOF5WWWrIPYktX2iI3cmew0KeXji871L/+2LyF2oKq+WOHmQt7guyynzPFw9QSwECFAAUAAAACADJJZpdJ3fE+3kAAADjAAAABwAAAAAAAAAAAAAAAAAAAAAAbm90ZS5tZFBLBQYAAAAAAQABADUAAACeAAAAAAA="
+  },
+  {
+    "lang": "Kannada",
+    "file": "kannada-note.png",
+    "hint": "unknown",
+    "expectedDocLang": "auto",
+    "note": "ವೈದ್ಯರ ಸೂಚನೆ\nತಲೆಸುತ್ತು ಮತ್ತು ಸಮತೋಲನ ಸಮಸ್ಯೆ ಇದೆ. ಒಂಟಿ ಕಾಲಿನಲ್ಲಿ ನಿಲ್ಲುವುದನ್ನು ತಪ್ಪಿಸಿ.",
+    "guardrails": [
+      "balance-support"
+    ],
+    "tags": [
+      "no_balance_holds"
+    ],
+    "summary": "ತಲೆಸುತ್ತು ಮತ್ತು ಸಮತೋಲನ ಸಮಸ್ಯೆ ಇರುವುದರಿಂದ ಒಂಟಿ ಕಾಲಿನಲ್ಲಿ ನಿಲ್ಲುವುದನ್ನು ತಪ್ಪಿಸಿ.",
+    "zipB64": "UEsDBBQAAAAIAMklml1qvMl+hQAAAOcAAAAHAAAAbm90ZS5tZF2OMQrCUBBEe0/hCXLHWHwFsRFsbGwkhBQq8xFS+a8yR/HtQlKkWXZmd3hjfV1P1uB6sd7WZ2/Nrgfrbo2uZWc9LbHloQ8Zv8ye39dGz4t1jpDG1SKbhFqwjkksHevVAvawGuJm/TLXAh5UMiG5oXEXK4pQnTlkT0xmNKDtlHrKAPTW/QFQSwECFAAUAAAACADJJZpdarzJfoUAAADnAAAABwAAAAAAAAAAAAAAAAAAAAAAbm90ZS5tZFBLBQYAAAAAAQABADUAAACqAAAAAAA="
+  },
+  {
+    "lang": "Bengali",
+    "file": "bengali-note.png",
+    "hint": "unknown",
+    "expectedDocLang": "auto",
+    "note": "ফিজিওথেরাপি নোট\nহাঁটুতে ব্যথা আছে। গভীর স্কোয়াট এড়িয়ে চলুন।",
+    "guardrails": [
+      "knee-gentle"
+    ],
+    "tags": [
+      "gentle_knees"
+    ],
+    "summary": "হাঁটুতে ব্যথা আছে, তাই গভীর স্কোয়াট এড়িয়ে চলুন।",
+    "zipB64": "UEsDBBQAAAAIAMklml2c825fcwAAAKoAAAAHAAAAbm90ZS5tZB2OOwoCURAEc0/hUTXRQMRARFBhEXZ7Fj8oRgqyXqWOYm8nAzXdr96gK/qhU+YWddQSPdGALl5OUU+tUDNBn6znBsqzddf5jVqjx/hWg3mBjqOlaw17dKdmVhreae7ic/8bXeNgg85hH5Eg4gN65aPerj9QSwECFAAUAAAACADJJZpdnPNuX3MAAACqAAAABwAAAAAAAAAAAAAAAAAAAAAAbm90ZS5tZFBLBQYAAAAAAQABADUAAACYAAAAAAA="
+  },
+  {
+    "lang": "Gujarati",
+    "file": "gujarati-note.png",
+    "hint": "unknown",
+    "expectedDocLang": "auto",
+    "note": "ફિઝિયોથેરાપી નોંધ\nકમર અને પીઠમાં દુખાવો છે. વધારે આગળ નમવાનું ટાળો.",
+    "guardrails": [
+      "back-gentle"
+    ],
+    "tags": [
+      "gentle_back"
+    ],
+    "summary": "કમર અને પીઠમાં દુખાવો છે, તેથી વધારે આગળ નમવાનું ટાળો.",
+    "zipB64": "UEsDBBQAAAAIAMklml2it2QPdAAAALEAAAAHAAAAbm90ZS5tZCWNQQ6CQBAE777CF/BGJVEOntWDMXpRSE8CJIQrfKWeQu9w2d3pmq5FgVb0znMgbuhHNGhECxJxOqIuQY3aA7qj3tzxJUnjV9lD3ySu1Y7+xBk9cp7dd/TycuV7tijzcW9f0RNN+VExmBtabUFRfXKeLKk2UEsBAhQAFAAAAAgAySWaXaK3ZA90AAAAsQAAAAcAAAAAAAAAAAAAAAAAAAAAAG5vdGUubWRQSwUGAAAAAAEAAQA1AAAAmQAAAAAA"
+  },
+  {
+    "lang": "Marathi",
+    "file": "marathi-note.png",
+    "hint": "unknown",
+    "expectedDocLang": "auto",
+    "note": "फिजिओथेरपी नोंद\nखांद्यात दुखणे आहे. हात खांद्याच्या वर उचलू नका.",
+    "guardrails": [
+      "shoulder-gentle"
+    ],
+    "tags": [
+      "gentle_shoulders"
+    ],
+    "summary": "खांद्यात दुखणे आहे, म्हणून हात खांद्याच्या वर उचलू नका.",
+    "zipB64": "UEsDBBQAAAAIAMklml20S7Z7bAAAAKoAAAAHAAAAbm90ZS5tZG2OMQ6CUBBEe0/hCTijUmiMsTJaGDtmCYECQkJBA1d5R2H4JFQ0u/N2Z7KLGjSjf6pvFMQddagmLmdUEU+Uo/KEvmjagHihNqHsMl/TunDcfEOjVWY57qbD9G/Xdgy+7PZYx+qJPD2gj7fZAlBLAQIUABQAAAAIAMklml20S7Z7bAAAAKoAAAAHAAAAAAAAAAAAAAAAAAAAAABub3RlLm1kUEsFBgAAAAABAAEANQAAAJEAAAAAAA=="
+  },
+  {
+    "lang": "Urdu",
+    "file": "urdu-note.png",
+    "hint": "ur-IN",
+    "expectedDocLang": "ur-IN",
+    "note": "فزیوتھراپی نوٹ\nکندھے میں درد ہے۔ ہاتھ کندھے سے اوپر نہ اٹھائیں۔",
+    "guardrails": [
+      "shoulder-gentle"
+    ],
+    "tags": [
+      "gentle_shoulders"
+    ],
+    "summary": "کندھے میں درد ہے، اس لیے ہاتھ کندھے سے اوپر نہ اٹھائیں۔",
+    "zipB64": "UEsDBBQAAAAIAMklml2ZHsMpWgAAAHMAAAAHAAAAbm90ZS5tZE2MsQ2AMBADe6b4VVOAUqSKMgMRNBFQhSJz+ONl+O9obFnynQbcTBpxzoELVQeT6KZR+zIP3dDmYBZdmeYraPZpwsDMYoXqnPyOeDyq8aYzEYOvbvKK3R0sH1BLAQIUABQAAAAIAMklml2ZHsMpWgAAAHMAAAAHAAAAAAAAAAAAAAAAAAAAAABub3RlLm1kUEsFBgAAAAABAAEANQAAAH8AAAAAAA=="
+  },
+  {
+    "lang": "Assamese",
+    "file": "assamese-note.png",
+    "hint": "as-IN",
+    "expectedDocLang": "as-IN",
+    "note": "ফিজিঅ'থেৰাপী নোট\nআঁঠুত বিষ আছে। গভীৰ স্কুৱাট নকৰিব।",
+    "guardrails": [
+      "knee-gentle"
+    ],
+    "tags": [
+      "gentle_knees"
+    ],
+    "summary": "আঁঠুত বিষ আছে, সেয়ে গভীৰ স্কুৱাট নকৰিব।",
+    "zipB64": "UEsDBBQAAAAIAMklml1RKeNFZwAAAIkAAAAHAAAAbm90ZS5tZB2NOw6DQBBD+5wiXa6ZFEmKKGWUAiQowIP4SFBBBVd5R8G7jTVj69loQAcqsz5vqCXexIx21BP3K+qID6ou6IUeqCasjZMxY6svJ0Ui22T/0WTUNX424ot+iYkl11a5M1meMT+aOgFQSwECFAAUAAAACADJJZpdUSnjRWcAAACJAAAABwAAAAAAAAAAAAAAAAAAAAAAbm90ZS5tZFBLBQYAAAAAAQABADUAAACMAAAAAAA="
+  }
+])(
+  'extracts comfort guardrails in $lang while preserving original script',
+  async ({ file, hint, expectedDocLang, zipB64, guardrails, tags, summary }) => {
+    const calls = mockService(
+      { job_id: 'ml-' + file },
+      { status: 'completed' },
+      { url: 'https://storage.example/note.zip', method: 'GET' },
+      zipResponse(zipB64),
+      {
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({
+                is_medical_note: true,
+                guardrails,
+                summary,
+              }),
+            },
+          },
+        ],
+      },
+    )
+    const form = new FormData()
+    form.set('file', new File(['png'], file, { type: 'image/png' }))
+    form.set('language_code', hint)
+    const body = await (await vision(request(form))).json()
+    expect(body).toMatchObject({ guardrails, tags, summary })
+    expect((calls[0][1].body as FormData).get('language')).toBe(expectedDocLang)
+  },
+)
+
+it('recovers a guardrail ID misplaced in summary on a medical note', async () => {
+  mockService(
+    { job_id: 'hi-recover' },
+    { status: 'completed' },
+    { url: 'https://storage.example/hindi.zip', method: 'GET' },
+    zipResponse("UEsDBBQAAAAIAMklml2pk5UjZwAAAKwAAAAHAAAAbm90ZS5tZF1NuxJAAAzbfYVPxeJ1zmRzx5DiuMPIwq/kU0RthrZpkzTEQtxE632jlYTRUmL3PtOikJic6BxhpSUOriAgGkLbKLVYUTIlQoN/qAS0nLSMhr/6+EbxxmB3HS7lvzGqnOj9UBOx7A9QSwECFAAUAAAACADJJZpdqZOVI2cAAACsAAAABwAAAAAAAAAAAAAAAAAAAAAAbm90ZS5tZFBLBQYAAAAAAQABADUAAACMAAAAAAA="),
+    {
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              guardrails: [],
+              summary: 'shoulder-gentle',
+            }),
+          },
+        },
+      ],
+    },
+  )
+  const form = new FormData()
+  form.set('file', new File(['png'], 'hindi-physio-note.png', { type: 'image/png' }))
+  form.set('language_code', 'hi-IN')
+  const body = await (await vision(request(form))).json()
+  expect(body).toMatchObject({
+    guardrails: ['shoulder-gentle'],
+    tags: ['gentle_shoulders'],
+  })
+  expect(body.summary).not.toBe('shoulder-gentle')
+  expect(body.summary).not.toContain('No specific comfort restrictions')
+})
+
+it('blocks invented guardrails on non-medical uploads', async () => {
+  mockService(
+    { job_id: 'nonmed-1' },
+    { status: 'completed' },
+    { url: 'https://storage.example/receipt.zip', method: 'GET' },
+    zipResponse("UEsDBBQAAAAIAMklml2ifNi3IgAAACAAAAAHAAAAbm90ZS5tZHMvyk9OLapUCEpNTs0sKOHyzczJVjA14HIqSk1MUTAxAABQSwECFAAUAAAACADJJZpdonzYtyIAAAAgAAAABwAAAAAAAAAAAAAAAAAAAAAAbm90ZS5tZFBLBQYAAAAAAQABADUAAABHAAAAAAA="),
+    {
+      choices: [
+        {
+          message: {
+            content: JSON.stringify({
+              is_medical_note: false,
+              guardrails: ['shoulder-gentle'],
+              summary: 'Avoid overhead arms.',
+            }),
+          },
+        },
+      ],
+    },
+  )
+  const form = new FormData()
+  form.set('file', new File(['png'], 'receipt.png', { type: 'image/png' }))
+  const body = await (await vision(request(form))).json()
+  expect(body).toMatchObject({
+    guardrails: [],
+    tags: [],
+    summary: 'No medical or injury notes were found in this upload, so no comfort adjustments were applied.',
+  })
+})
