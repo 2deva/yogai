@@ -729,3 +729,63 @@ it.each([false, true])('rings just once on entering completion and never for a s
   }
   h.guide.close()
 })
+
+it('speaks a persistent shoulder limit late in the hold and keeps it visible until release', async () => {
+  const s = practicing([11], false, ['shoulder-gentle'])
+  s.last = 13000
+  s.practice.RIGHT = 13000
+  const h = studio(s, 'ta-IN')
+  h.options.issue = 'Keep your arms at or below shoulder height'
+  const cue = manifest['ta-IN'].limit_shoulders
+  h.guide.sync()
+  expect(guideCaption(h.state(), h.view()).text).toBe(cue.text)
+  expect(activeLine(s, h.view().beat, 100)).toBe('limit_shoulders')
+  await h.step()
+  expect(h.heard).toEqual([mediaLabel(cue)])
+  h.end()
+  h.store.setState({ practice: { LEFT: 0, RIGHT: 18600 } })
+  expect(guideCaption(h.state(), h.view()).text).toBe(cue.text)
+  h.guide.close()
+})
+
+it.each([
+  [0, 'kn-IN', null, mediaLabel(manifest['kn-IN'].step_into_view)],
+  [10, 'te-IN', null, coachLanguage('te-IN').view],
+  [10, 'pa-IN', 'Show both hands at chest level', cueText('show_hands', 'pa-IN')],
+] as const)('voices one framing hint in %s / %s while the camera clock is frozen', async (id, language, issue, text) => {
+  const h = studio(practicing([id]), language)
+  h.options.framed = false
+  h.options.issue = issue
+  h.guide.sync()
+  await h.step(1499)
+  expect(h.heard).toEqual([])
+  await h.step(1)
+  expect(h.heard).toEqual([text])
+  expect(h.state().elapsed).toBe(0)
+  await h.step(400)
+  expect(h.player.playing).toBe(true)
+  h.options.framed = true
+  h.options.issue = null
+  h.store.setState(s => tick(s, performance.now(), 100))
+  expect(h.player.playing).toBe(false)
+  h.options.framed = false
+  h.options.issue = issue
+  h.store.setState(s => tick(s, performance.now(), null))
+  await h.step(9000)
+  expect(h.heard).toHaveLength(1)
+  h.guide.close()
+})
+
+it('remembers the failing cue when the same visible check recovers', async () => {
+  const h = studio(tick(practicing([8]), 0, 65))
+  const cue = 'Straighten your right knee slightly'
+  h.options.rules = [{ ids: [24, 26, 28], ok: false, cue }]
+  h.guide.sync()
+  await h.step(1800)
+  h.options.rules = [{ ids: [24, 26, 28], ok: true, cue: 'Bend your right knee a little more' }]
+  h.guide.sync()
+  await h.step(500)
+  expect(h.state().correctionsFixed).toBe(1)
+  expect(h.state().poseMetrics.chair?.recoveredCue).toBe(cue)
+  h.guide.close()
+})

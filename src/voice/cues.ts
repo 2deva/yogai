@@ -24,6 +24,7 @@ const keys: Record<string, string> = {
   'Lift your chest a little': 'chair_lift_chest',
   'Lean toward your left': 'lean_left',
   'Lean toward your right': 'lean_right',
+  'Ease out of the side bend slightly': 'ease_side_bend',
   'Lift your left foot': 'lift_left_foot',
   'Lift your right foot': 'lift_right_foot',
   'Reach one hand down and the other up': 'triangle_arms',

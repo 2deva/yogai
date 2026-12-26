@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { practiceHistory, recentSessions, releaseOnExit, saveSession, sessionFlow } from '../src/practiceHistory'
+import { practiceHighlight, practiceHistory, recentSessions, releaseOnExit, saveSession, sessionFlow } from '../src/practiceHistory'
 import { flows } from '../src/catalog'
-import { initial, tick } from '../src/engine/sessionMachine'
+import { initial, recordRecovery, tick } from '../src/engine/sessionMachine'
 import { practicing } from './sessionFixture'
 import { Playback } from '../src/voice/playback'
 
@@ -169,7 +169,7 @@ it('opens a recommended practice from recap without stacking entries or retainin
   expect(next.exit.aborted).toBe(true)
 })
 
-it('stores ten recent live practices in order, with totals only', () => {
+it('stores ten recent live practices in order, with per-pose measurements', () => {
   const values = new Map<string, string>()
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => values.get(key) ?? null,
@@ -187,11 +187,36 @@ it('stores ten recent live practices in order, with totals only', () => {
   expect(log[0]).toEqual({
     date: expect.any(String), flow: 'Desk & Seated Calm', duration: 12000,
     poses: 1, alignment: 80, scope: 'upper', correctionsFixed: 1,
+    poseMetrics: { 'seated-namaste': { points: 80, samples: 1, upperSamples: 1, alignedMs: 0, practiceMs: 0 } },
   })
   expect(log.at(-1)?.duration).toBe(3000)
   expect(Array.from(values.values()).join('')).not.toContain('shoulder-gentle')
   expect(sessionFlow(initial(flows[1].ids, false, ['shoulder-gentle']))).toBe('Beginner Standing Surya')
   expect(sessionFlow(initial([1], false, ['shoulder-gentle']))).toBe('Five-Pointed Star')
+})
+
+it('keeps legacy records and the exact duration and form recovery from a new seated session', () => {
+  const legacy = {
+    date: '2026-10-01', flow: flows[1].name, duration: 23000,
+    poses: 1, alignment: 68, scope: 'full', correctionsFixed: 0,
+  }
+  let value = JSON.stringify([legacy, { ...legacy, poseMetrics: { chair: null } }])
+  vi.stubGlobal('localStorage', {
+    getItem: () => value, setItem: (_key: string, data: string) => { value = data },
+  })
+  let s = practicing([10])
+  for (let t = 0; t <= 6500; t += 500) s = tick(s, t, t < 2000 ? 60 : 100)
+  const cue = 'Bring your palms together at your chest'
+  saveSession(recordRecovery(s, cue))
+  const log = recentSessions()
+  expect(log).toHaveLength(2)
+  expect(log[1]).toEqual(legacy)
+  expect(log[0]).toMatchObject({ duration: 6500, scope: 'upper', correctionsFixed: 1, poseMetrics: {
+    'seated-namaste': { samples: 14, upperSamples: 14, practiceMs: 6500, alignedMs: 3500, recoveredCue: cue },
+  } })
+  expect(practiceHighlight(log[0].poseMetrics)).toMatch(/Seated Calm Breath.*palms together/i)
+  expect(practiceHighlight(s.poseMetrics)).toContain('upper-body alignment for 3 s')
+  expect(practiceHighlight(log[1].poseMetrics)).toBeUndefined()
 })
 
 it('keeps recap usable with damaged or blocked device history', () => {

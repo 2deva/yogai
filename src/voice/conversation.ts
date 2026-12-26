@@ -1,6 +1,6 @@
 import { languages, type Language } from '../catalog'
 import { coachLanguage } from '../engine/coachLanguage'
-import { commandReply, localIntent, negatedCommand, type SessionSnapshot } from '../engine/coaching'
+import { commandReply, localIntent, type SessionSnapshot } from '../engine/coaching'
 import type { Playback, Ticket } from './playback'
 import { coach, stt, type Reply, type Turn } from './sarvamClient'
 import { cachedSpeech, decodedSpeech, synthesize } from './speechAudio'
@@ -57,7 +57,8 @@ export async function respondToSpeech(player: Playback, ticket: Ticket, blob: Bl
     const { language: selected, live } = turn.view()
     const detected = r.detected_language_code === undefined ? r.language_code : r.detected_language_code
     code = guidanceLanguage(selected, live.language, detected)
-    if (selected === 'unknown' && code !== live.language) live.onDetectedLanguage(code)
+    if (selected === 'unknown' && (detected === 'or-IN' || supported(detected, 'unknown') !== 'unknown'))
+      live.onDetectedLanguage(code)
     const snap = live.snapshot(code)
     const intent = localIntent(r.transcript, snap, code)
     let answer: Reply
@@ -73,8 +74,9 @@ export async function respondToSpeech(player: Playback, ticket: Ticket, blob: Bl
       }, turn.history, signal)
       signal.throwIfAborted()
       if (result.offline || !result.speech_text?.trim()) throw Error('Coaching unavailable')
-      answer = result
-      if (answer.action !== 'none' && !negatedCommand(r.transcript)) turn.command(answer.action)
+      // Explicit controls already ran locally. A conversational reply can
+      // never authorize an extra control, even from an older server.
+      answer = { ...result, action: 'none' }
     }
     // A command such as "next" can synchronously end this turn.
     signal.throwIfAborted()

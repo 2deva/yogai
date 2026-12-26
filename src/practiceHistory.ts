@@ -1,8 +1,13 @@
-import { flows, poses } from './catalog'
-import { observedAlignment, type SessionState } from './engine/sessionMachine'
+import { flows, poses, type Language } from './catalog'
+import { formatElapsed } from './duration'
+import { observedAlignment, type PoseMetrics, type SessionState } from './engine/sessionMachine'
+import { cueKeyFor, cueText } from './voice/cues'
 
 type Screen = 'home' | 'calibration' | 'session' | 'recap'
-export type RecapSummary = { simulated: boolean; stats: string[][]; date: string; flow?: string }
+export type RecapSummary = {
+  simulated: boolean; stats: string[][]; date: string; flow?: string
+  poseMetrics?: PoseMetrics; language?: Language
+}
 type Page = { screen: Screen; exit: AbortSignal; summary?: RecapSummary }
 type Browser = {
   location: Pick<Location, 'href'>
@@ -19,6 +24,30 @@ type SessionRecord = ReturnType<typeof observedAlignment> & {
   duration: number
   poses: number
   correctionsFixed: number
+  poseMetrics?: PoseMetrics
+}
+
+// Only a sustained, visible recovery can supply a correction. Otherwise
+// describe an observed hold or suggest a specific exercise to revisit.
+export function practiceHighlight(metrics?: PoseMetrics, language: Language = 'en-IN') {
+  if (!metrics) return
+  const measured = poses.flatMap(({ slug, name }) => {
+    const metric = metrics[slug]
+    return metric?.samples ? [{ ...metric, name, seated: slug.startsWith('seated-') }] : []
+  })
+  for (const { name, recoveredCue } of measured) {
+    if (!recoveredCue) continue
+    const cue = cueText(cueKeyFor(recoveredCue, 50), language)
+    if (cue) return `You corrected your form in ${name} · “${cue}”`
+  }
+  const best = measured.sort((a, b) => b.alignedMs - a.alignedMs)[0]
+  if (!best) return
+  const scope = best.seated || best.upperSamples === best.samples ? 'upper-body alignment' : 'alignment'
+  if (best.alignedMs >= 1000)
+    return `In ${best.name}, you held ${scope} for ${formatElapsed(best.alignedMs)}.`
+  const focus = measured.sort((a, b) => a.points / a.samples - b.points / b.samples)[0]
+  if (focus.points < 100 * focus.samples)
+    return `Next time, revisit ${focus.name}. Your measured form score was ${Math.round(focus.points / focus.samples)}%.`
 }
 
 export function sessionFlow(s: SessionState) {
@@ -33,9 +62,21 @@ function validRecord(item: SessionRecord) {
     Number.isFinite(Date.parse(item.date)) && Number.isFinite(item.duration) && item.duration > 0 &&
     Number.isInteger(item.poses) && item.poses >= 0 &&
     Number.isInteger(item.correctionsFixed) && item.correctionsFixed >= 0 &&
+    (item.poseMetrics === undefined || validMetrics(item.poseMetrics)) &&
     (item.scope === null ? item.alignment === null :
       ['upper', 'full', 'mixed'].includes(item.scope) && item.alignment !== null &&
       Number.isInteger(item.alignment) && item.alignment >= 0 && item.alignment <= 100)
+}
+
+function validMetrics(metrics: PoseMetrics) {
+  return metrics && typeof metrics === 'object' && !Array.isArray(metrics) &&
+    Object.entries(metrics).every(([slug, p]) =>
+      poses.some(pose => pose.slug === slug) && p && Number.isInteger(p.samples) && p.samples > 0 &&
+      Number.isInteger(p.upperSamples) && p.upperSamples >= 0 && p.upperSamples <= p.samples &&
+      Number.isFinite(p.points) && p.points >= 0 && p.points <= p.samples * 100 &&
+      Number.isFinite(p.practiceMs) && p.practiceMs >= 0 &&
+      Number.isFinite(p.alignedMs) && p.alignedMs >= 0 && p.alignedMs <= p.practiceMs &&
+      (p.recoveredCue === undefined || typeof p.recoveredCue === 'string' && !!cueKeyFor(p.recoveredCue, 50)))
 }
 
 export function recentSessions(): SessionRecord[] {
@@ -58,6 +99,7 @@ export function saveSession(s: SessionState) {
     poses: s.completed,
     ...observedAlignment(s),
     correctionsFixed: s.correctionsFixed,
+    poseMetrics: s.poseMetrics,
   }
   try {
     localStorage.setItem(logKey, JSON.stringify([entry, ...recentSessions()].slice(0, limit)))

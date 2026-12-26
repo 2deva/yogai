@@ -79,13 +79,16 @@ it('blocks stale captures during playback and the tail guard', () => {
   g.interrupt(1000)
   expect(g.open(epoch, 1500)).toBe(false)
 })
-it('filters 60% overlap then limits turns', () => {
+it('filters 60% overlap while accepting quick follow-ups whenever the mic is open', () => {
   const g = new EchoDefense(),
     e = g.start('Lift your arms')
   g.finish(e, 0)
   expect(g.accept('Lift your arms up now!', e, 1000)).toBe(false)
   expect(g.accept('Can I rest?', e, 1200)).toBe(true)
-  expect(g.accept('pause', e, 4199)).toBe(false)
+  expect(g.open(e, 1300)).toBe(true)
+  expect(g.accept('pause', e, 1300)).toBe(true)
+  expect(g.accept('resume', e, 1500)).toBe(true)
+  expect(g.accept('Lift your arms', e, 2000)).toBe(false)
   expect(g.accept('lift your arms', e, 4200)).toBe(true)
 })
 

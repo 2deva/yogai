@@ -1,5 +1,5 @@
 import { createStore } from 'zustand/vanilla'
-import { poses } from '../catalog'
+import { poses, type Slug } from '../catalog'
 import { comfortMode, modifiesArms } from './comfort'
 import { opposite, type Side } from './mirrorMath'
 import { visible, type Point } from './poseEvaluator'
@@ -37,6 +37,15 @@ function arrival(): Lifecycle {
   return { phase: 'settling', entry: 0, since: null, playingUntil: null, frozenAt: null }
 }
 const unaligned = { entered: null as number | null, locked: false, alignedAt: -Infinity }
+export type PoseMetrics = Partial<Record<Slug, {
+  points: number
+  samples: number
+  upperSamples: number
+  practiceMs: number
+  alignedMs: number
+  recoveredCue?: string
+}>>
+
 export function initial(ids: readonly number[], simulated = false, guardrails: readonly string[] = []) {
   return {
     ...practicePlan(ids, guardrails),
@@ -46,6 +55,7 @@ export function initial(ids: readonly number[], simulated = false, guardrails: r
     side: 'RIGHT' as Side,
     // Aligned time credited per side (quality metric).
     held: { LEFT: 0, RIGHT: 0 },
+    upperHeld: { LEFT: 0, RIGHT: 0 },
     // Active practice time per side (drives phases, countdown and advancing).
     practice: { LEFT: 0, RIGHT: 0 },
     // Extra time granted by "hold longer", per side.
@@ -58,6 +68,7 @@ export function initial(ids: readonly number[], simulated = false, guardrails: r
     points: 0,
     samples: 0,
     upper: { total: 0, points: 0, samples: 0, ...unaligned },
+    poseMetrics: {} as PoseMetrics,
     correctionsFixed: 0,
     lifecycle: arrival(),
     paused: false,
@@ -97,6 +108,7 @@ export function advance(s: State, done = false): State {
     lifecycle: s.index + 1 === s.ids.length ? { ...arrival(), phase: 'done' } : newEntry(s),
     side: 'RIGHT',
     held: zero(),
+    upperHeld: zero(),
     practice: zero(),
     extra: zero(),
     easier: false,
@@ -123,6 +135,7 @@ export function repeat(s: State): State {
   return {
     ...s,
     held: { ...s.held, [s.side]: 0 },
+    upperHeld: { ...s.upperHeld, [s.side]: 0 },
     lifecycle: newEntry(s),
     practice: { ...(s.practice ?? zero()), [s.side]: 0 },
     extra: { ...(s.extra ?? zero()), [s.side]: 0 },
@@ -148,9 +161,9 @@ export function updatePlan(s: State, guardrails: readonly string[]): State {
   let current = s
   if (pose && s.lifecycle.phase !== 'done') {
     if (ids[s.index] !== s.ids[s.index]) {
-      current = { ...repeat(s), side: 'RIGHT', held: zero(), practice: zero(), extra: zero() }
+      current = { ...repeat(s), side: 'RIGHT', held: zero(), upperHeld: zero(), practice: zero(), extra: zero() }
     } else if (modifiesArms(pose.slug, s.comfort) !== modifiesArms(pose.slug, plan.comfort)) {
-      // The video stays the same, but a new introduction must explain the arms.
+      // Restart the demonstration and introduce the new arm placement.
       current = repeat(s)
     }
   }
@@ -170,12 +183,25 @@ export function observedAlignment(s: State) {
   } as const
 }
 
+export function recordRecovery(s: State, cue?: string): State {
+  const slug = poses[s.ids[s.index]]?.slug
+  const metric = s.poseMetrics[slug]
+  return {
+    ...s,
+    correctionsFixed: s.correctionsFixed + 1,
+    poseMetrics: metric && cue
+      ? { ...s.poseMetrics, [slug]: { ...metric, recoveredCue: cue } }
+      : s.poseMetrics,
+  }
+}
+
 export function tick(s: State, now: number, score: number | null, partial = false): State {
   if (s.simulated || !canPractice(s)) return s
   // Drop the baseline as well, so returning to frame cannot credit the gap.
   if (score === null) return { ...s, ...resetTracking(s) }
   // Even when the camera sees the legs, seated poses only check the upper body.
-  const upperOnly = partial || poses[s.ids[s.index]].slug.startsWith('seated-')
+  const slug = poses[s.ids[s.index]].slug
+  const upperOnly = partial || slug.startsWith('seated-')
   const previous = upperOnly ? s.upper : s
   const aligned = score === 100
   const dt = s.last === null ? 0 : Math.max(0, now - s.last)
@@ -199,12 +225,26 @@ export function tick(s: State, now: number, score: number | null, partial = fals
   }
   // A framing change requires fresh stable entry. Upper-body holds never
   // unlock the whole-pose milestone or add to the per-side full hold.
-  return progress({
-    ...s,
+  const next = progress(s, now, continuous ? dt : 0)
+  const pose = s.poseMetrics[slug] ?? { samples: 0, points: 0, upperSamples: 0, practiceMs: 0, alignedMs: 0 }
+  return {
+    ...next,
     ...(upperOnly ? unaligned : measured),
     upper: upperOnly ? measured : { ...s.upper, ...unaligned },
     held: upperOnly ? s.held : { ...s.held, [s.side]: s.held[s.side] + credit },
-  }, now, continuous ? dt : 0)
+    upperHeld: upperOnly ? { ...s.upperHeld, [s.side]: s.upperHeld[s.side] + credit } : s.upperHeld,
+    poseMetrics: {
+      ...s.poseMetrics,
+      [slug]: {
+        ...pose,
+        samples: pose.samples + 1,
+        points: pose.points + score,
+        upperSamples: pose.upperSamples + Number(upperOnly),
+        practiceMs: pose.practiceMs + (next.elapsed - s.elapsed),
+        alignedMs: pose.alignedMs + credit,
+      },
+    },
+  }
 }
 
 // The preview runs on its own clock and never submits an alignment sample.

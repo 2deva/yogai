@@ -140,6 +140,18 @@ h1 {
   font-size: 17px;
   line-height: 1.5;
 }
+.voice-example {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+  margin-top: 6px;
+  font-size: 14px;
+  color: #80472e;
+}
+.voice-example q {
+  font-weight: 500;
+}
 .start-row,
 .note-actions {
   display: flex;
@@ -289,7 +301,7 @@ h2 {
 .bottom {
   margin-top: 25px;
 }
-.strip img,
+.strip :is(img, .comfort-pose),
 .strip b {
   width: 42px;
   height: 42px;
@@ -298,7 +310,7 @@ h2 {
   margin-left: -9px;
   background: var(--paper);
 }
-.strip img:first-child {
+.strip :is(img, .comfort-pose):first-child {
   margin-left: 0;
 }
 .strip b,
@@ -359,7 +371,7 @@ h2 small {
   bottom: 10px;
   left: 10px;
 }
-.poster img {
+.poster :is(img, .comfort-pose) {
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
@@ -405,15 +417,37 @@ h2 small {
 .note-actions {
   margin-left: auto;
 }
-.health label {
-  background: var(--paper);
-}
-.sample {
+.scan-note {
   color: white;
   background: var(--sage);
 }
-.sample:hover {
+.scan-note:hover {
   background: #36583f;
+}
+.note-languages {
+  margin: 4px 0;
+  font-size: 13px;
+  color: #4d654c;
+}
+.note-languages summary {
+  cursor: pointer;
+}
+.note-languages bdi {
+  display: inline-block;
+  margin: 4px 12px 0 0;
+  color: #55493f;
+}
+.start-adapted {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  margin-top: 10px;
+  color: #a14120;
+  text-align: left;
+}
+.start-adapted:hover {
+  text-decoration: underline;
 }
 .clear-note {
   text-decoration: underline;
@@ -739,6 +773,13 @@ header:has(+ main .studio) nav {
   justify-content: center;
   margin: auto;
 }
+.recap .practice-highlight {
+  color: #61412e;
+  margin: -6px auto 26px;
+  max-width: 52ch;
+  line-height: 1.55;
+  text-wrap: balance;
+}
 .recap p {
   margin: 12px 0 36px;
   color: #78675b;
@@ -761,7 +802,7 @@ header:has(+ main .studio) nav {
   .poses {
     gap: 12px;
   }
-  .strip img,
+  .strip :is(img, .comfort-pose),
   .strip b {
     width: 34px;
     height: 34px;
@@ -839,6 +880,15 @@ header:has(+ main .studio) nav {
   .start-row small {
     font-size: 12px;
   }
+  .voice-example {
+    font-size: 12px;
+    max-width: 88vw;
+  }
+  .note-actions .pill {
+    font-size: 13px;
+    padding-inline: 12px;
+    gap: 6px;
+  }
   .hero p {
     font-size: 14px;
     max-width: 225px;
@@ -891,7 +941,7 @@ header:has(+ main .studio) nav {
   .tone1 .branch {
     right: 1%;
   }
-  .strip img,
+  .strip :is(img, .comfort-pose),
   .strip b {
     width: 37px;
     height: 37px;
@@ -1720,7 +1770,7 @@ header:has(+ main .studio) nav {
   border-radius: 15px;
   background: #fff6e910;
 }
-.preview-queue img {
+.preview-queue :is(img, .comfort-pose) {
   width: 46px;
   height: 46px;
   border-radius: 50%;
@@ -1949,13 +1999,27 @@ header:has(+ main .studio) nav {
   }
 }
 
+.comfort-pose {
+  background: #fbf1e6;
+}
+.modified-guide {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  border-radius: 22px;
+  background: #fbf1e6;
+  border: 1px solid var(--line);
+}
+.modified-guide .comfort-pose {
+  border-radius: inherit;
+  width: 100%;
+  height: 100%;
+  padding: 3%;
+}
 .comfort-modification {
-  position: absolute;
-  z-index: 2;
-  bottom: 10px;
-  inset-inline: 10px;
-  padding: 9px 14px;
-  border-radius: 14px;
+  padding: 8px 12px;
+  border-radius: 0 0 22px 22px;
   background: #203e2df2;
   color: white;
   font-size: clamp(13px, 3.6cqw, 16px);
@@ -1972,6 +2036,8 @@ header:has(+ main .studio) nav {
 @media (max-width: 760px), (orientation: portrait) and (max-width: 1000px) {
   /* Keep the full modification readable when the instructor is inset. */
   .studio .stage:not(.swapped):not(:has(.placeholder)) .comfort-modification {
+    position: absolute;
+    border-radius: 14px;
     bottom: 0;
     left: auto;
     right: 0;

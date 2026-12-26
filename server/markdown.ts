@@ -8,9 +8,10 @@ export async function markdown(zip: Blob) {
   let end = zip.size - 22
   while (end >= 0 && u32(end) !== 0x06054b50) end--
   if (end < 0) throw Error()
+  const limit = 24000
   let pos = u32(end + 16),
     text = ''
-  for (let n = u16(end + 10); n > 0 && text.length < 24000; n--) {
+  for (let n = u16(end + 10); n > 0 && text.length <= limit; n--) {
     if (u32(pos) !== 0x02014b50) throw Error()
     const name = await zip.slice(pos + 46, pos + 46 + u16(pos + 28)).text()
     if (/\.md$/i.test(name)) {
@@ -31,6 +32,5 @@ export async function markdown(zip: Blob) {
     }
     pos += 46 + u16(pos + 28) + u16(pos + 30) + u16(pos + 32)
   }
-  if (!text.trim()) throw Error()
-  return text.slice(0, 24000)
+  return { text: text.slice(0, limit), truncated: text.length > limit }
 }

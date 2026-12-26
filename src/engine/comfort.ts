@@ -1,4 +1,5 @@
 import { flows, poses, type Slug } from '../catalog'
+import type { PoseMetrics } from './sessionMachine'
 
 type Swap = { from: Slug; to: Slug; reason: string }
 export type ComfortMode = {
@@ -39,10 +40,22 @@ export function swapLabel({ from, to }: Swap) {
   return [from, to].map(slug => poses.find(p => p.slug === slug)!.name).join(' → ')
 }
 
-export function recommendedFlow(previous: string | undefined, guardrails: readonly string[]) {
+export function recommendedFlow(
+  previous: string | undefined, guardrails: readonly string[], metrics?: PoseMetrics,
+) {
   const mode = comfortMode(guardrails)
   const [desk, beginner] = flows
   if (mode.balance || mode.knees || mode.back) return desk
+  if (metrics) {
+    // A strong average can hide an exercise the student couldn't hold.
+    // Ignore fleeting observations and progress only after stable holds.
+    const measured = Object.values(metrics).filter(p => p.practiceMs >= 5000 && p.samples > 0)
+    if (!measured.length || measured.some(p => p.points / p.samples < 75 || p.alignedMs < p.practiceMs / 3))
+      return desk
+    if (previous !== desk.name && measured.some(p => p.upperSamples === p.samples)) return beginner
+    if (previous !== beginner.name || mode.shoulders) return beginner
+  }
+  // Older recaps and previews have no pose-by-pose measurements.
   if (previous === desk.name) return beginner
   if (previous === beginner.name && !mode.shoulders)
     return flows.find(flow => flow.name === 'Strength & Mobility')!

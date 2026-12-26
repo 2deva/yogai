@@ -66,6 +66,29 @@ it('bounds a stalled transcription and discards its late result', async () => {
   expect(h.turn.heard).not.toHaveBeenCalled()
 })
 
+it('keeps a conversational reply from an older server from ending the practice', async () => {
+  const h = conversation()
+  h.fetcher.mockResolvedValueOnce(Response.json(question))
+    .mockResolvedValueOnce(Response.json({ ...answer, action: 'stop' }))
+    .mockResolvedValueOnce(Response.json(audio))
+  await h.run()
+  expect(h.turn.command).not.toHaveBeenCalled()
+  expect(h.turn.reply).toHaveBeenCalledWith(answer, question.transcript)
+})
+
+it('executes a quick pause and resume without a hidden cooldown or a coach round trip', async () => {
+  const h = conversation('en-IN')
+  for (const transcript of ['pause', 'resume']) {
+    expect(h.player.canListen()).toBe(true)
+    h.fetcher.mockResolvedValueOnce(Response.json({ transcript, language_code: 'en-IN' }))
+    await h.run()
+    expect(h.turn.command).toHaveBeenLastCalledWith(transcript)
+    expect(h.player.inTurn).toBe(false)
+    await vi.advanceTimersByTimeAsync(500)
+  }
+  expect(h.fetcher.mock.calls.map(([url]) => url)).toEqual(['/api/stt', '/api/stt'])
+})
+
 it.each(['coach', 'tts', 'decode', 'resume'])('keeps a single reply deadline through %s', async stage => {
   const h = conversation()
   const delayed = async (value: object, ms: number) => {

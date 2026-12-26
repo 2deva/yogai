@@ -1,5 +1,5 @@
 import type { Slug } from '../catalog'
-import { comfortMode, type ComfortMode } from './comfort'
+import { comfortMode, modifiesArms, type ComfortMode } from './comfort'
 import type { Side } from './mirrorMath'
 export type Point = { x: number; y: number; z?: number; visibility?: number }
 export const visible = (p?: Point) =>
@@ -140,9 +140,10 @@ export function evaluatePose(
   }
   const comfort = comfortMode(guardrails)
   const gentleKnee = easier || comfort.knees
-  const gentleShoulder = comfort.shoulders
+  const gentleShoulder = modifiesArms(slug, comfort)
   const balance = easier || comfort.balance
-  const back = easier || comfort.back ? 8 : 0
+  const shallower = easier || comfort.back ? 8 : 0
+  let missingMovement = false
   const both = [0, 1]
   const kneeChecks: number[] = []
   let deepKnee: string | undefined
@@ -180,7 +181,8 @@ export function evaluatePose(
   function limitArms() {
     both.forEach(i => {
       // A wrist above a laptop frame must not hide a raised elbow.
-      const arm = [13 + i, 15 + i].filter(j => framing !== 'upper' || visible(p[j]))
+      const arm = [13 + i, 15 + i].filter(j => visible(p[j]))
+      if (!arm.length || (framing !== 'upper' && arm.length < 2)) missingMovement = true
       if (!arm.length) return
       rule(
         shoulderLimit,
@@ -213,16 +215,18 @@ export function evaluatePose(
   const length = () => Math.hypot(dx(), dy())
   const torsoTilt = (directed: boolean) =>
     length() ? Math.atan2(directed ? dx() * (a ? -1 : 1) : Math.abs(dx()), dy()) * 180 / Math.PI : NaN
-  const tilt = (min: number, max: number, directed = false) =>
-    rule(
+  function tilt(min: number, max: number, directed = false) {
+    const check = rule(
       directed
         ? 'Lean toward your ' + side.toLowerCase()
         : 'Adjust your torso angle',
       torso,
       () => torsoTilt(directed),
-      min - back,
-      max + back,
+      Math.max(0, min - shallower), max,
+      directed ? 'Ease out of the side bend slightly' : 'Adjust your torso angle',
     )
+    if (directed && check.ok === null) missingMovement = true
+  }
   // Shoulder span is a visible scale reference even when the desk hides
   // both hips. Projected height and lean keep their on-screen direction.
   const span = () => Math.abs(p[11].x - p[12].x)
@@ -245,7 +249,7 @@ export function evaluatePose(
     return Math.acos(Math.min(1, length() / upright)) * 180 / Math.PI
   }
   function sitTall() {
-    rule('Sit tall', torso, () => torsoTilt(false), 0, 12 + back)
+    rule('Sit tall', torso, () => torsoTilt(false), 0, 12)
     rule('Relax and level your shoulders', [11, 12], () =>
       Math.abs(p[11].y - p[12].y) <= span() * 0.2,
     )
@@ -258,7 +262,7 @@ export function evaluatePose(
         Math.abs(p[27].x - p[28].x) >
         length() * (easier ? 0.7 : balance && slug === 'five-pointed-star' ? 0.9 : 1.2),
     )
-  if (gentleShoulder) limitArms()
+  if (comfort.shoulders) limitArms()
   switch (slug) {
     case 'mountain':
       both.forEach((i) => {
@@ -285,13 +289,16 @@ export function evaluatePose(
         )
       })
       break
-    case 'five-pointed-star':
+    case 'five-pointed-star': {
       both.forEach((i) => {
         arm(i, easier ? 0 : 75, 105)
         knee(i, 150)
       })
-      wide()
+      // When arms may stay low, the stance distinguishes Star from Mountain.
+      const stance = wide()
+      if ((gentleShoulder || easier) && stance.ok === null) missingMovement = true
       break
+    }
     case 'warrior-ii':
       knee(a, 90, 130)
       knee(b, 150)
@@ -338,7 +345,7 @@ export function evaluatePose(
       // over-bend on the other side while asking for a deeper squat.
       both.forEach((i) => knee(i, 95, 145))
       rule('Lean forward slightly from your hips', torso, chairHinge,
-        10 - back, 50 + back, 'Lift your chest a little')
+        10 - shallower, 50, 'Lift your chest a little')
       both.forEach((i) => arm(i, 130))
       break
     case 'warrior-i':
@@ -365,31 +372,48 @@ export function evaluatePose(
       break
     }
     case 'seated-side-stretch': {
-      rule('Lean toward your ' + side.toLowerCase(), torso, () => torsoTilt(true),
-        back ? 2 : 7, 32, 'Sit tall')
+      const cue = 'Lean toward your ' + side.toLowerCase()
+      const low = easier || gentleShoulder
+      const minimum = shallower ? 2 : low ? 3 : 7
+      let lean = rule(cue, torso, () => torsoTilt(true), minimum, 32, 'Sit tall')
+      // With the hips below a desk, a signed shoulder slope is the visible
+      // evidence of a low-arm lean. Only a raised arm can show an arc instead.
+      if (framing === 'upper' && !torso.every(i => visible(p[i]))) {
+        const drop = () => p[11 + a].y - p[11 + b].y
+        lean = low
+          ? rule(cue, [11, 12], () => span() ? Math.atan2(drop(), span()) * 180 / Math.PI : NaN,
+              minimum, 32, 'Sit tall')
+          : rule(cue, [11, 12, 13 + b], () =>
+              (p[13 + b].x - p[11 + b].x) * (a ? -1 : 1) >= span() * 0.06 ||
+              drop() >= span() * 0.06,
+            )
+      }
+      if (lean.ok === null) missingMovement = true
       rule('Relax your lower shoulder', [11, 12], () =>
         p[11 + a].y >= p[11 + b].y - 0.12 * span(),
       )
-      if (!easier && !gentleShoulder) {
-        arm(b, 125)
-        // With hips below the desk, use only visible signs of a lateral
-        // stretch. The upper arm may arc across, or the shoulders may tilt
-        // while the arm stays vertical. Never infer the missing torso.
-        if (framing === 'upper' && !torso.every(i => visible(p[i]))) {
-          rule('Lean toward your ' + side.toLowerCase(), [11, 12, 13 + b], () =>
-            (p[13 + b].x - p[11 + b].x) * (a ? -1 : 1) >= span() * 0.06 ||
-            p[11 + a].y - p[11 + b].y >= span() * 0.06,
-          )
-        }
-      }
+      if (!low) arm(b, 125)
       break
     }
     case 'seated-cactus':
       sitTall()
-      // The low-arm modification never competes with the shoulder limit.
-      if (easier || gentleShoulder) break
+      // Level shoulders alone also describe a resting pose. Look for both
+      // forearms opening away from the body with the elbows tucked low.
+      if (![11, 12, 13, 14, 15, 16].every(i => visible(p[i]))) missingMovement = true
       both.forEach(i => {
         const shoulder = 11 + i, elbow = 13 + i, wrist = 15 + i
+        if (easier || gentleShoulder) {
+          rule('Relax your arms', [11, 12, elbow, wrist], () =>
+            Math.abs(p[elbow].x - p[shoulder].x) <= 0.5 * span() &&
+            p[elbow].y >= p[shoulder].y + 0.25 * span() &&
+            p[wrist].y >= p[shoulder].y + 0.1 * span(),
+          )
+          rule('Open your chest gently', [11, 12, elbow, wrist], () =>
+            (p[wrist].x - p[elbow].x) * (i ? -1 : 1) > 0.1 * span() &&
+            jointAngle(shoulder, elbow, wrist) <= 155,
+          )
+          return
+        }
         rule('Bring your elbows level with your shoulders', [11, 12, elbow], () =>
           Math.abs(p[elbow].y - p[shoulder].y) <= 0.28 * span(),
         )
@@ -412,7 +436,7 @@ export function evaluatePose(
   const missingPalms = slug === 'seated-namaste' && !easier && framing !== 'none' &&
     visible(p[11]) && visible(p[12]) && (!visible(p[15]) || !visible(p[16]))
   const observable =
-    framing !== 'none' && !missingLegs && !missingPalms && seen.length > 0 &&
+    framing !== 'none' && !missingMovement && !missingLegs && !missingPalms && seen.length > 0 &&
     (partial || seen.length === rules.length)
   const failed = rules.filter((r) => r.ok === false)
   const scored = partial ? seen : rules
@@ -423,8 +447,8 @@ export function evaluatePose(
       ? Math.round(100 * (1 - failed.length / scored.length))
       : null,
     isAligned: observable && !partial && !failed.length,
-    primaryCueKey: missingPalms
-      ? (failed[0]?.cue === shoulderLimit ? shoulderLimit : 'Show both hands at chest level')
+    primaryCueKey: framing !== 'none' && failed[0]?.cue === shoulderLimit ? shoulderLimit
+      : missingPalms ? 'Show both hands at chest level'
       : observable ? (deepKnee ?? failed[0]?.cue ?? null) : null,
     side,
     jointFeedback: rules,

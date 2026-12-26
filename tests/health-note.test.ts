@@ -76,3 +76,31 @@ it('uploads the same Hindi image as an ordinary document with automatic language
   expect(preferences.getState().summary).toBe('कंधे को आराम दें।')
   expect(initial(standing, false, preferences.getState().guardrails).ids[1]).toBe(2)
 })
+
+it.each([
+  { outcome: 'uncertain', guardrails: ['knee-gentle'] },
+  { outcome: 'unrelated', guardrails: [] },
+  { outcome: 'none', guardrails: [] },
+  { outcome: 'restrictions', guardrails: [] },
+  { outcome: 'restrictions', guardrails: ['invented'] },
+  { guardrails: [] },
+])('preserves saved protections for an inconclusive scan %j', async result => {
+  const saved = { guardrails: ['balance-support'], summary: 'Use support.', disclaimer: '' }
+  savePreferences(saved)
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ...result, summary: '', disclaimer: '' })))
+  await readNote(new File(['image'], 'note.png'))
+  expect(preferences.getState()).toEqual(saved)
+  expect(noteScan.getState().status).toContain('Preferences unchanged')
+})
+
+it('applies a confirmed new restriction and shows the native summary', async () => {
+  savePreferences({ guardrails: ['balance-support'], summary: 'Use support.', disclaimer: '' })
+  const result = {
+    outcome: 'restrictions', guardrails: ['knee-gentle'],
+    summary: 'முழங்காலை அதிகம் வளைக்க வேண்டாம்.', disclaimer: '',
+  }
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json(result)))
+  await readNote(new File(['image'], 'note.png'))
+  expect(preferences.getState()).toMatchObject({ guardrails: result.guardrails, summary: result.summary })
+  expect(noteScan.getState().status).toBe('')
+})

@@ -71,6 +71,17 @@ function chairAt(degrees: number) {
   return p
 }
 
+it('allows a shallower Chair hinge for back comfort without asking for a deeper bend', () => {
+  const check = (degrees: number, tags: string[]) =>
+    evaluatePose('chair', chairAt(degrees), 'RIGHT', undefined, tags)
+  expect(check(5, []).primaryCueKey).toBe('Lean forward slightly from your hips')
+  expect(check(5, ['back-gentle']).score).toBe(100)
+  for (const tags of [[], ['back-gentle']]) {
+    expect(check(50, tags).score).toBe(100)
+    expect(check(55, tags).primaryCueKey).toBe('Lift your chest a little')
+  }
+})
+
 it('accepts a centered Chair with a forward hinge and knee bends visible only in depth', () => {
   const p = fixture('chair')
   const world = chairAt(30)

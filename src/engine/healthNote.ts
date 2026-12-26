@@ -1,6 +1,6 @@
 import { createStore } from 'zustand/vanilla'
 import { vision } from '../voice/sarvamClient'
-import { savePreferences } from './guardrails'
+import { preferencesFromScan, savePreferences } from './guardrails'
 
 export const noteScan = createStore(() => ({ reading: false, status: '' }))
 
@@ -19,14 +19,20 @@ export async function readNote(file?: File) {
     noteScan.setState({ status: 'Choose a file up to 8 MB.' })
     return
   }
-  noteScan.setState({ reading: true, status: file ? 'Reading note…' : 'Reading Hindi sample…' })
+  noteScan.setState({ reading: true, status: file ? 'Reading note…' : 'Reading sample…' })
   try {
     // The voice selection says nothing about the language of an upload.
     const result = await vision(file ?? await sampleNote(), file ? 'unknown' : 'hi-IN')
     if (result.offline) throw Error('Vision unavailable')
-    savePreferences(result)
-    noteScan.setState({ status: result.guardrails.length || result.summary
-      ? '' : 'No comfort preferences found.' })
+    const next = preferencesFromScan(result)
+    if (next) {
+      savePreferences(next)
+      noteScan.setState({ status: '' })
+    } else {
+      const message = result.outcome && result.outcome !== 'restrictions' &&
+        typeof result.summary === 'string' && result.summary.trim()
+      noteScan.setState({ status: (message || 'No confirmed adjustments.') + ' Preferences unchanged.' })
+    }
   } catch {
     noteScan.setState({ status: 'Note analysis unavailable. Preferences unchanged.' })
   } finally {

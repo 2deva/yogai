@@ -36,7 +36,7 @@ export type Beat = {
   text: string
   // Candidate script only. The lifecycle authorizes actual speech, including
   // moving the release out of the active hold and into completion.
-  speak: 'setup' | 'correction' | 'breath' | 'release' | 'modification' | null
+  speak: 'setup' | 'correction' | 'breath' | 'release' | 'modification' | 'framing' | null
   // Pre-generated studio cue key for corrections.
   cueKey: string | null
   remainingSeconds: number
@@ -44,9 +44,13 @@ export type Beat = {
 
 // A change to one of these instructions must interrupt any stale posture
 // cue, even if that cue has already started playing.
+export function isLimitCue(key?: string | null) {
+  return key === 'limit_shoulders' || !!key?.startsWith('ease_')
+}
+
 export function guidancePriority(b?: Beat) {
   if (b?.speak === 'release') return 'release'
-  return b?.cueKey?.startsWith('ease_') ? b.cueKey : null
+  return b && isLimitCue(b.cueKey) ? b.cueKey : null
 }
 
 export const phaseLabel: Record<Phase, string> = {
@@ -92,7 +96,7 @@ export function beat(
   const copy = coachLanguage(code)
   if (!pose)
     return { phase: 'release', pill: copy.done, text: '', speak: null, cueKey: null, remainingSeconds: 0 }
-  const lines = guidedLines(pose.slug, code, live.guardrails, s.side)
+  const lines = guidedLines(pose.slug, code, live.guardrails ?? s.comfort, s.side)
   if (s.paused)
     return {
       phase: phaseOf(s, live.steadyCue, false),
@@ -117,24 +121,26 @@ export function beat(
   // If tracking drops, do not keep coaching a hold or release while the clock
   // is frozen. Preview deliberately has no score and uses its own clock.
   if (!live.demo && live.score === null) {
-    const upper = live.framing === 'upper'
     const key = cueKeyFor(live.cue, null)
-    const specific = key !== 'step_into_view' ? cueText(key, code) : undefined
+    // The standing clip can explicitly ask the student to stand up.
+    const framing = key !== 'step_into_view' ? key
+      : pose.slug.startsWith('seated-') ? 'frame_seated'
+      : live.framing === 'upper' ? 'frame_legs' : key
     return {
       ...base,
       pill: copy.camera,
-      text: specific ?? (upper && !pose.slug.startsWith('seated-') ? copy.legs : copy.view),
-      speak: null,
+      text: cueText(framing, code) ?? (framing === 'frame_legs' ? copy.legs : copy.view),
+      speak: 'framing', cueKey: framing,
     }
   }
-  if (phase === 'release') return { ...base, text: lines.release, speak: 'release' }
-  // Never ask for a deeper bend during an observed over-bend, even in the
-  // entry phase. Cancel conflicting audio immediately, then debounce speech.
-  const ease = !live.demo && easeKnee(live.cue, code, live.score)
+  // Keep visible safety limits ahead of setup and midpoint breathing, even
+  // during the quiet final seconds before the actual release.
+  const ease = !live.demo && limitCorrection(live.cue, code, live.score)
   if (ease) return {
     ...base, ...ease,
     speak: live.steadyCue === live.cue ? 'correction' : null,
   }
+  if (phase === 'release') return { ...base, text: lines.release, speak: 'release' }
   if (s.easier)
     return { ...base, text: lines.modification, speak: 'modification' }
   if (phase === 'enter')
@@ -164,9 +170,9 @@ function directionalCue(key: string | null, slug: Slug | undefined, side: Side) 
   return key
 }
 
-function easeKnee(cue: string | null, code: Language, score: number | null) {
+function limitCorrection(cue: string | null, code: Language, score: number | null) {
   const key = cueKeyFor(cue, score)
-  const text = key.startsWith('ease_') && cueText(key, code)
+  const text = isLimitCue(key) && cueText(key, code)
   return text ? { cueKey: key, text } : undefined
 }
 const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
@@ -248,7 +254,8 @@ export function snapshot(
   const alignmentScore = preview || !pose ? null : live.score
   const topIssue = preview || !pose || cueKeyFor(live.cue, alignmentScore) === 'step_into_view'
     ? null : live.cue
-  const ease = easeKnee(topIssue, language, alignmentScore)?.text
+  const ease = limitCorrection(topIssue, language, alignmentScore)?.text
+  const upper = !!live.partial || pose?.slug.startsWith('seated-')
   const howToSteps = {
     setup: ease ?? lines?.setup ?? '',
     breath: lines?.breath ?? '',
@@ -266,7 +273,7 @@ export function snapshot(
     holdSeconds: elapsedSec,
     targetSeconds: targetSec,
     remainingSeconds: remainingSec,
-    alignedSeconds: Math.floor((s.held[s.side] ?? 0) / 1000),
+    alignedSeconds: preview ? 0 : Math.floor((upper ? s.upperHeld : s.held)[s.side] / 1000),
     poseIndex: Math.min(s.index + 1, s.ids.length),
     totalPoses: s.ids.length,
     nextPose: next.nextPose,
@@ -278,7 +285,7 @@ export function snapshot(
     score: alignmentScore,
     guardrails: live.guardrails,
     adaptationReason: s.adaptationReason,
-    partial: !preview && !!live.partial,
+    partial: !preview && !!upper,
     paused: s.paused,
     easier: !!s.easier,
     revision: s.index + '-' + s.side,
@@ -293,7 +300,7 @@ function snapshotLines(snap: SessionSnapshot, code: Language) {
   const pose = poses.find(p => p.name === snap.pose)
   if (!pose) return snap.howToSteps
   const lines = guidedLines(pose.slug, code, snap.guardrails, snap.side === 'left' ? 'LEFT' : 'RIGHT')
-  const ease = easeKnee(snap.topIssue, code, snap.alignmentScore)?.text
+  const ease = limitCorrection(snap.topIssue, code, snap.alignmentScore)?.text
   return ease ? { ...lines, setup: ease, modification: ease } : lines
 }
 
@@ -362,7 +369,11 @@ export function localIntent(
       return answer(copy.preview)
     if (arriving) return answer(copy.starting)
     if (seconds === 0) return answer(snapshotLines(snap, code).release)
-    if (snap.alignmentScore === null) return answer(cueText(cueKeyFor(snap.topIssue, null), code)!)
+    if (snap.alignmentScore === null) {
+      const key = cueKeyFor(snap.topIssue, null)
+      const seated = poses.some(p => p.name === snap.pose && p.slug.startsWith('seated-'))
+      return answer(seated && key === 'step_into_view' ? copy.view : cueText(key, code)!)
+    }
     if (snap.topIssue) {
       const slug = poses.find(pose => pose.name === snap.pose)?.slug
       const key = directionalCue(cueKeyFor(snap.topIssue, snap.alignmentScore), slug, snap.side === 'left' ? 'LEFT' : 'RIGHT')

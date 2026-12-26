@@ -84,6 +84,25 @@ it.each(codes)('answers timing and comfort commands in %s and vetoes negation', 
   expect(turn?.kind === 'answer' && turn.text).toMatch(script)
 })
 
+it.each(codes)('keeps the %s shoulder limit ahead of supportive breathing on both sides', language => {
+  const s = initial([11], false, ['shoulder-gentle'])
+  s.lifecycle.phase = 'active'
+  const cue = 'Keep your arms at or below shoulder height'
+  const guardrails = s.comfort.guardrails
+  for (const side of ['LEFT', 'RIGHT'] as const) {
+    s.side = side
+    s.practice[side] = 14000
+    const input = { ...live, cue, language, score: 75, partial: true, guardrails }
+    const before = beat(s, input)
+    expect(before).toMatchObject({ speak: null, cueKey: 'limit_shoulders' })
+    const steady = beat(s, { ...input, steadyCue: cue })
+    const text = manifest[language].limit_shoulders.text
+    expect(steady).toMatchObject({ text, speak: 'correction', cueKey: 'limit_shoulders' })
+    expect(guideCaption(s, { beat: steady, language, guardrails }).text).toBe(text)
+    expect(snapshot(s, steady, input).howToSteps.setup).toBe(text)
+  }
+})
+
 it('keeps auto-detection across questions, preserves explicit choices and normalizes Odia', () => {
   let code: Language = 'en-IN'
   for (const detected of codes) {

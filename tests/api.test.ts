@@ -31,6 +31,46 @@ function mockService(...responses: object[]) {
 }
 const request = (body: BodyInit) =>
   new Request('https://localhost/', { method: 'POST', body })
+
+async function suggestedAction(text: string, action: string, language_code = 'en-IN') {
+  mockService({ choices: [{ message: { content: JSON.stringify({
+    speech_text: 'OK', caption_text: 'OK', action,
+  }) } }] })
+  const response = await coach(request(JSON.stringify({ text, language_code })))
+  return (await response.json()).action
+}
+
+it.each([
+  ['Should I stop if my knee hurts slightly during Chair pose?', 'stop'],
+  ['Do I have to skip this pose?', 'skip'],
+  ['What comes next?', 'next'],
+  ['Is it safe to repeat?', 'repeat'],
+  ['When should I switch sides?', 'flip'],
+  ['Can you explain why I should stop?', 'stop'],
+  ['Please skip this pose', 'stop'],
+  ['Please stop the session', 'repeat'],
+  ['Please do not change sides', 'flip'],
+])('rejects the proposed control for “%s”', async (text, action) => {
+  expect(await suggestedAction(text, action)).toBe('none')
+})
+
+it.each([
+  ['en-IN', 'Please stop the session', 'Skip this pose', 'Switch sides', 'Repeat this pose'],
+  ['hi-IN', 'अभ्यास बंद करो', 'यह आसन छोड़ दो', 'तरफ बदलो', 'दोहराओ'],
+  ['bn-IN', 'অনুশীলন শেষ করুন', 'এই আসনটি বাদ দিন', 'পাশ বদলান', 'আরেকবার'],
+  ['gu-IN', 'અભ્યાસ પૂરો કરો', 'આ આસન છોડી દો', 'બાજુ બદલો', 'ફરીથી'],
+  ['kn-IN', 'ಅಭ್ಯಾಸ ಮುಗಿಸಿ', 'ಈ ಆಸನವನ್ನು ಬಿಟ್ಟುಬಿಡಿ', 'ಬದಿ ಬದಲಿಸಿ', 'ಮತ್ತೊಮ್ಮೆ'],
+  ['ml-IN', 'പരിശീലനം അവസാനിപ്പിക്കൂ', 'ഈ ആസനം ഒഴിവാക്കൂ', 'വശം മാറ്റൂ', 'ഒന്നുകൂടി'],
+  ['mr-IN', 'सराव संपवा', 'हे आसन वगळा', 'बाजू बदला', 'पुन्हा'],
+  ['od-IN', 'ଅଭ୍ୟାସ ଶେଷ କରନ୍ତୁ', 'ଏହି ଆସନ ଛାଡ଼ି ଦିଅନ୍ତୁ', 'ପଟ ବଦଳାନ୍ତୁ', 'ଆଉ ଥରେ'],
+  ['pa-IN', 'ਅਭਿਆਸ ਖਤਮ ਕਰੋ', 'ਇਹ ਆਸਣ ਛੱਡ ਦਿਓ', 'ਪਾਸਾ ਬਦਲੋ', 'ਦੁਬਾਰਾ'],
+  ['ta-IN', 'பயிற்சியை முடிக்கவும்', 'இந்த ஆசனத்தைத் தவிர்க்கவும்', 'பக்கம் மாற்றுங்கள்', 'மறுபடியும்'],
+  ['te-IN', 'సాధన ఆపండి', 'ఈ ఆసనం వదిలేయండి', 'వైపు మార్చండి', 'మళ్లీ'],
+])('requires matching explicit controls in %s', async (language, stop, skip, flip, repeat) => {
+  for (const [action, text] of Object.entries({ stop, skip, flip, repeat }))
+    expect(await suggestedAction(text, action, language), text).toBe(action)
+})
+
 it.each(['unknown', 'auto', 'Auto-detect', '', 'hi-IN', 'te-IN'])(
   'normalizes %j on the outgoing Saaras REST request',
   async (code) => {
@@ -179,6 +219,34 @@ it.each(
     language_code,
   })
 })
+const mp3Request = () => new Request('https://localhost/api/tts', {
+  method: 'POST', headers: { Accept: 'audio/mpeg, application/json' },
+  body: JSON.stringify({ text: 'Breathe', language_code: 'ml-IN', mode: 'live' }),
+})
+
+it('forwards MP3 bytes before the upstream clip finishes for clients that accept audio', async () => {
+  let source!: ReadableStreamDefaultController<Uint8Array>
+  const stream = new ReadableStream<Uint8Array>({ start(controller) { source = controller } })
+  const calls = mockService(new Response(stream, { headers: { 'Content-Type': 'audio/mpeg' } }))
+  source.enqueue(Uint8Array.of(1, 2))
+  const result = await tts(mp3Request())
+  expect(result.headers.get('content-type')).toBe('audio/mpeg')
+  expect(JSON.parse(String(calls[0][1].body)).model).toBe('bulbul:v4-flash')
+  const reader = result.body!.getReader()
+  expect((await reader.read()).value).toEqual(Uint8Array.of(1, 2))
+  source.enqueue(Uint8Array.of(3, 4))
+  source.close()
+  expect((await reader.read()).value).toEqual(Uint8Array.of(3, 4))
+  expect((await reader.read()).done).toBe(true)
+})
+
+it('allows the REST fallback for a client expecting audio if the first stream is empty', async () => {
+  const calls = mockService(new Response(null), { audios: ['YWJj'] })
+  expect(await (await tts(mp3Request())).json()).toMatchObject({ audios: ['YWJj'] })
+  expect(calls.map(([, init]) => JSON.parse(String(init.body)).model))
+    .toEqual(['bulbul:v4-flash', 'bulbul:v4-flash'])
+})
+
 it('retries unavailable Pro with Flash', async () => {
   const failure = () => new Response(null, { status: 400 })
   mockService(failure(), failure(), new Response('ok'))

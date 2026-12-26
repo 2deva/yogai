@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
+import { ComfortPose } from './ComfortPose'
+import { modifiesArms } from './engine/comfort'
 import { clipUrl, instructorModification, InstructorPlayer, mirror, type InstructorState } from './engine/instructorPlayer'
 
 // One outstanding callback, even when a seek completes in the middle of a
@@ -44,6 +46,24 @@ export function connectInstructor(videos: [HTMLVideoElement, HTMLVideoElement], 
 }
 
 export function InstructorVideo(props: InstructorState) {
+  const modification = instructorModification(props)
+  const { comfort, language, nextPose, pose, side } = props
+  if (modification) return (
+    <div className="modified-guide">
+      <ComfortPose slug={pose.slug} side={side} />
+      <div className="comfort-modification" role="status">
+        <strong>Comfort modification</strong>
+        <span lang={language === 'unknown' ? 'en-IN' : language}>{modification}</span>
+      </div>
+    </div>
+  )
+  // Discard both buffers on a plan change. Never crossfade into a
+  // recording that will be replaced by an illustration on the next entry.
+  const standby = nextPose && comfort && modifiesArms(nextPose.slug, comfort) ? undefined : nextPose
+  return <RecordedGuide key={String(!!comfort?.shoulders)} {...props} nextPose={standby} />
+}
+
+function RecordedGuide(props: InstructorState) {
   // The initial sources and layer styles stay fixed in React. From mount to
   // unmount the player owns the same two elements, including across sides.
   const initial = useRef(props).current
@@ -55,7 +75,6 @@ export function InstructorVideo(props: InstructorState) {
     player.current = connection
     return connection.close
   }, [initial])
-  const modification = instructorModification(props)
   const { pose, nextPose, phase, side, paused, entry, reuseClip, lineUntil, comfort, language } = props
   useLayoutEffect(() => {
     player.current?.update({ pose, nextPose, phase, side, paused, entry, reuseClip, lineUntil, comfort, language })
@@ -74,12 +93,6 @@ export function InstructorVideo(props: InstructorState) {
         src={initial.nextPose ? clipUrl(initial.nextPose.slug) : undefined}
         style={{ opacity: 0, zIndex: 1, transform: mirror(initial.nextPose) }}
       />
-      {modification && (
-        <div className="comfort-modification" role="status">
-          <strong>Comfort modification</strong>
-          <span lang={language === 'unknown' ? 'en-IN' : language}>{modification}</span>
-        </div>
-      )}
     </>
   )
 }

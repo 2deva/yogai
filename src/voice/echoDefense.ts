@@ -4,6 +4,7 @@ export const audioConstraints = {
   autoGainControl: true,
   channelCount: 1,
 }
+export const ECHO_TAIL_MS = 450
 const tokens = (t: string) =>
   t
     .normalize()
@@ -13,7 +14,6 @@ export class EchoDefense {
   playbackEpoch = 0
   private playing = false
   private ended = -Infinity
-  private turn = -Infinity
   private spoken = new Set<string>()
   start(text: string) {
     this.spoken = new Set(tokens(text))
@@ -31,19 +31,18 @@ export class EchoDefense {
   }
   open(epoch: number, now: number) {
     return (
-      epoch === this.playbackEpoch && !this.playing && now - this.ended >= 450
+      epoch === this.playbackEpoch && !this.playing && now - this.ended >= ECHO_TAIL_MS
     )
   }
   accept(text: string, epoch: number, now: number) {
     const words = tokens(text)
-    if (!words.length || !this.open(epoch, now) || now - this.turn < 3000)
+    if (!words.length || !this.open(epoch, now))
       return false
     if (
       now - this.ended <= 4000 &&
       words.filter((w) => this.spoken.has(w)).length / words.length >= 0.6
     )
       return false
-    this.turn = now
     return true
   }
 }

@@ -87,6 +87,9 @@ it('keeps both substitutions visible on Home even with the seated default', asyn
   expect(html).toContain('Raised Arms → Five-Pointed Star')
   expect(html).toContain('Tree → Mountain')
   expect(html).toContain('No balance holds')
+  expect(html).toContain('Arms at or below shoulder height')
+  expect(html).toContain('Start adapted Beginner Standing Surya')
+  expect(html).not.toContain('/poses/seated-side-stretch.jpg')
   expect(html).toContain('Clear')
   expect(html).not.toContain('Auto-detect')
 })
@@ -101,8 +104,28 @@ it('carries the active variation into the actual practice video and setup', asyn
   expect(html).toContain('Comfort modification')
   expect(html.match(/Keep your hands on your thighs and lean gently to your right\./g)).toHaveLength(2)
   expect(html).not.toContain('Raise your left arm')
+  expect(html).not.toContain('/poses/seated-side-stretch.')
+  expect(html).not.toContain('<video')
   session.setState(initial([11], true))
   expect(renderToStaticMarkup(root.render.mock.calls[0][0])).not.toContain('Comfort modification')
+})
+
+it('shows a measured correction and repeats the seated flow when a pose still needs practice', async () => {
+  const result: RecapSummary = {
+    simulated: false, flow: 'Desk & Seated Calm', date: '26 December',
+    stats: [['23 s', 'Practice time'], ['72%', 'Upper-body alignment']],
+    poseMetrics: {
+      'seated-side-stretch': {
+        samples: 20, upperSamples: 20, points: 1440, alignedMs: 4200, practiceMs: 23000,
+        recoveredCue: 'Lean toward your right',
+      },
+    },
+  }
+  const html = await renderRoute('/#recap', result)
+  expect(html).toMatch(/corrected your form in Seated Side Stretch.*right/i)
+  expect(html).toContain('23 s')
+  expect(html).toMatch(/Next recommended flow.*Desk &amp; Seated Calm/)
+  expect(html).not.toContain('Full-body')
 })
 
 it.each([

@@ -5,7 +5,7 @@ import {
   sanitizeHistory,
 } from '../server/sarvam.js'
 import { languages } from '../src/catalog.js'
-import { negatedCommand } from '../src/engine/commands.js'
+import { localCommand } from '../src/engine/commands.js'
 const actions = [
   'none',
   'pause',
@@ -127,11 +127,14 @@ The earlier messages are the recent conversation: use them so follow-ups (for ex
       !caption_text.trim()
     )
       throw Error()
+    // A mention in a question is not authorization. Require a matching
+    // whole-utterance command, including the same negation veto as the mic.
+    const command = typeof text === 'string' && localCommand(text)
     return {
       speech_text,
       caption_text,
       language_code: code,
-      action: actions.includes(action) && typeof text === 'string' && !negatedCommand(text) ? action : 'none',
+      action: command && command.action === action && actions.includes(action) ? action : 'none',
     }
   },
 )

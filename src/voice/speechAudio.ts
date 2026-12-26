@@ -11,11 +11,12 @@ export async function synthesize(
 ) {
   const result = await tts(text, language, live, signal, background)
   signal?.throwIfAborted()
+  // MP3 bytes can arrive during synthesis. Web Audio still needs a complete
+  // clip to decode and budget its playback against the remaining hold.
   const encoded = result.audios?.[0]
-  if (!encoded) throw Error('Speech unavailable')
-  const buffer = await context.decodeAudioData(
-    Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)).buffer,
-  )
+  const bytes = result.audio ?? (encoded && Uint8Array.from(atob(encoded), c => c.charCodeAt(0)).buffer)
+  if (!bytes || !bytes.byteLength) throw Error('Speech unavailable')
+  const buffer = await context.decodeAudioData(bytes)
   signal?.throwIfAborted()
   return buffer
 }

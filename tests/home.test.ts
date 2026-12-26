@@ -1,8 +1,9 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { Home, trial } from '../src/Home'
-import { flows, poses } from '../src/catalog'
+import { Home, trial, voiceExample } from '../src/Home'
+import { flows, languages, poses } from '../src/catalog'
+import { localIntent, snapshot, beat } from '../src/engine/coaching'
 import { hasNextSide, initial } from '../src/engine/sessionMachine'
 
 const markup = renderToStaticMarkup(createElement(Home, { start: () => {} }))
@@ -38,10 +39,33 @@ it('keeps the beginner trial, Vision and all single poses accessible on Home', (
   expect(markup).not.toContain('Uses camera and microphone')
   expect(markup).not.toContain('Mountain → Raised Arms')
   expect(markup.indexOf('Sarvam Vision')).toBeLessThan(markup.indexOf('Guided flows'))
-  expect(markup).toContain('Have knee or shoulder pain?')
+  expect(markup).toContain('Scan a comfort note')
+  expect(markup).toContain('Try a sample')
+  expect(markup).toContain('23 Indian languages')
+  expect(markup).not.toContain('Hindi sample')
+  const supported = markup.split('class="note-languages"')[1].split('</details>')[0]
+  expect(supported.match(/<bdi lang=/g)).toHaveLength(23)
+  expect(supported).toContain('sat-IN')
+  expect(supported).toContain('mni-IN')
+  expect(markup).toContain(voiceExample['te-IN'])
+  expect(markup).toContain(voiceExample['en-IN'])
   const quick = markup.split('Quick practice')[1]
   for (const pose of poses) {
     expect(quick).toContain(pose.name)
     expect(quick).toContain('/poses/' + pose.slug + '.jpg')
+  }
+})
+
+it('shows a working time question in every active coaching language without adding a selector', () => {
+  expect(Object.keys(voiceExample).sort()).toEqual(Object.keys(languages).filter(c => c !== 'unknown').sort())
+  for (const language of Object.keys(voiceExample) as (keyof typeof voiceExample)[]) {
+    const html = renderToStaticMarkup(createElement(Home, { start: () => {}, language }))
+    const question = voiceExample[language]
+    expect(html).toContain(`<q lang="${language}">${question}</q>`)
+    expect(html).not.toContain('<select')
+    const s = initial(trial)
+    const live = { cue: null, score: 100, guardrails: [], framing: 'upper', language, steadyCue: null, cueKey: null }
+    expect(localIntent(question, snapshot(s, beat(s, live), live), language))
+      .toMatchObject({ kind: 'answer', text: expect.stringContaining('20') })
   }
 })

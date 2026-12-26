@@ -41,8 +41,8 @@ const phrases = {
   stop: [
     'பயிற்சியை முடிக்கவும்', 'ಅಭ್ಯಾಸ ಮುಗಿಸಿ', 'പരിശീലനം അവസാനിപ്പിക്കൂ', 'অনুশীলন শেষ করুন',
     'सराव संपवा', 'અભ્યાસ પૂરો કરો', 'ਅਭਿਆਸ ਖਤਮ ਕਰੋ', 'ଅଭ୍ୟାସ ଶେଷ କରନ୍ତୁ',
-    'stop', 'end practice', 'end session',
-    'बंद करो', 'बंद कीजिए', 'खत्म करो', 'ख़त्म करो', 'अभ्यास बंद करो', 'band karo', 'khatam karo', 'khatm karo',
+    'stop', 'end practice', 'end session', 'stop practice', 'stop session',
+    'बंद करो', 'बंद कीजिए', 'खत्म करो', 'ख़त्म करो', 'अभ्यास बंद करो', 'अभ्यास समाप्त करें', 'सत्र समाप्त करें', 'band karo', 'khatam karo', 'khatm karo',
     'ఆపేయి', 'ఆపేయండి', 'ముగించండి', 'సాధన ఆపండి', 'aapey', 'aapeyandi', 'muginchandi',
   ],
   resume: [
@@ -66,8 +66,10 @@ const phrases = {
   skip: [
     'தவிர்க்கவும்', 'ಬಿಟ್ಟುಬಿಡಿ', 'ഒഴിവാക്കൂ', 'বাদ দিন',
     'वगळा', 'છોડી દો', 'ਛੱਡ ਦਿਓ', 'ଛାଡ଼ି ଦିଅନ୍ତୁ',
-    'skip', 'छोड़ो', 'छोड़ दीजिए', 'छोड़ दो', 'chhod do', 'chod do',
-    'వదిలేయండి', 'వదిలేయి', 'దాటవేయండి', 'vadiley', 'vadileyandi',
+    'இந்த ஆசனத்தைத் தவிர்க்கவும்', 'ಈ ಆಸನವನ್ನು ಬಿಟ್ಟುಬಿಡಿ', 'ഈ ആസനം ഒഴിവാക്കൂ', 'এই আসনটি বাদ দিন',
+    'हे आसन वगळा', 'આ આસન છોડી દો', 'ਇਹ ਆਸਣ ਛੱਡ ਦਿਓ', 'ଏହି ଆସନ ଛାଡ଼ି ଦିଅନ୍ତୁ',
+    'skip', 'छोड़ो', 'छोड़ दीजिए', 'छोड़ दो', 'यह आसन छोड़ दो', 'यह आसन छोड़ें', 'chhod do', 'chod do',
+    'వదిలేయండి', 'వదిలేయి', 'దాటవేయండి', 'ఈ ఆసనం వదిలేయండి', 'vadiley', 'vadileyandi',
   ],
   repeat: [
     'மறுபடியும்', 'ಮತ್ತೊಮ್ಮೆ', 'ഒന്നുകൂടി', 'আরেকবার',
@@ -81,7 +83,8 @@ const phrases = {
   flip: [
     'பக்கம் மாற்றுங்கள்', 'ಬದಿ ಬದಲಿಸಿ', 'വശം മാറ്റൂ', 'পাশ বদলান',
     'बाजू बदला', 'બાજુ બદલો', 'ਪਾਸਾ ਬਦਲੋ', 'ପଟ ବଦଳାନ୍ତୁ',
-    'flip', 'switch sides', 'दूसरी तरफ', 'दूसरी तरफ़', 'तरफ बदलो', 'dusri taraf', 'doosri taraf',
+    'flip', 'switch sides', 'change sides', 'switch side', 'change side', 'other side',
+    'दूसरी तरफ', 'दूसरी तरफ़', 'तरफ बदलो', 'दिशा बदलो', 'दूसरी ओर', 'dusri taraf', 'doosri taraf',
     'మరో వైపు', 'వైపు మార్చండి', 'maro vaipu',
   ],
   easier: [
@@ -107,8 +110,11 @@ for (const [action, aliases] of Object.entries(phrases))
 export function localCommand(transcript: string) {
   if (negatedCommand(transcript)) return null
   const bare = normalizeSpeech(transcript)
-    .replace(/^(please |can you |could you |ok |okay |yogai |कृपया |ज़रा |जरा |प्लीज़ |प्लीज |దయచేసి |ప్లీజ్ )+/, '')
+    .replace(/^(please |can you |could you |ok |okay |yogai |कृपया |ज़रा |जरा |प्लीज़ |प्लीज |దయచేసి |ప్లీజ్ |தயவுசெய்து |ದಯವಿಟ್ಟು |ദയവായി |দয়া করে |કૃપા કરીને |ਕਿਰਪਾ ਕਰਕੇ |ଦୟାକରି )+/, '')
     .replace(/ (please|प्लीज़|प्लीज|ప్లీజ్)$/, '')
+    .replace(/ now$/, '')
+    .replace(/^(stop|end) (the|my|this) (session|practice|workout)$/, 'stop')
+    .replace(/^(skip|repeat) ((this|that)( one| pose| asana)?|the (pose|asana))$/, '$1')
     .replace(/^(pause|stop|resume|skip|repeat|next|continue|flip|easier) (करो|कीजिए|karo|చెయ్యి|చేయండి|cheyyi|cheyandi)$/, '$1')
   const extend = /^(hold|stay)( here| this)?( a bit| a little)? longer$/.test(bare)
     || /^(give me|add) (ten|10|more)( more)? seconds$/.test(bare)

@@ -1,12 +1,22 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import coach, { sanitizeSession } from '../api/coach'
 import { beat, guidedLines, localIntent, snapshot } from '../src/engine/coaching'
-import { extendHold, flip, initial } from '../src/engine/sessionMachine'
+import { extendHold, flip, initial, tick } from '../src/engine/sessionMachine'
 import { cueText } from '../src/voice/cues'
 
 const live = {
   cue: null, score: 100, guardrails: [], framing: 'full', steadyCue: null, cueKey: null,
 }
+
+it('reports the actual seated hold on this side without crediting full-body alignment', () => {
+  let s = initial([11])
+  s.lifecycle.phase = 'active'
+  for (let t = 0; t <= 4500; t += 500) s = tick(s, t, 100)
+  expect(s.held.RIGHT).toBe(0)
+  expect(snapshot(s, beat(s, live), live)).toMatchObject({ alignedSeconds: 3, partial: true })
+  const left = flip(s)
+  expect(snapshot(left, beat(left, live), live)).toMatchObject({ alignedSeconds: 0, partial: true })
+})
 
 it('reads the current side and exact countdown from the store even with a stale beat', () => {
   const s = extendHold(flip(initial([5, 1], false, ['shoulder-gentle'])))

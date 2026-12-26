@@ -2,7 +2,7 @@ import {
   advance, canPractice, extendHold, flip, hasNextSide, makeEasier, remainingMs,
   repeat, targetMs, tickPreview, type Lifecycle, type SessionState,
 } from './sessionMachine'
-import type { Beat } from './coaching'
+import { isLimitCue, type Beat } from './coaching'
 
 export type LifecyclePhase = Lifecycle['phase']
 export const SETTLE_MS = 2000
@@ -116,7 +116,7 @@ export function fitsHold(s: SessionState, durationSec = 3.5) {
 export function activeLine(s: SessionState, beat: Beat, sinceLastCue: number) {
   if (!fitsHold(s)) return null
   if (beat.speak === 'correction' && beat.cueKey)
-    return beat.cueKey.startsWith('ease_') || sinceLastCue >= 6000 ? beat.cueKey : null
+    return isLimitCue(beat.cueKey) || sinceLastCue >= 6000 ? beat.cueKey : null
   // The easier command already speaks the modification in the user's turn.
   if (beat.speak !== 'breath' || sinceLastCue < 4000) return null
   const offset = s.practice[s.side] - targetMs(s) / 2

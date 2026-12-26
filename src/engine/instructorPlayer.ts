@@ -19,14 +19,13 @@ export type InstructorState = {
   language?: Language
 }
 
-// The recording stays the same for a modified pose. Keep its spoken setup
-// visible throughout the hold, even when the coach moves on to other cues.
+// The drawing and spoken setup share the evaluator's variation decision.
 export function instructorModification({ pose, side, comfort, language = 'unknown' }: InstructorState) {
   if (!comfort || !modifiesArms(pose.slug, comfort)) return
   return guidedLines(pose.slug, language, comfort, side).setup
 }
 export const clipUrl = (slug: Slug) => '/poses/' + slug + '.mp4'
-export const mirror = (pose?: Pose, side: Side = 'RIGHT') =>
+export const mirror = (pose?: Pick<Pose, 'activeScreenSide'>, side: Side = 'RIGHT') =>
   pose && shouldFlipDemo(pose, side) ? 'scaleX(-1)' : 'none'
 
 type Surface = Pick<HTMLVideoElement, 'src' | 'currentTime' | 'seeking' | 'readyState' |

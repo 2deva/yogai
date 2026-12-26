@@ -28,13 +28,35 @@ export function ttsModels(input: { fast?: unknown; mode?: unknown; model?: unkno
   if (input.model === flash && input.mode !== 'live' && input.fast !== true) return [flash]
   return [pro, flash]
 }
+
+// Wait for the first bytes so an empty upstream response can still fall
+// back to REST. Forward the rest under backpressure, without a base64 copy.
+async function mp3(body: ReadableStream<Uint8Array> | null) {
+  if (!body) throw Error('Missing audio')
+  const reader = body.getReader()
+  const first = await reader.read()
+  if (!first.value?.byteLength) {
+    await reader.cancel()
+    throw Error('Empty audio')
+  }
+  return new Response(new ReadableStream({
+    start(controller) { controller.enqueue(first.value) },
+    async pull(controller) {
+      const chunk = await reader.read()
+      if (chunk.done) controller.close()
+      else controller.enqueue(chunk.value)
+    },
+    cancel(reason) { return reader.cancel(reason) },
+  }), { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'private, no-store' } })
+}
+
 export default endpoint({ audios: [] }, async (req) => {
   const input = await req.json()
   const { text } = input
   if (typeof text !== 'string' || !text.trim() || text.length > 500)
     return new Response(null, { status: 400 })
   const code = language(input.language_code) as keyof typeof speakers
-  const signal = AbortSignal.timeout(25000)
+  const signal = AbortSignal.any([req.signal, AbortSignal.timeout(25000)])
   for (const model of ttsModels(input, code)) {
     const body = {
       text,
@@ -47,6 +69,7 @@ export default endpoint({ audios: [] }, async (req) => {
     try {
       const response = await raw('/text-to-speech/stream', body, signal)
       if (response.headers.get('content-type')?.includes('json')) throw Error()
+      if (req.headers.get('accept')?.includes('audio/mpeg')) return await mp3(response.body)
       const bytes = new Uint8Array(await response.arrayBuffer())
       if (!bytes.length) throw Error()
       let binary = ''
@@ -54,6 +77,7 @@ export default endpoint({ audios: [] }, async (req) => {
         binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
       return { audios: [btoa(binary)], model, codec: 'mp3' }
     } catch {
+      signal.throwIfAborted()
       const result = await sarvam('/text-to-speech', body, signal).catch(
         () => null,
       )

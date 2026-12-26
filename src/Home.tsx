@@ -2,9 +2,11 @@ import { useStore } from 'zustand'
 import { preferences, savePreferences } from './engine/guardrails'
 import { Badges } from './Badges'
 import { noteScan, readNote } from './engine/healthNote'
+import type { DocumentLanguage } from './engine/noteTypes'
 import { formatElapsed, formatMinutes } from './duration'
 import { recentSessions } from './practiceHistory'
 import { comfortMode, swapLabel } from './engine/comfort'
+import { PosePoster } from './ComfortPose'
 import { practicePlan } from './engine/sessionMachine'
 import {
   ArrowUpRight,
@@ -18,8 +20,9 @@ import {
   FileText,
   Headphones,
   Video,
+  Mic,
 } from 'lucide-react'
-import { flows, isStandingPlaceholder, poses } from './catalog'
+import { flows, isStandingPlaceholder, languages, poses, type Language } from './catalog'
 import { Branch, Landscape, Lotus } from './Art'
 export const trial = flows[0].ids
 const artwork = {
@@ -28,10 +31,24 @@ const artwork = {
   lotus: { Icon: Lotus, tone: 2 },
 }
 
-export function Home({ start }: { start: (ids: number[]) => void }) {
+export const voiceExample: Record<Exclude<Language, 'unknown'>, string> = {
+  'en-IN': 'How much time is left?', 'hi-IN': 'कितना समय बचा है?', 'bn-IN': 'আর কত সময়?',
+  'gu-IN': 'કેટલો સમય બાકી છે?', 'kn-IN': 'ಎಷ್ಟು ಸಮಯ ಉಳಿದಿದೆ?', 'ml-IN': 'എത്ര സമയം ബാക്കി?',
+  'mr-IN': 'किती वेळ बाकी आहे?', 'od-IN': 'କେତେ ସମୟ ବାକି ଅଛି?', 'pa-IN': 'ਕਿੰਨਾ ਸਮਾਂ ਬਾਕੀ ਹੈ?',
+  'ta-IN': 'எவ்வளவு நேரம் உள்ளது?', 'te-IN': 'ఇంకా ఎంత సమయం?',
+}
+const noteLanguages = {
+  ...languages, 'as-IN': 'অসমীয়া', 'brx-IN': 'बड़ो', 'doi-IN': 'डोगरी', 'kok-IN': 'कोंकणी',
+  'ks-IN': 'کٲشُر', 'mai-IN': 'मैथिली', 'mni-IN': 'ꯃꯤꯇꯩꯂꯣꯟ', 'ne-IN': 'नेपाली', 'sa-IN': 'संस्कृतम्',
+  'sat-IN': 'ᱥᱟᱱᱛᱟᱲᱤ', 'sd-IN': 'سنڌي', 'ur-IN': 'اردو',
+} satisfies Record<DocumentLanguage, string>
+
+export function Home({ start, language = 'unknown' }: { start: (ids: number[]) => void; language?: Language }) {
   const saved = useStore(preferences)
   const { reading, status } = useStore(noteScan)
-  const { swaps } = comfortMode(saved.guardrails)
+  const comfort = comfortMode(saved.guardrails)
+  const { swaps } = comfort
+  const adapted = comfort.balance && !comfort.shoulders ? flows[3] : flows[1]
   const recent = recentSessions().slice(0, 3)
   return (
     <>
@@ -42,6 +59,12 @@ export function Home({ start }: { start: (ids: number[]) => void }) {
             Find your <em>flow.</em>
           </h1>
           <p>Follow gentle voice cues in 11 Indian languages.</p>
+          <div className="voice-example">
+            <Mic size={15} aria-hidden="true" /> In practice, ask
+            {language === 'unknown' ? <>
+              <q lang="en-IN">{voiceExample['en-IN']}</q> · <q lang="te-IN">{voiceExample['te-IN']}</q>
+            </> : <q lang={language}>{voiceExample[language]}</q>}
+          </div>
           <div className="start-row">
             <button className="pill primary" onClick={() => start(trial)}>
               <Video /> Start live practice
@@ -52,16 +75,20 @@ export function Home({ start }: { start: (ids: number[]) => void }) {
       <section className="health" aria-label="Sarvam Vision">
         <ShieldPlus size={30} />
         <div>
-          <h3>Sarvam Vision</h3>
-          <p>Have knee or shoulder pain? Scan a note or try a sample.<br />
-            Sarvam reads your PDF or image for comfort preferences only.</p>
+          <h3>Scan a comfort note</h3>
+          <p>Sarvam Vision reads your PDF or photo for exercise restrictions only.</p>
+          <details className="note-languages">
+            <summary>23 Indian languages supported</summary>
+            {Object.entries(noteLanguages).filter(([code]) => code !== 'unknown').map(([code, name]) =>
+              <bdi key={code} lang={code}>{name}</bdi>)}
+          </details>
           <div role="status">
-            {status && <p>{status}</p>}
-            <Badges />
-            {swaps.map(swap => <p key={swap.from} className="swap-note">{swapLabel(swap)}</p>)}
+            {status && <p dir="auto">{status}</p>}
+            <Badges explain />
+            {swaps.length > 0 && <p className="swap-note">{swaps.map(swapLabel).join(' · ')}</p>}
             {(saved.summary || saved.guardrails.length > 0) && (
               <p>
-                {saved.summary} {saved.disclaimer}{' '}
+                <bdi>{saved.summary}</bdi> {saved.disclaimer}{' '}
                 <button
                   className="clear-note"
                   disabled={reading}
@@ -75,13 +102,15 @@ export function Home({ start }: { start: (ids: number[]) => void }) {
               </p>
             )}
           </div>
+          {!!saved.guardrails.length && (
+            <button className="start-adapted" onClick={() => start(adapted.ids)}>
+              Start adapted {adapted.name} <ArrowUpRight size={16} />
+            </button>
+          )}
         </div>
         <div className="note-actions">
-          <button className="pill sample" disabled={reading} onClick={() => void readNote()}>
-            <FileText /> Try Hindi sample
-          </button>
-          <label className="pill">
-            <Upload /> Upload note
+          <label className="pill scan-note">
+            <Upload /> Scan note
             <input
               className="sr-only"
               type="file"
@@ -94,6 +123,9 @@ export function Home({ start }: { start: (ids: number[]) => void }) {
               }}
             />
           </label>
+          <button className="pill" disabled={reading} onClick={() => void readNote()}>
+            <FileText /> Try a sample
+          </button>
         </div>
       </section>
       <section>
@@ -137,11 +169,7 @@ export function Home({ start }: { start: (ids: number[]) => void }) {
                   ) : (
                     <span className="strip">
                       {queue.slice(0, 5).map((id, index) => (
-                        <img
-                          key={index}
-                          src={'/poses/' + poses[id].slug + '.jpg'}
-                          alt=""
-                        />
+                        <PosePoster key={index} pose={poses[id]} comfort={comfort} />
                       ))}
                       {ids.length > 5 && <b>+{ids.length - 5}</b>}
                     </span>
@@ -177,7 +205,7 @@ export function Home({ start }: { start: (ids: number[]) => void }) {
           {poses.map((p, i) => (
             <button key={p.slug} onClick={() => start([i])}>
               <div className="poster">
-                <img alt="" src={'/poses/' + p.slug + '.jpg'} />
+                <PosePoster pose={p} comfort={comfort} />
                 {isStandingPlaceholder(p.slug) && <small>Standing clip</small>}
                 <span>
                   <ArrowUpRight size={16} />

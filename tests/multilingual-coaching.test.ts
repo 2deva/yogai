@@ -91,7 +91,7 @@ it('changes overhead instructions, including the spoken transition, for comfort'
 
 it('replaces a stale hold cue with framing help and avoids praise on partial scores', () => {
   const s = { ...base, locked: true, practice: { LEFT: 0, RIGHT: 13000 } }
-  expect(beat(s, { ...live, score: null, framing: 'none' })).toMatchObject({ speak: null, pill: 'Find your frame' })
+  expect(beat(s, { ...live, score: null, framing: 'none' })).toMatchObject({ speak: 'framing', pill: 'Find your frame' })
   const partial = { ...live, partial: true, framing: 'upper' }
   expect(beat(s, partial).text).not.toMatch(/Steady there/)
   expect(snapshot(s, beat(s, partial), partial)).toMatchObject({ partial: true, framing: 'upper' })
@@ -130,7 +130,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('forwards the actual swap to 105B for a follow-up and vetoes a model command on negation', async () => {
+it('forwards the actual swap to 105B and vetoes a model command on questions or negation', async () => {
   const s = initial([0, 1], false, ['shoulder-gentle'])
   const session = snapshot(s, beat(s, live), { ...live, guardrails: ['shoulder-gentle'] })
   expect(session.nextPose).toBe('Five-Pointed Star')
@@ -150,7 +150,7 @@ it('forwards the actual swap to 105B for a follow-up and vetoes a model command 
     }))
     const messages = JSON.parse(String(send.mock.calls.at(-1)![1].body)).messages
     expect(JSON.parse(messages.at(-1).content).session.adaptationReason).toBe(s.adaptationReason)
-    if (text === 'stop मत करो') expect(await res.json()).toMatchObject({ action: 'none' })
+    expect(await res.json()).toMatchObject({ action: 'none' })
   }
 })
 

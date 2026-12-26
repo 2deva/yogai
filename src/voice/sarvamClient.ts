@@ -1,4 +1,5 @@
 import type { Language } from '../catalog'
+import type { NoteScanResult } from '../engine/noteTypes'
 import { coachLanguage } from '../engine/coachLanguage'
 import type { SessionClockContext } from '../engine/coaching'
 export type Reply = {
@@ -14,6 +15,7 @@ async function post<T>(
   fallback: T,
   signal?: AbortSignal,
   background = false,
+  audioResult?: (audio: ArrayBuffer) => Result<T>,
 ): Promise<Result<T>> {
   signal?.throwIfAborted()
   try {
@@ -22,11 +24,20 @@ async function post<T>(
     const res = await fetch('/api/' + path, {
       method: 'POST',
       priority: background ? 'low' : 'auto',
-      headers: form ? {} : { 'Content-Type': 'application/json' },
+      headers: form ? {} : {
+        'Content-Type': 'application/json',
+        ...(audioResult && { Accept: 'audio/mpeg, application/json' }),
+      },
       body: form ? data : JSON.stringify(data),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
-    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
+    const type = res.headers.get('content-type')
+    if (res.ok && audioResult && type?.includes('audio/mpeg')) {
+      const bytes = await res.arrayBuffer()
+      signal?.throwIfAborted()
+      return audioResult(bytes)
+    }
+    if (res.ok && type?.includes('application/json')) {
       const result = await res.json()
       signal?.throwIfAborted()
       if (result && !result.offline) return result
@@ -44,7 +55,7 @@ function upload(file: Blob, language: Language) {
   return data
 }
 export const vision = (file: File, language: Language) =>
-  post('vision', upload(file, language), {
+  post<NoteScanResult>('vision', upload(file, language), {
     tags: [] as string[],
     guardrails: [] as string[],
     summary: '',
@@ -83,9 +94,9 @@ export const coach = (
     signal,
   )
 export const tts = (text: string, language_code: Language, live = false, signal?: AbortSignal, background = false) =>
-  post(
+  post<{ audios: string[]; audio?: ArrayBuffer }>(
     'tts',
     { text, language_code, model: 'bulbul:v4-pro', mode: live ? 'live' : 'guided' },
     { audios: [] as string[] },
-    signal, background,
+    signal, background, audio => ({ audio, audios: [] }),
   )

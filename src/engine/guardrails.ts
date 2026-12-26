@@ -1,4 +1,5 @@
 import { createStore } from 'zustand/vanilla'
+import { legacyTags, type NoteScanResult } from './noteTypes'
 const key = 'yogai-guardrails'
 const empty = { guardrails: [] as string[], summary: '', disclaimer: '' }
 function load() {
@@ -27,4 +28,14 @@ export function savePreferences({ guardrails, summary, disclaimer } = empty) {
   } catch {
     /* retain in memory */
   }
+}
+
+// Older responses have no outcome. Only accept a complete, non-empty list of
+// known restrictions. Clearing protection is always an explicit user action.
+export function preferencesFromScan({ outcome, guardrails, summary, disclaimer }: NoteScanResult) {
+  if ((outcome !== undefined && outcome !== 'restrictions') ||
+      !Array.isArray(guardrails) || !guardrails.length ||
+      !guardrails.every(id => typeof id === 'string' && Object.hasOwn(legacyTags, id)) ||
+      typeof summary !== 'string' || typeof disclaimer !== 'string') return null
+  return { guardrails: [...new Set(guardrails)], summary, disclaimer }
 }

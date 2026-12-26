@@ -30,10 +30,10 @@ import { Camera, requestCamera } from './Camera'
 import { useVoice } from './voice/useVoice'
 import { guideCaption, type Guide } from './voice/sessionGuide'
 import { InstructorVideo } from './InstructorVideo'
+import { PosePoster } from './ComfortPose'
 import { AUDIO_END_GRACE_MS } from './engine/conductor'
 import { requestPracticeMedia } from './practiceMedia'
-import { practiceHistory, saveSession, sessionFlow, type RecapSummary } from './practiceHistory'
-import { shouldFlipDemo } from './engine/mirrorMath'
+import { practiceHistory, practiceHighlight, saveSession, sessionFlow, type RecapSummary } from './practiceHistory'
 import {
   session,
   initial,
@@ -61,6 +61,8 @@ const exampleRecap = recapLink
   : undefined
 function Practice({
   language,
+  detected,
+  setDetected,
   exit,
   finish,
   home,
@@ -70,6 +72,8 @@ function Practice({
   microphone,
 }: Partial<ReturnType<typeof requestPracticeMedia>> & {
   language: Language
+  detected: Language
+  setDetected: (language: Language) => void
   exit: AbortSignal
   finish: () => void
   home: () => void
@@ -96,7 +100,6 @@ function Practice({
   const [swapped, setSwapped] = useState(false)
   const s = useStore(session),
     pose = poses[s.ids[s.index]]
-  const [detected, setDetected] = useState<Language>('unknown')
   const code = language === 'unknown' ? detected : language
   const copy = coachLanguage(code)
   const saved = useStore(preferences)
@@ -310,11 +313,7 @@ function Practice({
               <ol className="preview-queue" aria-label="Preview poses">
                 {s.ids.slice(s.index, s.index + 2).map((id, i) => (
                   <li key={s.index + i}>
-                    <img
-                      alt=""
-                      src={'/poses/' + poses[id].slug + '.jpg'}
-                      style={{ transform: shouldFlipDemo(poses[id], i ? 'RIGHT' : s.side) ? 'scaleX(-1)' : 'none' }}
-                    />
+                    <PosePoster pose={poses[id]} side={i ? 'RIGHT' : s.side} comfort={s.comfort} />
                     <div>
                       <small>{i ? 'Up next' : 'Now'}</small>
                       {poses[id].name}
@@ -390,7 +389,7 @@ function Practice({
             className="swap"
             onClick={() => setSwapped(!swapped)}
             aria-label={
-              swapped ? 'Show my camera big' : 'Show the 3D guide big'
+              swapped ? 'Show my camera big' : 'Show the instructor big'
             }
           >
             <ArrowLeftRight />
@@ -529,11 +528,13 @@ function Practice({
     </section>
   )
 }
-function summary(s: ReturnType<typeof initial>): RecapSummary {
+function summary(s: ReturnType<typeof initial>, language?: Language): RecapSummary {
   return {
     simulated: s.simulated,
     flow: sessionFlow(s),
     stats: recapStats(s),
+    poseMetrics: s.simulated ? undefined : s.poseMetrics,
+    language,
     date: new Date().toLocaleDateString('en-IN', {
       day: 'numeric', month: 'long', year: 'numeric',
     }),
@@ -553,7 +554,9 @@ function Recap({ home, result, start }: {
     </section>
   )
   const { simulated, stats, date, flow } = result
-  const next = recommendedFlow(flow, guardrails)
+  const measurements = simulated ? undefined : result.poseMetrics
+  const next = recommendedFlow(flow, guardrails, measurements)
+  const highlight = practiceHighlight(measurements, result.language)
   const subtitle = [flow, simulated && 'Guided preview · Camera off', date].filter(Boolean).join(' · ')
   const title = simulated ? 'Preview' : 'Practice'
   return (
@@ -578,6 +581,7 @@ function Recap({ home, result, start }: {
           </div>
         ))}
       </div>
+      {highlight && <p className="practice-highlight">{highlight}</p>}
       <button className="next-flow" onClick={() => start(next.ids, simulated)}>
         <span>
           <small>Next recommended flow</small>
@@ -609,6 +613,7 @@ function App() {
   const [page, setPage] = useState(navigation.current)
   const { screen, exit } = page
   const [language, setLanguage] = useState<Language>('unknown')
+  const [detected, setDetected] = useState<Language>('unknown')
   const { home } = navigation
   useLayoutEffect(() => navigation.listen(next => {
     setMedia(next.screen === 'session' ? requestPracticeMedia(true, next.exit) : undefined)
@@ -625,7 +630,7 @@ function App() {
   }
   function finish() {
     const finished = session.getState()
-    const next = navigation.finish(page, summary(finished))
+    const next = navigation.finish(page, summary(finished, language === 'unknown' ? detected : language))
     if (!next) return
     saveSession(finished)
     setMedia(undefined)
@@ -674,7 +679,7 @@ function App() {
       </header>
       <main>
         {screen === 'home' ? (
-          <Home start={start} />
+          <Home start={start} language={language === 'unknown' ? detected : language} />
         ) : screen === 'recap' ? (
           <Recap home={home} start={start} result={page.summary ?? exampleRecap} />
         ) : (
@@ -682,6 +687,8 @@ function App() {
             {...media}
             exit={exit}
             language={language}
+            detected={detected}
+            setDetected={setDetected}
             home={home}
             finish={finish}
             calibration={screen === 'calibration'}

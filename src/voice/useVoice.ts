@@ -4,7 +4,7 @@ import { releaseOnExit } from '../practiceHistory'
 import { session } from '../engine/sessionMachine'
 import { control } from '../engine/conductor'
 import { connectGuide, type Guide } from './sessionGuide'
-import { audioConstraints } from './echoDefense'
+import { audioConstraints, ECHO_TAIL_MS } from './echoDefense'
 import { playback as player, type Ticket } from './playback'
 import type { Reply, Turn } from './sarvamClient'
 import { respondToSpeech, type ConversationView } from './conversation'
@@ -95,12 +95,12 @@ export function useVoice(
     clearTimeout(audio.resumeTimer)
     if (!player.canListen()) {
       // Respect the echo tail even if a new VAD finished starting during it.
-      audio.resumeTimer = setTimeout(resumeMic, 470)
+      audio.resumeTimer = setTimeout(resumeMic, ECHO_TAIL_MS)
       return
     }
     try {
       if (!mic.vad.listening) await mic.vad.start()
-      if (mic === audio.mic && !player.playing && !player.inTurn) setState('Listening')
+      if (mic === audio.mic && player.canListen() && !player.inTurn) setState('Listening')
     } catch {
       microphoneFailed(mic)
     }

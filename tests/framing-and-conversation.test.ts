@@ -232,13 +232,13 @@ function zipOf(text: string) {
   v.setUint32(end + 16, cd, true)
   return buf
 }
-async function scan(note: string, modelOut: object) {
+async function scan(note: string, modelOut: object, retry?: object, status = 'completed') {
   mockService(
     { job_id: '1' },
-    { status: 'completed' },
+    { status },
     { url: 'https://storage.example/n.zip', method: 'GET' },
     new Response(zipOf(note)),
-    { choices: [{ message: { content: JSON.stringify(modelOut) } }] },
+    ...[modelOut, retry].map(out => ({ choices: [{ message: { content: JSON.stringify(out) } }] })),
   )
   const form = new FormData()
   form.set('file', new File(['img'], 'mountain.jpg', { type: 'image/jpeg' }))
@@ -265,7 +265,8 @@ it('does not echo body-part cautions when a note yields no guardrails', async ()
     summary: 'Avoid deep knee bends and protect your back.',
   })
   expect(out.guardrails).toEqual([])
-  expect(out.summary).toBe('No specific comfort restrictions were found in this note.')
+  expect(out.outcome).toBe('uncertain')
+  expect(out.summary).not.toMatch(/back|knee/i)
 })
 
 it('wraps plain-text assistant history as JSON so replies stay JSON', async () => {
@@ -334,6 +335,63 @@ it.each(['सूर्योदय के समय योग का चित�
   'rejects invented preferences on an unrelated upload: %s', async note => {
     expect(looksMedical(note)).toBe(false)
     const result = await scan(note, { guardrails: ['shoulder-gentle'], summary: 'कंधे में दर्द' })
-    expect(result).toMatchObject({ guardrails: [], summary: noMedicalSummary })
+    expect(result).toMatchObject({ guardrails: [], outcome: 'unrelated' })
+    if (/\p{Script=Devanagari}/u.test(note)) expect(result.summary).toMatch(/\p{Script=Devanagari}/u)
+    else if (/\p{Script=Telugu}/u.test(note)) expect(result.summary).toMatch(/\p{Script=Telugu}/u)
+    else expect(result.summary).toBe(noMedicalSummary)
   },
 )
+
+it.each([
+  { guardrails: ['knee-gentle'], summary: 'Use a shallow bend.' },
+  { guardrails: 'knee-gentle', summary: 'மெதுவாக வளையுங்கள்.' },
+  { is_medical_note: 'true', guardrails: ['knee-gentle'] },
+  { language_code: 12, guardrails: ['knee-gentle'], summary: 'மெதுவாக வளையுங்கள்.' },
+])('retries a malformed extraction once within the same document deadline %j', async first => {
+  const summary = 'முழங்காலை அதிகம் வளைக்க வேண்டாம்.'
+  const result = await scan('Clinic report\nமுழங்கால் வலி', first, {
+    is_medical_note: true, guardrails: ['knee-gentle'], summary,
+  })
+  const calls = vi.mocked(fetch).mock.calls
+  expect(calls).toHaveLength(6)
+  expect((calls[0][1]?.body as FormData).get('model')).toBe('sarvam-vision-v1')
+  expect(calls[5][1]?.signal).toBe(calls[0][1]?.signal)
+  expect(String(calls[5][1]?.body)).toContain('Tamil')
+  expect(result).toMatchObject({ outcome: 'restrictions', guardrails: ['knee-gentle'], summary })
+})
+
+it('uses a local summary after two responses in the wrong script', async () => {
+  const wrong = { guardrails: ['knee-gentle'], summary: 'Soften the knees.' }
+  const result = await scan('మోకాలి నొప్పి', wrong, wrong)
+  expect(fetch).toHaveBeenCalledTimes(6)
+  expect(result).toMatchObject({ outcome: 'restrictions', guardrails: ['knee-gentle'] })
+  expect(result.summary).toMatch(/\p{Script=Telugu}/u)
+})
+
+it.each([['completed', ''], ['partially_completed', 'வலி இல்லை']])(
+  'keeps %s incomplete text unconfirmed', async (status, note) => {
+    const result = await scan(note, { is_medical_note: true, guardrails: [], outcome: 'none' }, undefined, status)
+    expect(fetch).toHaveBeenCalledTimes(4)
+    expect(result).toMatchObject({ outcome: 'uncertain', guardrails: [] })
+    if (note) expect(result.summary).toMatch(/\p{Script=Tamil}/u)
+  },
+)
+
+it('leaves conflicting restrictions unconfirmed when a summary is retried', async () => {
+  const result = await scan('முழங்கால் வலி, தோள் வலி', {
+    guardrails: ['knee-gentle'], summary: 'Use a shallow bend.',
+  }, {
+    guardrails: ['shoulder-gentle'], summary: 'கைகளை உயர்த்த வேண்டாம்.',
+  })
+  expect(result).toMatchObject({ outcome: 'uncertain', guardrails: [], tags: [] })
+  expect(result.summary).toMatch(/\p{Script=Tamil}/u)
+})
+
+it('does not confirm a restriction set from a document cut off at the text limit', async () => {
+  const result = await scan('முழங்கால் வலி\n' + ' '.repeat(24000) + 'தோள் வலி', {
+    is_medical_note: true, guardrails: ['knee-gentle'], outcome: 'restrictions',
+  })
+  expect(result).toMatchObject({ outcome: 'uncertain', guardrails: [] })
+  expect(result.summary).toMatch(/\p{Script=Tamil}/u)
+  expect(fetch).toHaveBeenCalledTimes(4)
+})

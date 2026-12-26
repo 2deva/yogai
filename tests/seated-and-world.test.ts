@@ -1,13 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { flows, poses, type Slug } from '../src/catalog'
+import { flows, languages, poses, type Slug } from '../src/catalog'
 import { detectFraming, evaluatePose, smooth, type Point } from '../src/engine/poseEvaluator'
-import { gestureDetector, tick } from '../src/engine/sessionMachine'
+import { advance, flip, gestureDetector, recordRecovery, repeat, tick } from '../src/engine/sessionMachine'
 import { recapStats } from '../src/shareCard'
 import { cueKeyFor, cueText } from '../src/voice/cues'
 import { fixture, position, reflectBody } from './poseFixtures'
 import { finishHold, practicing } from './sessionFixture'
 
 const seated = ['seated-namaste', 'seated-side-stretch', 'seated-cactus'] as const
+
+function lowArms(slug: typeof seated[number]) {
+  const p = fixture(slug)
+  if (slug === 'seated-side-stretch') p[12].y += 0.015
+  for (const i of [0, 1]) {
+    p[13 + i] = { ...p[11 + i], y: position(0, -2).y }
+    p[15 + i] = slug === 'seated-cactus'
+      ? position(i ? -2.5 : 2.5, -1.5)
+      : position(i ? -1 : 1, 0)
+  }
+  return p
+}
 
 describe.each(seated)('%s at a desk', slug => {
   it('scores visible form with the hips and legs below the frame', () => {
@@ -20,17 +32,13 @@ describe.each(seated)('%s at a desk', slug => {
   })
 
   it('accepts the hands-down modification without a cue to lift either arm', () => {
-    const p = fixture(slug)
-    for (const i of [0, 1]) {
-      p[13 + i] = position(i ? -1 : 1, -2)
-      p[15 + i] = position(i ? -1 : 1, 0)
-    }
+    const p = lowArms(slug)
     expect(evaluatePose(slug, p).score).toBeLessThan(100)
     expect(evaluatePose(slug, p, 'RIGHT', undefined, [], 'upper', { easier: true }).score).toBe(100)
   })
 
   it('respects the shoulder ceiling even when hips are cropped', () => {
-    const p = fixture(slug === 'seated-namaste' ? slug : 'mountain').slice(0, 23)
+    const p = (slug === 'seated-namaste' ? fixture(slug) : lowArms(slug)).slice(0, 23)
     const evaluate = () => evaluatePose(slug, p, 'RIGHT', undefined, ['shoulder-gentle'], 'upper')
     expect(evaluate().score).toBe(100)
     p[15] = position(1, -6)
@@ -39,6 +47,107 @@ describe.each(seated)('%s at a desk', slug => {
     p[13] = position(1, -6)
     expect(evaluate().primaryCueKey).toBe('Keep your arms at or below shoulder height')
   })
+})
+
+describe.each(['seated-side-stretch', 'seated-cactus'] as const)('%s with low arms', slug => {
+  it.each([false, true])('requires observable movement at a desk (easier = %s)', easier => {
+    const tags = easier ? [] : ['shoulder-gentle']
+    const check = (p: Point[]) => evaluatePose(slug, p, 'RIGHT', undefined, tags, 'upper', { easier })
+    const idle = check(fixture('mountain').slice(0, 23))
+    expect(idle.score).toBeLessThan(100)
+    expect(idle.primaryCueKey).toBe(slug === 'seated-side-stretch' ? 'Lean toward your right' : 'Open your chest gently')
+    const p = lowArms(slug).slice(0, 23)
+    expect(check(p).score).toBe(100)
+    const essential = slug === 'seated-side-stretch' ? [11, 12] : [11, 12, 13, 14, 15, 16]
+    for (const id of essential) {
+      const cropped = p.map((pt, i) => i === id ? { ...pt, y: 1.05 } : pt)
+      expect(check(cropped).score).toBeNull()
+    }
+    const id = poses.findIndex(pose => pose.slug === slug)
+    let s = practicing([id], false, tags)
+    for (let t = 0; t <= 3000; t += 500) s = tick(s, t, idle.score, idle.partial)
+    expect(s.upper.total).toBe(0)
+    expect(s.poseMetrics[slug]).toMatchObject({ practiceMs: 3000, alignedMs: 0 })
+    for (let t = 3500; t <= 5000; t += 500) s = tick(s, t, null, true)
+    expect(s.elapsed).toBe(3000)
+    expect(s.upperHeld.RIGHT).toBe(0)
+  })
+})
+
+it.each(['LEFT', 'RIGHT'] as const)('requires a %s lean with hands low, with or without visible hips', side => {
+  const right = lowArms('seated-side-stretch')
+  for (const end of [23, 33]) {
+    const check = (p: Point[]) => evaluatePose('seated-side-stretch', p.slice(0, end), side, undefined,
+      ['shoulder-gentle'], end === 23 ? 'upper' : 'full')
+    const left = reflectBody(right)
+    expect(check(side === 'RIGHT' ? right : left).score).toBe(100)
+    const opposite = check(side === 'RIGHT' ? left : right)
+    expect(opposite.score).toBeLessThan(100)
+    expect(opposite.primaryCueKey).toBe('Lean toward your ' + side.toLowerCase())
+  }
+})
+
+it('recognizes a small but visible lean without requiring a deep stretch', () => {
+  const p = fixture('mountain')
+  for (const i of [11, 12]) p[i].x -= 0.015
+  expect(evaluatePose('seated-side-stretch', p, 'RIGHT', undefined, ['shoulder-gentle']).score).toBe(100)
+  expect(evaluatePose('seated-side-stretch', p, 'LEFT', undefined, ['shoulder-gentle']).score).toBeLessThan(100)
+})
+
+it('withholds credit for a lowered-arm Star when the stance is hidden', () => {
+  const p = fixture('mountain').slice(0, 23)
+  const result = evaluatePose('five-pointed-star', p, 'RIGHT', undefined, ['shoulder-gentle'], 'upper')
+  expect(result.score).toBeNull()
+})
+
+it('tracks the seated hold on each side and keeps measured history across repeats and advances', () => {
+  let s = practicing([11, 12])
+  for (let t = 0; t <= 2000; t += 500) s = tick(s, t, 100)
+  const cue = 'Lean toward your right'
+  s = recordRecovery(s, cue)
+  expect(s.upperHeld).toEqual({ RIGHT: 1000, LEFT: 0 })
+  expect(s.held).toEqual({ RIGHT: 0, LEFT: 0 })
+  expect(flip(flip(s)).upperHeld.RIGHT).toBe(1000)
+  expect(repeat(s).upperHeld.RIGHT).toBe(0)
+  const next = advance(s)
+  expect(next.upperHeld.RIGHT).toBe(0)
+  expect(next.poseMetrics['seated-side-stretch']).toEqual({
+    samples: 5, points: 500, upperSamples: 5, alignedMs: 1000, practiceMs: 2000, recoveredCue: cue,
+  })
+})
+
+it.each([
+  ['standing-side-bend', 12, 35],
+  ['triangle', 30, 70],
+] as const)('%s distinguishes insufficient lean from an excessive bend and keeps the same depth limit', (slug, min, max) => {
+  function check(degrees: number, gentle: boolean, cropped = false) {
+    const p = fixture('mountain')
+    const radians = degrees * Math.PI / 180
+    for (const i of [0, 1]) {
+      const x = (i ? -1 : 1) - 4 * Math.sin(radians)
+      const y = -4 * Math.cos(radians)
+      p[11 + i] = position(x, y)
+      p[13 + i] = position(x, y + 2)
+      p[15 + i] = position(x, y + 4)
+    }
+    const tags = gentle ? ['shoulder-gentle', 'back-gentle'] : ['shoulder-gentle']
+    return evaluatePose(slug, cropped ? p.slice(0, 23) : p, 'RIGHT', undefined, tags, cropped ? 'upper' : 'full')
+  }
+  expect(check(min - 5, false).primaryCueKey).toBe('Lean toward your right')
+  expect(check(min - 5, true).score).toBe(100)
+  expect(check(max, true, true).score).toBeNull()
+  for (const gentle of [false, true]) {
+    expect(check(max, gentle).score).toBe(100)
+    const deep = check(max + 5, gentle)
+    expect(deep.score).toBeLessThan(100)
+    expect(deep.primaryCueKey).toBe('Ease out of the side bend slightly')
+    const key = cueKeyFor(deep.primaryCueKey, deep.score)
+    for (const code of Object.keys(languages)) {
+      const text = cueText(key, code)
+      expect(text).toBeTruthy()
+      if (code !== 'unknown' && code !== 'en-IN') expect(text).not.toMatch(/[a-z]/i)
+    }
+  }
 })
 
 it('keeps centered Namaste hands out of the shoulder gesture and permits a deliberate desk interruption', () => {
