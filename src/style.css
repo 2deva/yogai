@@ -1428,60 +1428,39 @@ header:has(+ main .studio) nav {
     padding-top: 8px;
   }
   .studio:not(.cal) .stage:not(.preview) {
-    --gap: clamp(14px, 1.25vw, 24px);
-    --rail: clamp(232px, min(23.5cqw, 55cqh), 460px);
+    --gap: clamp(16px, 1.4vw, 26px);
+    --rail: clamp(264px, min(25cqw, 56cqh), 460px);
     grid-template:
       'camera heading' auto
-      'camera guide' minmax(0, 1fr) / auto auto;
+      'camera guide' minmax(0, 1fr)
+      'camera metrics' auto / auto auto;
+    row-gap: clamp(10px, 1.6cqh, 18px);
   }
   .stage:not(.preview) .pose-heading {
     align-self: end;
-    padding-top: clamp(8px, 3cqh, 36px);
+    padding-top: clamp(4px, 1.2cqh, 16px);
   }
   .stage:not(.preview) .guide-slot {
     align-self: stretch;
-    align-items: start;
+    align-items: center;
   }
-  /* The slot hugs the actual capture. Only its video and canvas are mirrored. */
-  .camera-slot {
-    grid-area: camera;
-    display: block;
-    position: relative;
+  .stage:not(.preview) .metrics {
+    align-self: start;
+    width: var(--rail);
+    padding: clamp(12px, 2cqh, 18px) 16px clamp(14px, 2.2cqh, 20px);
+    background: #f2eade;
+    border: 1px solid #e5d8c7;
+    border-radius: 22px;
   }
-  .camera-slot .metrics {
-    position: absolute;
-    top: 14px;
-    right: 14px;
-    width: 6.2em;
-    max-width: calc(100% - 28px);
-    min-width: 0;
-    padding: 9px 12px 12px;
-    font-size: clamp(46px, min(4.6vw, 10cqh), 80px);
-    color: #fffaf2;
-    background: #21160eda;
-    box-shadow: 0 2px 12px #20171026;
-    pointer-events: none;
+  .stage:not(.preview) .metrics strong {
+    font-size: clamp(44px, min(4vw, 8cqh), 72px);
   }
-  .camera-slot .metrics strong {
-    font-size: inherit;
+  .stage:not(.preview) .metrics small {
+    font-size: clamp(13px, 1vw, 15px);
   }
-  .camera-slot .metrics small {
-    font-size: clamp(13px, 1vw, 16px);
-    color: #fff5e7;
-  }
-  .camera-slot [role='timer'] small {
-    white-space: normal;
-  }
-  .camera-slot .alignment {
-    color: #b7edc7;
-    border-color: #fff5e747;
-  }
-  .camera-slot progress {
-    accent-color: #98dbac;
-    color-scheme: dark;
-  }
-  .camera-slot .metrics[data-running='false'] progress {
-    accent-color: #e0bb94;
+  .stage:not(.preview) .metrics progress {
+    height: 8px;
+    margin-top: 10px;
   }
   .caption {
     --cue-size: clamp(24px, 2vw, 32px);
@@ -1608,7 +1587,22 @@ header:has(+ main .studio) nav {
     height: 5px;
     margin-top: 3px;
   }
-  .camera,
+  .studio:not(.cal) .stage:not(.preview) .camera-slot {
+    grid-area: camera;
+    display: block;
+    position: relative;
+    width: fit-content;
+    height: fit-content;
+    max-width: 100%;
+    max-height: 100%;
+  }
+  .studio:not(.cal) .stage:not(.preview) .camera {
+    width: auto;
+    height: min(100cqw / var(--cam-ar), 78cqh);
+    max-width: 100cqw;
+    aspect-ratio: var(--cam-ar);
+    border-radius: 18px;
+  }
   .cal .camera {
     width: auto;
     height: min(100%, 100cqw / var(--cam-ar));
@@ -1631,25 +1625,27 @@ header:has(+ main .studio) nav {
     font-size: 14px;
   }
   .stage:not(.preview) .guide-slot {
-    grid-area: camera;
-    place-self: end;
-    width: min(32cqw, 32cqh, 178px);
+    position: absolute;
+    right: 9px;
+    bottom: 9px;
+    width: min(32%, 144px);
     height: auto;
     aspect-ratio: 1;
-    margin: 9px;
+    margin: 0;
     z-index: 2;
   }
   /* Leave the active leg and the camera recovery button unobstructed. */
   .stage:not(.preview) .guide-slot[data-side='RIGHT'] {
-    justify-self: start;
+    left: 9px;
+    right: auto;
   }
   .stage:has(.camera > .camstatus) .guide-slot {
     display: none;
   }
   .stage:not(.preview) .guide-slot.expanded {
-    place-self: center;
-    width: calc(100% - 18px);
-    height: calc(100% - 18px);
+    inset: 9px;
+    width: auto;
+    height: auto;
     aspect-ratio: auto;
   }
   .stage:not(.preview) .guide {

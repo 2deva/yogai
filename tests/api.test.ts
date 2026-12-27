@@ -168,10 +168,10 @@ it.each([
 })
 
 it.each([
-  [{ moment: 'persistent_issue', cue: issue }, { topIssue: issue }, 'gentler option'],
-  [{ moment: 'transition_preview', nextPose: 'Chair' }, { nextPose: 'Chair' }, 'preview nextPose'],
-] as const)('limits model context to the sanitized session and %o', async (remark, context, instruction) => {
-  const calls = mockService(modelReply({ speech_text: 'Keep breathing gently.' }))
+  [{ moment: 'persistent_issue', cue: issue }, { topIssue: issue }, 'easier option', 'Keep breathing gently.'],
+  [{ moment: 'transition_preview', nextPose: 'Chair' }, { nextPose: 'Chair' }, 'preview nextPose', 'Stay steady here, Chair comes next.'],
+] as const)('limits model context to the sanitized session and %o', async (remark, context, instruction, replyText) => {
+  const calls = mockService(modelReply({ speech_text: replyText }))
   const session = { pose: 'Warrior II', ...context, guardrails: ['shoulder-gentle'] }
   const result = await coach(remarkRequest({
     session: { ...session, private: 'discard', guardrails: [...session.guardrails, 'discard'] },
@@ -181,7 +181,35 @@ it.each([
   const { messages } = JSON.parse(String(calls[0][1].body))
   expect(messages).toHaveLength(2)
   expect(messages[0].content).toContain(instruction)
-  expect(JSON.parse(messages[1].content)).toEqual({ session, remark })
+  const payload = JSON.parse(messages[1].content)
+  expect(payload.session).toEqual(session)
+  expect(payload.remark).toMatchObject(remark)
+  expect(payload.remark).not.toHaveProperty('private')
+})
+
+it('rejects a transition preview that omits the upcoming pose name', async () => {
+  mockService(modelReply({ speech_text: 'Feel the steady breath in this open right side.', language_code: 'en-IN', action: 'none' }))
+  const result = await coach(remarkRequest({
+    session: { pose: 'Warrior II', side: 'right', framing: 'full', alignmentScore: 100, nextPose: 'Tree' },
+    remark: { moment: 'transition_preview', nextPose: 'Tree' },
+  }))
+  expect(result.status).toBe(502)
+})
+
+it('grounds non-English remarks with native-script pose names and omits shoulder-gentle when inactive', async () => {
+  const calls = mockService(modelReply({ speech_text: 'शाबाश, अब आपकी बाँहें कंधे की ऊँचाई पर स्थिर हैं।', language_code: 'hi-IN', action: 'none' }))
+  const result = await coach(remarkRequest({
+    language_code: 'hi-IN',
+    session: { pose: 'Warrior II', sanskrit: 'Virabhadrasana II', side: 'right', framing: 'full', alignmentScore: 100, guardrails: [] },
+    remark: { moment: 'improvement', cue: issue },
+  }))
+  expect(result.status).toBe(200)
+  const { messages } = JSON.parse(String(calls[0][1].body))
+  expect(messages[0].content).not.toContain('shoulder-gentle')
+  expect(messages[0].content).not.toContain('below shoulder height')
+  const payload = JSON.parse(messages[1].content)
+  expect(payload.session.pose).toBe('वीरभद्रासन दो')
+  expect(payload.session).not.toHaveProperty('sanskrit')
 })
 
 it.each([
