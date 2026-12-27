@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
 import { noteScan, readNote } from '../src/engine/healthNote'
-import { preferences, savePreferences } from '../src/engine/guardrails'
+import { preferences, removePreference, savePreferences } from '../src/engine/guardrails'
 import { initial, updatePlan } from '../src/engine/sessionMachine'
 import { flows, poses } from '../src/catalog'
 
@@ -93,7 +93,9 @@ it.each([
   expect(noteScan.getState().status).toContain('Preferences unchanged')
 })
 
-it('applies a confirmed new restriction and shows the native summary', async () => {
+it('keeps balance support when a new note covers only knees, until explicitly removed', async () => {
+  const tree = poses.findIndex(p => p.slug === 'tree')
+  const standingPose = () => poses[initial([tree], false, preferences.getState().guardrails).ids[0]].slug
   savePreferences({ guardrails: ['balance-support'], summary: 'Use support.', disclaimer: '' })
   const result = {
     outcome: 'restrictions', guardrails: ['knee-gentle'],
@@ -101,6 +103,33 @@ it('applies a confirmed new restriction and shows the native summary', async () 
   }
   vi.stubGlobal('fetch', vi.fn(async () => Response.json(result)))
   await readNote(new File(['image'], 'note.png'))
-  expect(preferences.getState()).toMatchObject({ guardrails: result.guardrails, summary: result.summary })
+  expect(preferences.getState()).toMatchObject({
+    guardrails: ['balance-support', 'knee-gentle'], summary: result.summary,
+  })
+  expect(standingPose()).toBe('mountain')
   expect(noteScan.getState().status).toBe('')
+  removePreference('balance-support')
+  expect(standingPose()).toBe('tree')
+  expect(preferences.getState()).toMatchObject({ guardrails: ['knee-gentle'], summary: '' })
+  removePreference('knee-gentle')
+  expect(preferences.getState()).toEqual({ guardrails: [], summary: '', disclaimer: '' })
+})
+
+it('merges two confirmed protections with the latest preferences and stores each once', async () => {
+  const storage = { setItem: vi.fn(), removeItem: vi.fn() }
+  vi.stubGlobal('localStorage', storage)
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+    outcome: 'restrictions', guardrails: ['shoulder-gentle', 'knee-gentle', 'knee-gentle'],
+    summary: 'Protect shoulders and knees.', disclaimer: 'For comfort.',
+  })))
+  const reading = readNote(new File(['image'], 'note.png'))
+  savePreferences({ guardrails: ['back-gentle', 'shoulder-gentle'], summary: '', disclaimer: '' })
+  await reading
+  expect(preferences.getState().guardrails).toEqual(['back-gentle', 'shoulder-gentle', 'knee-gentle'])
+  expect(initial(standing, false, preferences.getState().guardrails).comfort)
+    .toMatchObject({ back: true, shoulders: true, knees: true })
+  removePreference('shoulder-gentle')
+  expect(JSON.parse(storage.setItem.mock.lastCall![1])).toEqual({
+    guardrails: ['back-gentle', 'knee-gentle'], summary: '', disclaimer: 'For comfort.',
+  })
 })

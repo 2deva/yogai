@@ -82,6 +82,29 @@ it('allows a shallower Chair hinge for back comfort without asking for a deeper 
   }
 })
 
+it('keeps visible Chair limits ahead of framing when one ankle is hidden', () => {
+  const p = chairAt(60)
+  p[28].visibility = 0
+  const tags = ['back-gentle', 'knee-gentle']
+  const state = practicing([8], false, tags)
+  function check(key: string) {
+    const { score, primaryCueKey: cue } = evaluatePose('chair', p, 'RIGHT', undefined, tags, 'upper')
+    expect(score).toBeNull()
+    expect(cueKeyFor(cue, score)).toBe(key)
+    for (const language of Object.keys(languages) as Language[]) {
+      const live = { language, cue, score, framing: 'upper', guardrails: tags, steadyCue: cue, cueKey: key }
+      expect(beat(state, live)).toMatchObject({ speak: 'correction', cueKey: key, text: cueText(key, language) })
+    }
+  }
+  check('chair_lift_chest')
+  p[27] = { ...position(1, 4), z: 0 }
+  check('ease_left_knee')
+  p[25].visibility = 0
+  check('chair_lift_chest')
+  p[11].visibility = 0
+  expect(evaluatePose('chair', p, 'RIGHT', undefined, tags, 'none').primaryCueKey).toBeNull()
+})
+
 it('accepts a centered Chair with a forward hinge and knee bends visible only in depth', () => {
   const p = fixture('chair')
   const world = chairAt(30)

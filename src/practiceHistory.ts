@@ -1,12 +1,13 @@
 import { flows, poses, type Language } from './catalog'
-import { formatElapsed } from './duration'
+import { poseName } from './engine/guidedLines'
+import { recapLanguage } from './engine/recapLanguage'
 import { observedAlignment, type PoseMetrics, type SessionState } from './engine/sessionMachine'
 import { cueKeyFor, cueText } from './voice/cues'
 
 type Screen = 'home' | 'calibration' | 'session' | 'recap'
 export type RecapSummary = {
   simulated: boolean; stats: string[][]; date: string; flow?: string
-  poseMetrics?: PoseMetrics; language?: Language
+  poseMetrics?: PoseMetrics; language?: Language; completed?: number
 }
 type Page = { screen: Screen; exit: AbortSignal; summary?: RecapSummary }
 type Browser = {
@@ -31,27 +32,36 @@ type SessionRecord = ReturnType<typeof observedAlignment> & {
 // describe an observed hold or suggest a specific exercise to revisit.
 export function practiceHighlight(metrics?: PoseMetrics, language: Language = 'en-IN') {
   if (!metrics) return
-  const measured = poses.flatMap(({ slug, name }) => {
+  const code = language === 'unknown' ? 'en-IN' : language
+  const copy = recapLanguage[code]
+  const measured = poses.flatMap(({ slug }) => {
     const metric = metrics[slug]
-    return metric?.samples ? [{ ...metric, name, seated: slug.startsWith('seated-') }] : []
+    return metric?.samples ? [{ ...metric, name: poseName(slug, code), seated: slug.startsWith('seated-') }] : []
   })
-  for (const { name, recoveredCue } of measured) {
+  measured.sort((a, b) => (b.correctionsFixed ?? 0) - (a.correctionsFixed ?? 0))
+  for (const { name, recoveredCue, correctionsFixed } of measured) {
     if (!recoveredCue) continue
-    const cue = cueText(cueKeyFor(recoveredCue, 50), language)
-    if (cue) return `You corrected your form in ${name} · “${cue}”`
+    const cue = cueText(cueKeyFor(recoveredCue, 50), code)
+    if (cue) {
+      const sentence = (correctionsFixed ?? 0) >= 2 ? copy.repeat(name) : copy.corrected(name)
+      return sentence + ' “' + cue + '”'
+    }
   }
   const best = measured.sort((a, b) => b.alignedMs - a.alignedMs)[0]
   if (!best) return
-  const scope = best.seated || best.upperSamples === best.samples ? 'upper-body alignment' : 'alignment'
   if (best.alignedMs >= 1000)
-    return `In ${best.name}, you held ${scope} for ${formatElapsed(best.alignedMs)}.`
+    return copy.held(best.name, Math.floor(best.alignedMs / 1000), best.seated || best.upperSamples === best.samples)
   const focus = measured.sort((a, b) => a.points / a.samples - b.points / b.samples)[0]
   if (focus.points < 100 * focus.samples)
-    return `Next time, revisit ${focus.name}. Your measured form score was ${Math.round(focus.points / focus.samples)}%.`
+    return copy.revisit(focus.name, Math.round(focus.points / focus.samples))
 }
 
 export function sessionFlow(s: SessionState) {
   const requested = s.requestedIds
+  // The adapted seated start changes the order, keeping the same exercises.
+  const desk = flows[0]
+  if (requested.length === desk.ids.length && desk.ids.every(id => requested.includes(id)))
+    return desk.name
   const flow = flows.find(({ ids }) =>
     ids.length === requested.length && ids.every((id, index) => id === requested[index]))
   return flow?.name ?? (s.ids.length === 1 ? poses[s.ids[0]].name : 'Custom practice')
@@ -76,6 +86,7 @@ function validMetrics(metrics: PoseMetrics) {
       Number.isFinite(p.points) && p.points >= 0 && p.points <= p.samples * 100 &&
       Number.isFinite(p.practiceMs) && p.practiceMs >= 0 &&
       Number.isFinite(p.alignedMs) && p.alignedMs >= 0 && p.alignedMs <= p.practiceMs &&
+      (p.correctionsFixed === undefined || Number.isInteger(p.correctionsFixed) && p.correctionsFixed >= 0) &&
       (p.recoveredCue === undefined || typeof p.recoveredCue === 'string' && !!cueKeyFor(p.recoveredCue, 50)))
 }
 

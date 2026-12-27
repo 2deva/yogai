@@ -15,7 +15,7 @@ async function post<T>(
   fallback: T,
   signal?: AbortSignal,
   background = false,
-  audioResult?: (audio: ArrayBuffer) => Result<T>,
+  audioResult?: (audio: Response) => Result<T>,
 ): Promise<Result<T>> {
   signal?.throwIfAborted()
   try {
@@ -33,9 +33,8 @@ async function post<T>(
     })
     const type = res.headers.get('content-type')
     if (res.ok && audioResult && type?.includes('audio/mpeg')) {
-      const bytes = await res.arrayBuffer()
       signal?.throwIfAborted()
-      return audioResult(bytes)
+      return audioResult(res)
     }
     if (res.ok && type?.includes('application/json')) {
       const result = await res.json()
@@ -93,10 +92,12 @@ export const coach = (
     },
     signal,
   )
-export const tts = (text: string, language_code: Language, live = false, signal?: AbortSignal, background = false) =>
-  post<{ audios: string[]; audio?: ArrayBuffer }>(
+export const tts = (
+  text: string, language_code: Language, live = false, signal?: AbortSignal, background = false, restOnly = false,
+) =>
+  post<{ audios: string[]; audio?: Response }>(
     'tts',
-    { text, language_code, model: 'bulbul:v4-pro', mode: live ? 'live' : 'guided' },
+    { text, language_code, model: 'bulbul:v4-pro', mode: live ? 'live' : 'guided', ...(restOnly && { transport: 'rest' }) },
     { audios: [] as string[] },
     signal, background, audio => ({ audio, audios: [] }),
   )

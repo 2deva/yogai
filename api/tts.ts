@@ -66,24 +66,26 @@ export default endpoint({ audios: [] }, async (req) => {
       enable_preprocessing: true,
       output_audio_codec: 'mp3',
     }
-    try {
-      const response = await raw('/text-to-speech/stream', body, signal)
-      if (response.headers.get('content-type')?.includes('json')) throw Error()
-      if (req.headers.get('accept')?.includes('audio/mpeg')) return await mp3(response.body)
-      const bytes = new Uint8Array(await response.arrayBuffer())
-      if (!bytes.length) throw Error()
-      let binary = ''
-      for (let i = 0; i < bytes.length; i += 8192)
-        binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
-      return { audios: [btoa(binary)], model, codec: 'mp3' }
-    } catch {
-      signal.throwIfAborted()
-      const result = await sarvam('/text-to-speech', body, signal).catch(
-        () => null,
-      )
-      if (result?.audios?.[0])
-        return { audios: result.audios, model, codec: 'mp3' }
+    // Once MP3 headers have been sent only the client can detect a broken
+    // stream. Its one recovery request skips streaming for every model.
+    if (input.transport !== 'rest') {
+      try {
+        const response = await raw('/text-to-speech/stream', body, signal)
+        if (response.headers.get('content-type')?.includes('json')) throw Error()
+        if (req.headers.get('accept')?.includes('audio/mpeg')) return await mp3(response.body)
+        const bytes = new Uint8Array(await response.arrayBuffer())
+        if (!bytes.length) throw Error()
+        let binary = ''
+        for (let i = 0; i < bytes.length; i += 8192)
+          binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
+        return { audios: [btoa(binary)], model, codec: 'mp3' }
+      } catch {
+        signal.throwIfAborted()
+      }
     }
+    const result = await sarvam('/text-to-speech', body, signal).catch(() => null)
+    signal.throwIfAborted()
+    if (result?.audios?.[0]) return { audios: result.audios, model, codec: 'mp3' }
   }
   throw Error()
 })

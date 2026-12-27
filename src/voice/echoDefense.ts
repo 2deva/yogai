@@ -1,3 +1,5 @@
+import { localCommand } from '../engine/commands'
+
 export const audioConstraints = {
   echoCancellation: true,
   noiseSuppression: true,
@@ -15,8 +17,11 @@ export class EchoDefense {
   private playing = false
   private ended = -Infinity
   private spoken = new Set<string>()
+  private phrase = ''
   start(text: string) {
-    this.spoken = new Set(tokens(text))
+    const words = tokens(text)
+    this.spoken = new Set(words)
+    this.phrase = words.join(' ')
     this.playing = true
     return ++this.playbackEpoch
   }
@@ -38,11 +43,11 @@ export class EchoDefense {
     const words = tokens(text)
     if (!words.length || !this.open(epoch, now))
       return false
-    if (
-      now - this.ended <= 4000 &&
-      words.filter((w) => this.spoken.has(w)).length / words.length >= 0.6
-    )
-      return false
-    return true
+    if (now - this.ended > 4000) return true
+    // Even a command can be the exact line we just played. After the tail
+    // guard, a distinct short control like "next" may share every word.
+    if (words.join(' ') === this.phrase) return false
+    if (words.length <= 4 && localCommand(text)) return true
+    return words.filter(w => this.spoken.has(w)).length / words.length < 0.6
   }
 }

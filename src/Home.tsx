@@ -1,11 +1,11 @@
 import { useStore } from 'zustand'
-import { preferences, savePreferences } from './engine/guardrails'
+import { preferences, removePreference, savePreferences } from './engine/guardrails'
 import { Badges } from './Badges'
 import { noteScan, readNote } from './engine/healthNote'
 import type { DocumentLanguage } from './engine/noteTypes'
 import { formatElapsed, formatMinutes } from './duration'
 import { recentSessions } from './practiceHistory'
-import { comfortMode, swapLabel } from './engine/comfort'
+import { adaptedSeatedIds, comfortMode, swapLabel } from './engine/comfort'
 import { PosePoster } from './ComfortPose'
 import { practicePlan } from './engine/sessionMachine'
 import {
@@ -37,6 +37,24 @@ export const voiceExample: Record<Exclude<Language, 'unknown'>, string> = {
   'mr-IN': 'किती वेळ बाकी आहे?', 'od-IN': 'କେତେ ସମୟ ବାକି ଅଛି?', 'pa-IN': 'ਕਿੰਨਾ ਸਮਾਂ ਬਾਕੀ ਹੈ?',
   'ta-IN': 'எவ்வளவு நேரம் உள்ளது?', 'te-IN': 'ఇంకా ఎంత సమయం?',
 }
+const changeQuestion: Record<Exclude<Language, 'unknown'>, [string, string]> = {
+  'en-IN': ['Why did the pose change?', 'Why are we staying seated?'],
+  'hi-IN': ['आसन क्यों बदला?', 'हम बैठकर अभ्यास क्यों कर रहे हैं?'],
+  'bn-IN': ['আসনটি কেন বদলালেন?', 'আমরা বসে অনুশীলন করছি কেন?'],
+  'gu-IN': ['આસન કેમ બદલ્યું?', 'આપણે બેસીને અભ્યાસ કેમ કરીએ છીએ?'],
+  'kn-IN': ['ಈ ಆಸನವನ್ನು ಏಕೆ ಬದಲಾಯಿಸಿದಿರಿ?', 'ನಾವು ಕುಳಿತೇ ಅಭ್ಯಾಸ ಮಾಡುತ್ತಿರುವುದೇಕೆ?'],
+  'ml-IN': ['ഈ ആസനം എന്തിനാണ് മാറ്റിയത്?', 'നമ്മൾ ഇരുന്ന് പരിശീലിക്കുന്നത് എന്തിനാണ്?'],
+  'mr-IN': ['आसन का बदलले?', 'आपण बसून सराव का करत आहोत?'],
+  'od-IN': ['ଆସନ କାହିଁକି ବଦଳାଇଲେ?', 'ଆମେ ବସିକି କାହିଁକି ଅଭ୍ୟାସ କରୁଛୁ?'],
+  'pa-IN': ['ਆਸਣ ਕਿਉਂ ਬਦਲਿਆ?', 'ਅਸੀਂ ਬੈਠ ਕੇ ਅਭਿਆਸ ਕਿਉਂ ਕਰ ਰਹੇ ਹਾਂ?'],
+  'ta-IN': ['இந்த ஆசனத்தை ஏன் மாற்றினீர்கள்?', 'நாம் ஏன் அமர்ந்து பயிற்சி செய்கிறோம்?'],
+  'te-IN': ['ఈ ఆసనం ఎందుకు మార్చారు?', 'మనం కూర్చుని ఎందుకు సాధన చేస్తున్నాం?'],
+}
+
+export function adaptationQuestion(language: Language, seatedOnly: boolean) {
+  return changeQuestion[language === 'unknown' ? 'en-IN' : language][seatedOnly ? 1 : 0]
+}
+
 const noteLanguages = {
   ...languages, 'as-IN': 'অসমীয়া', 'brx-IN': 'बड़ो', 'doi-IN': 'डोगरी', 'kok-IN': 'कोंकणी',
   'ks-IN': 'کٲشُر', 'mai-IN': 'मैथिली', 'mni-IN': 'ꯃꯤꯇꯩꯂꯣꯟ', 'ne-IN': 'नेपाली', 'sa-IN': 'संस्कृतम्',
@@ -48,7 +66,10 @@ export function Home({ start, language = 'unknown' }: { start: (ids: number[]) =
   const { reading, status } = useStore(noteScan)
   const comfort = comfortMode(saved.guardrails)
   const { swaps } = comfort
-  const adapted = comfort.balance && !comfort.shoulders ? flows[3] : flows[1]
+  const code = language === 'unknown' ? 'en-IN' : language
+  const question = saved.guardrails.length
+    ? adaptationQuestion(code, !comfort.shoulders && !comfort.back)
+    : voiceExample[code]
   const recent = recentSessions().slice(0, 3)
   return (
     <>
@@ -58,18 +79,17 @@ export function Home({ start, language = 'unknown' }: { start: (ids: number[]) =
           <h1>
             Find your <em>flow.</em>
           </h1>
-          <p>Follow gentle voice cues in 11 Indian languages.</p>
+          <p>Follow gentle voice cues in 11 languages.</p>
           <div className="voice-example">
             <Mic size={15} aria-hidden="true" /> In practice, ask
-            {language === 'unknown' ? <>
-              <q lang="en-IN">{voiceExample['en-IN']}</q> · <q lang="te-IN">{voiceExample['te-IN']}</q>
-            </> : <q lang={language}>{voiceExample[language]}</q>}
+            <q lang={code}>{question}</q>
           </div>
           <div className="start-row">
             <button className="pill primary" onClick={() => start(trial)}>
-              <Video /> Start live practice
+              <Video /> Try seated coaching
             </button>
           </div>
+          <small className="access-note">Stay seated. We’ll ask for camera and microphone access.</small>
         </div>
       </section>
       <section className="health" aria-label="Sarvam Vision">
@@ -78,13 +98,16 @@ export function Home({ start, language = 'unknown' }: { start: (ids: number[]) =
           <h3>Scan a comfort note</h3>
           <p>Sarvam Vision reads your PDF or photo for exercise restrictions only.</p>
           <details className="note-languages">
-            <summary>23 Indian languages supported</summary>
+            <summary>22 Indian languages + English</summary>
             {Object.entries(noteLanguages).filter(([code]) => code !== 'unknown').map(([code, name]) =>
               <bdi key={code} lang={code}>{name}</bdi>)}
           </details>
           <div role="status">
             {status && <p dir="auto">{status}</p>}
-            <Badges explain />
+            <Badges explain disabled={reading} remove={id => {
+              removePreference(id)
+              noteScan.setState({ status: '' })
+            }} />
             {swaps.length > 0 && <p className="swap-note">{swaps.map(swapLabel).join(' · ')}</p>}
             {(saved.summary || saved.guardrails.length > 0) && (
               <p>
@@ -103,8 +126,8 @@ export function Home({ start, language = 'unknown' }: { start: (ids: number[]) =
             )}
           </div>
           {!!saved.guardrails.length && (
-            <button className="start-adapted" onClick={() => start(adapted.ids)}>
-              Start adapted {adapted.name} <ArrowUpRight size={16} />
+            <button className="start-adapted" onClick={() => start(adaptedSeatedIds(comfort))}>
+              Start adapted seated practice <ArrowUpRight size={16} />
             </button>
           )}
         </div>

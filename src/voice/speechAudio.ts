@@ -1,7 +1,9 @@
 import type { Language } from '../catalog'
 import { tts } from './sarvamClient'
+import type { Playback, Ticket } from './playback'
+import { startMp3, supportsMp3Stream } from './mp3Stream'
 
-export async function synthesize(
+async function speech(
   context: AudioContext,
   language: Language,
   text: string,
@@ -11,14 +13,56 @@ export async function synthesize(
 ) {
   const result = await tts(text, language, live, signal, background)
   signal?.throwIfAborted()
-  // MP3 bytes can arrive during synthesis. Web Audio still needs a complete
-  // clip to decode and budget its playback against the remaining hold.
-  const encoded = result.audios?.[0]
-  const bytes = result.audio ?? (encoded && Uint8Array.from(atob(encoded), c => c.charCodeAt(0)).buffer)
-  if (!bytes || !bytes.byteLength) throw Error('Speech unavailable')
-  const buffer = await context.decodeAudioData(bytes)
-  signal?.throwIfAborted()
-  return buffer
+  async function decode(response: typeof result) {
+    const encoded = response.audios?.[0]
+    const bytes = response.audio ? await response.audio.arrayBuffer()
+      : encoded && Uint8Array.from(atob(encoded), c => c.charCodeAt(0)).buffer
+    signal?.throwIfAborted()
+    if (!bytes || !bytes.byteLength) throw Error('Speech unavailable')
+    const buffer = await context.decodeAudioData(bytes)
+    signal?.throwIfAborted()
+    return buffer
+  }
+  async function recover() {
+    signal?.throwIfAborted()
+    return decode(await tts(text, language, live, signal, background, true))
+  }
+  async function complete() {
+    try {
+      return await decode(result)
+    } catch (error) {
+      if (!result.audio) throw error
+      return recover()
+    }
+  }
+  return { body: result.audio?.body, complete, recover }
+}
+
+// The conductor needs a complete decoded clip to budget guidance against
+// the remaining hold. Personal responses are never added to that cache.
+export async function synthesize(...args: Parameters<typeof speech>) {
+  return (await speech(...args)).complete()
+}
+
+export async function playReply(
+  player: Playback, ticket: Ticket, context: AudioContext, language: Language, text: string,
+  signal: AbortSignal, onEnd: () => void,
+) {
+  const clip = await speech(context, language, text, true, signal)
+  signal.throwIfAborted()
+  let buffer: AudioBuffer
+  if (clip.body && supportsMp3Stream()) {
+    try {
+      const stream = await startMp3(clip.body, signal)
+      signal.throwIfAborted()
+      return player.playStream(ticket, context, stream, text, onEnd, clip.recover)
+    } catch {
+      buffer = await clip.recover()
+    }
+  } else {
+    buffer = await clip.complete()
+  }
+  return player.play(ticket, context, buffer, text, onEnd, () => !signal.aborted)
 }
 
 // Share decoded guidance across poses. In-flight work shares a cancellation
@@ -49,7 +93,6 @@ export function decodedSpeech(language: Language, text: string) {
   return decoded.get(speechKey(language, text))
 }
 
-// Personal answers go straight to synthesize and are never cached.
 export function cachedSpeech(context: AudioContext, language: Language, text: string, signal?: AbortSignal, background = false) {
   return cachedBuffer(speechKey(language, text), signal, () =>
     synthesize(context, language, text, false, signal, background),

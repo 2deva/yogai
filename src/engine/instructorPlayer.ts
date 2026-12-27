@@ -1,5 +1,5 @@
 import type { Language, poses, Slug } from '../catalog'
-import { modifiesArms, type ComfortMode } from './comfort'
+import { comfortMode, modifiesArms, type ComfortMode } from './comfort'
 import { guidedLines } from './guidedLines'
 import { poseTiming } from '../poseTimings'
 import type { LifecyclePhase } from './conductor'
@@ -17,12 +17,14 @@ export type InstructorState = {
   lineUntil?: number
   comfort?: ComfortMode
   language?: Language
+  easier?: boolean
 }
 
 // The drawing and spoken setup share the evaluator's variation decision.
-export function instructorModification({ pose, side, comfort, language = 'unknown' }: InstructorState) {
-  if (!comfort || !modifiesArms(pose.slug, comfort)) return
-  return guidedLines(pose.slug, language, comfort, side).setup
+export function instructorModification({ pose, side, comfort = comfortMode([]), language = 'unknown', easier }: InstructorState) {
+  if (!modifiesArms(pose.slug, comfort, easier)) return
+  const lines = guidedLines(pose.slug, language, comfort, side, easier)
+  return easier && pose.slug.startsWith('seated-') ? lines.modification : lines.setup
 }
 export const clipUrl = (slug: Slug) => '/poses/' + slug + '.mp4'
 export const mirror = (pose?: Pick<Pose, 'activeScreenSide'>, side: Side = 'RIGHT') =>

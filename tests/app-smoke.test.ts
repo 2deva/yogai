@@ -26,11 +26,11 @@ async function renderRoute(path: string, summary?: RecapSummary) {
 
 it('renders the Home route with the trial, Vision and beginner cards, without the language selector', async () => {
   const html = await renderRoute('/')
-  expect(html).toContain('Start live practice')
+  expect(html).toContain('Try seated coaching')
   expect(html).not.toContain('Voice language')
   expect(html).not.toContain('Auto-detect')
   expect(html).not.toContain('Two beginner poses')
-  expect(html).not.toContain('Uses camera and microphone')
+  expect(html).toContain('Stay seated. We’ll ask for camera and microphone access.')
   expect(html.match(/<option /g)).toBeNull()
   expect(html).toContain('Sarvam Vision')
   expect(html).toContain('Desk &amp; Seated Calm')
@@ -70,10 +70,28 @@ it('shows measured results, a recommendation and sharing on a restored recap', a
   }
   const html = await renderRoute('/#recap', summary)
   for (const text of ['Desk &amp; Seated Calm', '1 min 20 s', '90%', 'Upper-body alignment',
-    'Corrections fixed', 'Next recommended flow', 'Beginner Standing Surya', 'Share / Save card'])
+    'Corrections fixed', 'Next recommended flow', 'Share / Save card'])
     expect(html).toContain(text)
   expect(html).not.toContain('Full-body alignment')
   expect(html).not.toContain('Voice language')
+})
+
+it.each([
+  [false, 0, false],
+  [false, 5, true],
+  [true, 5, false],
+] as const)('checks measured coverage on a restored standing recap (preview %s, completed %i)', async (simulated, completed, advance) => {
+  const strong = (seconds: number) => ({
+    samples: 100, upperSamples: 0, points: 9500, practiceMs: seconds * 1000, alignedMs: seconds * 850,
+  })
+  const html = await renderRoute('/#recap', {
+    flow: 'Beginner Standing Surya', date: '26 December', stats: [], simulated, completed,
+    poseMetrics: completed ? {
+      mountain: strong(40), 'raised-arms': strong(20), 'standing-side-bend': strong(40), chair: strong(15),
+    } : { mountain: strong(5) },
+  })
+  expect(html.includes('Strength &amp; Mobility')).toBe(advance)
+  expect(html.includes('practice-highlight')).toBe(!simulated)
 })
 
 it('keeps both substitutions visible on Home even with the seated default', async () => {
@@ -88,7 +106,10 @@ it('keeps both substitutions visible on Home even with the seated default', asyn
   expect(html).toContain('Tree → Mountain')
   expect(html).toContain('No balance holds')
   expect(html).toContain('Arms at or below shoulder height')
-  expect(html).toContain('Start adapted Beginner Standing Surya')
+  expect(html).toContain('Start adapted seated practice')
+  expect(html).toContain('aria-label="Remove balance support"')
+  expect(html).toContain('aria-label="Remove shoulder protection"')
+  expect(html).toContain('Why did the pose change?')
   expect(html).not.toContain('/poses/seated-side-stretch.jpg')
   expect(html).toContain('Clear')
   expect(html).not.toContain('Auto-detect')
@@ -142,5 +163,97 @@ it.each([
     if (!listening) expect(html).not.toContain('Listening…')
   } finally {
     vi.doUnmock('../src/voice/useVoice')
+  }
+})
+
+it('shows the easier seated guide and cue immediately without a saved shoulder note', async () => {
+  await renderRoute('/?demo=1')
+  const { session, initial } = await import('../src/engine/sessionMachine')
+  const { control } = await import('../src/engine/conductor')
+  const state = initial([11], true)
+  state.lifecycle.phase = 'active'
+  session.setState(control(state, 'easier', 5000))
+  const html = renderToStaticMarkup(root.render.mock.calls[0][0])
+  expect(html).toContain('Comfort modification')
+  expect(html).not.toContain('Raise your left arm')
+  expect(html).not.toContain('/poses/seated-side-stretch.')
+  expect(html).not.toContain('<video')
+  expect(html.match(/Keep your hands on your thighs and lean gently to your right\./g)).toHaveLength(2)
+})
+
+it.each([false, true])('gates both the orb and interruption prompt on mic readiness (%s)', async listening => {
+  vi.doMock('../src/voice/useVoice', () => ({ useVoice: () => ({
+    state: 'Listening', listening, micOn: listening, transcript: '', dialogue: true,
+  }) }))
+  try {
+    await renderRoute('/?demo=1')
+    const { session } = await import('../src/engine/sessionMachine')
+    session.setState({ inTurn: true })
+    const html = renderToStaticMarkup(root.render.mock.calls[0][0])
+    expect(html.includes('Listening…')).toBe(listening)
+    expect(html.includes('listening. Go ahead.')).toBe(listening)
+    expect(html.includes('data-mode="dialogue"')).toBe(listening)
+  } finally {
+    vi.doUnmock('../src/voice/useVoice')
+  }
+})
+
+it('starts the adapted stretch and removes one reviewed protection without clearing the others', async () => {
+  const { savePreferences, preferences } = await import('../src/engine/guardrails')
+  const { Home } = await import('../src/Home')
+  const { Badges } = await import('../src/Badges')
+  const { noteScan } = await import('../src/engine/healthNote')
+  const { initial } = await import('../src/engine/sessionMachine')
+  const { Children, isValidElement } = await import('react')
+  const start = vi.fn()
+  const settings = { guardrails: ['balance-support', 'shoulder-gentle', 'knee-gentle'], summary: 'Use support.', disclaimer: '' }
+  savePreferences(settings)
+  try {
+    // The route uses the current store snapshot. Exercise the actual handlers
+    // on its two controls, including the disabled state during another scan.
+    const controls = () => {
+      const home = Home({ start, language: 'ta-IN' })
+      const buttons = new Map<string, { onClick: () => void; disabled?: boolean }>()
+      type ElementProps = {
+        children?: React.ReactNode
+        'aria-label'?: string
+        className?: string
+        disabled?: boolean
+        onClick?: () => void
+      }
+      function visit(children: React.ReactNode) {
+        Children.forEach(children, element => {
+          if (!isValidElement<ElementProps>(element)) return
+          const props = element.props
+          if (element.type === Badges) return visit(Badges(props))
+          const name = props['aria-label'] ?? props.className
+          if (name && props.onClick) buttons.set(name, { onClick: props.onClick, disabled: props.disabled })
+          visit(props.children)
+        })
+      }
+      visit(home)
+      return buttons
+    }
+    const html = renderToStaticMarkup(Home({ start, language: 'ta-IN' }))
+    expect(html).toContain('இந்த ஆசனத்தை ஏன் மாற்றினீர்கள்?')
+    expect(html).not.toContain('<select')
+    controls().get('start-adapted')!.onClick()
+    expect(start).toHaveBeenCalledExactlyOnceWith([11, 12, 10])
+    noteScan.setState({ reading: true })
+    expect(controls().get('Remove balance support')!.disabled).toBe(true)
+    noteScan.setState({ reading: false })
+    const tree = () => initial([6], false, preferences.getState().guardrails).ids[0]
+    expect(tree()).toBe(0)
+    controls().get('Remove balance support')!.onClick()
+    expect(tree()).toBe(6)
+    expect(preferences.getState().guardrails).toEqual(['shoulder-gentle', 'knee-gentle'])
+    expect(controls().has('Remove balance support')).toBe(false)
+    expect(controls().has('Remove shoulder protection')).toBe(true)
+    controls().get('clear-note')!.onClick()
+    expect(preferences.getState().guardrails).toEqual([])
+    expect(controls().has('start-adapted')).toBe(false)
+  } finally {
+    savePreferences()
+    noteScan.setState({ reading: false, status: '' })
   }
 })

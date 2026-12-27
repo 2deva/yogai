@@ -1,15 +1,15 @@
 import { poses, type Language } from '../catalog'
 import { DRIFT_MS, guidancePriority, type Beat, guidedLines, isLimitCue } from '../engine/coaching'
 import { coachLanguage } from '../engine/coachLanguage'
-import { Reinforcement, type RuleFeedback } from '../engine/reinforcement'
+import { MAX_FRAME_GAP_MS, RECOVERY_MS, Reinforcement, type RuleFeedback } from '../engine/reinforcement'
 import { inlineSideSwitch } from '../engine/guidedLines'
 import {
-  activeLine, blockClock, boundaryLine, fitsHold, lineEnded, lineStarted, pulse, type BoundaryLine,
+  activeLine, blockClock, boundaryLine, fitsHold, fitsWarning, lineEnded, lineStarted, pulse, type BoundaryLine,
 } from '../engine/conductor'
 import { opposite } from '../engine/mirrorMath'
 import { canPractice, hasNextSide, recordRecovery, type session, type SessionState } from '../engine/sessionMachine'
 import { ringBowl } from './bowl'
-import { cueText, playCue, prefetchCue } from './cues'
+import { cueKeyFor, cueText, playCue, prefetchCue } from './cues'
 import type { Playback, Ticket } from './playback'
 import { cachedSpeech } from './speechAudio'
 
@@ -30,7 +30,7 @@ function boundaryContent(s: SessionState, g: Guide, kind: BoundaryLine): Line {
     const recap = s.simulated ? copy.previewRecap : copy.recap
     return { text: recap(s.completed + 1) }
   }
-  const lines = guidedLines(poses[s.ids[s.index]].slug, language, guardrails, s.side)
+  const lines = guidedLines(poses[s.ids[s.index]].slug, language, guardrails, s.side, s.easier)
   if (kind === 'intro') {
     if (beat.cueKey && isLimitCue(beat.cueKey)) return { text: beat.text, clip: beat.cueKey }
     return { text: s.index > 0 && s.side === 'RIGHT' ? lines.transition : lines.setup }
@@ -50,13 +50,14 @@ export function guideCaption(s: SessionState, g: Guide) {
     case 'intro': return {
       pill: copy.intro,
       text: boundaryContent(s, g, 'intro').text,
+      cueKey: isLimitCue(beat.cueKey) ? beat.cueKey : null,
     }
     case 'active':
       // Keep holding until zero. The catalog release becomes the completion line.
       if (beat.speak !== 'release') return beat
       return {
         pill: copy.hold,
-        text: guidedLines(poses[s.ids[s.index]].slug, language, g.guardrails, s.side).breath,
+        text: guidedLines(poses[s.ids[s.index]].slug, language, g.guardrails, s.side, s.easier).breath,
       }
     default: {
       const closing = s.lifecycle.phase === 'transition' && !hasNextSide(s) && s.index + 1 === s.ids.length
@@ -66,6 +67,27 @@ export function guideCaption(s: SessionState, g: Guide) {
       }
     }
   }
+}
+
+export function voicePresentation(
+  inTurn: boolean,
+  voice: {
+    listening: boolean
+    state: string
+    transcript: string
+    guidanceText?: string
+    reply?: { speech_text: string; caption_text: string }
+  },
+  caption: { text: string; cueKey?: string | null },
+  language: Language,
+) {
+  if (isLimitCue(caption.cueKey)) return { inDialogue: false, line: caption.text }
+  const answer = voice.reply?.speech_text || voice.reply?.caption_text
+  // A manual interruption reserves the clock before microphone startup.
+  // Invite speech only when the same input gate as the orb is open.
+  const line = answer || (voice.state === 'Thinking' ? coachLanguage(language).thinking
+    : inTurn && (voice.transcript || (voice.listening && cueText('listening', language))))
+  return { inDialogue: !!line, line: line || voice.guidanceText || caption.text }
 }
 
 type View = Guide & { enabled: boolean; context?: AudioContext; micOn?: boolean }
@@ -105,6 +127,7 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
   let entry = ''
   let request: { ticket: Ticket; id: string; language: Language; plan: string; priority: string | null; framing: boolean } | undefined
   const spoken = new Set<string>()
+  const safeFrames = new Map<string, { first: number; last: number }>()
   let lastCueEnd = -Infinity
   let missingSince: number | undefined
   let closed = false
@@ -116,6 +139,7 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
   let ahead: { controller: AbortController; language: Language; line: Line } | undefined
   let queue: Line[] | undefined
   const warmedRetry = new Set<Language>()
+  const warmedLimits = new Set<string>()
 
   // Background decoding never acquires the playback ticket. Promote matching
   // work with its original cache signal and cancel it if the ticket is revoked.
@@ -136,9 +160,18 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
   }
   function warm(s: SessionState, view: View) {
     const { context, language } = view
-    if (!context || ahead || player.automaticPending || player.inTurn ||
+    if (!context || player.automaticPending || player.inTurn ||
         (s.lifecycle.phase !== 'settling' && s.lifecycle.phase !== 'active')) return
     queue ??= upcomingLines(s, view)
+    const clip = view.beat.cueKey
+    // Decode the observed warning during the drift debounce, especially
+    // when only a few seconds will remain once the drift is confirmed.
+    if (clip && isLimitCue(clip) && !view.beat.speak && !warmedLimits.has(clip)) {
+      warmedLimits.add(clip)
+      stopPrefetch()
+      queue.unshift({ text: view.beat.text, clip })
+    }
+    if (ahead) return
     // Only spend idle time on a recovery line, after the upcoming cues.
     if (!queue.length && view.micOn && s.lifecycle.phase === 'active' && !warmedRetry.has(language)) {
       warmedRetry.add(language)
@@ -189,6 +222,29 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
     return ticket
   }
 
+  function rearmWarnings(s: SessionState, view: View) {
+    // A missing frame, a pause or a render of the same frame cannot recover.
+    const frame = s.last
+    if (!view.enabled || !canPractice(s) || s.simulated || frame === null || view.beat.speak === 'framing') {
+      safeFrames.clear()
+      return
+    }
+    for (const id of spoken) {
+      if (!isLimitCue(id)) continue
+      if (view.beat.cueKey === id || view.rules?.some(r => r.ok !== true && r.cue && cueKeyFor(r.cue, 50) === id)) {
+        safeFrames.delete(id)
+        continue
+      }
+      const safe = safeFrames.get(id)
+      if (!safe || frame < safe.last || frame - safe.last > MAX_FRAME_GAP_MS)
+        safeFrames.set(id, { first: frame, last: frame })
+      else if (frame - safe.first >= RECOVERY_MS) {
+        spoken.delete(id)
+        safeFrames.delete(id)
+      } else safe.last = frame
+    }
+  }
+
   function sync() {
     if (closed) return
     const s = store.getState()
@@ -197,6 +253,7 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
     if (poseKey !== entry) {
       entry = poseKey
       spoken.clear()
+      safeFrames.clear()
       lastCueEnd = -Infinity
       missingSince = undefined
     }
@@ -206,16 +263,19 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
     if (view.enabled && canPractice(s) && !s.simulated && s.last === null && view.beat.speak === 'framing')
       missingSince ??= performance.now()
     else missingSince = undefined
-    const plan = [entry, s.side, s.ids[s.index + 1], view.language, ...view.guardrails].join('|')
+    const plan = [entry, s.side, s.easier, s.ids[s.index + 1], view.language, ...view.guardrails].join('|')
     if (plan !== planKey || !view.enabled || s.lifecycle.phase === 'done') {
       planKey = plan
       stopPrefetch()
       queue = undefined
+      warmedLimits.clear()
       praise.reset()
     }
     if (s.inTurn || s.paused) stopPrefetch()
+    rearmWarnings(s, view)
     const tracked = view.enabled && canPractice(s) && !s.simulated && !s.easier && s.last !== null
-    praise.observe(tracked ? view.rules : undefined, performance.now())
+    // Store notifications and renders can repeat the same camera frame.
+    praise.observe(tracked ? view.rules : undefined, s.last ?? 0)
     if (s.lifecycle.phase === 'completing' && chimedEntry !== entry) {
       chimedEntry = entry
       if (view.enabled && !s.paused && !s.inTurn) ringBowl(view.context)
@@ -229,7 +289,7 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
     if (!request || !player.owns(request.ticket)) return
     const active = s.lifecycle.phase === 'active'
     const priority = guidancePriority(view.beat)
-    const unsafe = active && ((!s.simulated && s.last === null && !request.framing) ||
+    const unsafe = active && ((!s.simulated && s.last === null && !request.framing && !isLimitCue(request.id)) ||
       (request.framing && (missingSince === undefined || view.beat.cueKey !== request.id)) ||
       (request.id === 'affirmation' && view.rules?.some(rule => rule.ok === false)) ||
       (!player.playing && candidate(s, view, performance.now()) !== request.id))
@@ -253,6 +313,8 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
       const started = await player.play(ticket, context, buffer, text, completed => {
         if (closed) return
         if (!boundary || isLimitCue(line.clip)) lastCueEnd = performance.now()
+        if (!completed && line.clip && isLimitCue(line.clip) && callbacks.view().beat.cueKey === line.clip)
+          spoken.delete(line.clip)
         callbacks.ended()
         if (completed && boundary) store.setState(s => lineEnded(s, performance.now()))
       }, () => {
@@ -260,7 +322,8 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
         const now = performance.now()
         if (boundary) return boundaryLine(s, now) === id
         const latest = callbacks.view()
-        return (latest.beat.speak === 'framing' || fitsHold(s, buffer.duration)) &&
+        const fits = isLimitCue(id) ? fitsWarning(s, buffer.duration) : fitsHold(s, buffer.duration)
+        return (latest.beat.speak === 'framing' || fits) &&
           candidate(s, latest, now) === id
       })
       if (!started || !player.owns(ticket)) return
@@ -300,11 +363,12 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
     const boundary = boundaryLine(s, now)
     if (boundary === 'intro' && isLimitCue(beat.cueKey) && !beat.speak) return
     const id = boundary ?? candidate(s, view, now)
-    if (!id || spoken.has(id) || (!boundary && !s.simulated && s.last === null && beat.speak !== 'framing')) {
+    if (!id || spoken.has(id) || (!boundary && !s.simulated && s.last === null &&
+        beat.speak !== 'framing' && !isLimitCue(id))) {
       warm(s, view)
       return
     }
-    const ticket = player.automatic(!!boundary, !!boundary)
+    const ticket = player.automatic(!!boundary, !!boundary || isLimitCue(id))
     if (!ticket) {
       warm(s, view)
       return
@@ -316,7 +380,7 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
     const line = boundary ? boundaryContent(s, view, boundary)
       : id === 'affirmation' ? { text: cueText(id, language)!, clip: id }
       : id === 'breath'
-        ? { text: guidedLines(poses[s.ids[s.index]].slug, language, guardrails, s.side).breath }
+        ? { text: guidedLines(poses[s.ids[s.index]].slug, language, guardrails, s.side, s.easier).breath }
         : { text: beat.text, clip: id.startsWith('frame_') ? undefined : id }
     void speak(ticket, view.context, language, id, line)
   }

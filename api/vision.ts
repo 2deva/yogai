@@ -1,6 +1,7 @@
 import { endpoint, sarvam, chat } from '../server/sarvam.js'
 import { markdown } from '../server/markdown.js'
 import { documentCodes, documentLanguage, noteLanguage } from '../server/noteLanguage.js'
+import { contradicted } from '../server/noteEvidence.js'
 import { legacyTags, type ScanOutcome, type NoteScanResult } from '../src/engine/noteTypes.js'
 export { documentLanguage }
 
@@ -20,9 +21,10 @@ const extractionPrompt = [
   '- "shoulder-gentle": shoulder pain, shoulder injury, or advice to avoid raising arms overhead',
   '- "back-gentle": back, waist, spine, or neck pain/injury, or advice to avoid deep bends or twists',
   '- "balance-support": balance issues, dizziness, vertigo, fall risk, or advice to use support',
+  'Only include affirmative findings or actual movement limits. Exclude symptoms or restrictions the document denies, including negation suffixes and transliterations. A prohibition on movement is a restriction. Clearance for normal practice is not.',
   'Use outcome "restrictions" only for clear restrictions. Use "none" only if the note clearly establishes there are no restrictions. If it is incomplete, unclear or inconclusive use "uncertain".',
   `Use a language_code from ${documentCodes.join(', ')} if identifiable. Otherwise omit it. Never diagnose or include personal details.`,
-  'Write "summary" as one short plain sentence strictly in the original language and script of the document (for example, English note -> English summary, Hindi note -> Hindi summary, Telugu note -> Telugu summary, Tamil note -> Tamil summary, Urdu note -> Urdu summary). Never put a guardrail ID in "summary".',
+  'Write "summary" as one short plain sentence strictly in the original language and script of the document. Follow the dominant language of mixed notes and keep Latin transliterations in Latin script. Never put a guardrail ID in "summary".',
   'Return ONLY valid JSON: {"language_code":"<code>","is_medical_note":true,"outcome":"restrictions","guardrails":["<allowed-id>"],"summary":"<short plain comfort summary in the document language>"}',
 ].join(' ')
 // Words that indicate the parsed text is actually a health/injury/medical note
@@ -60,7 +62,36 @@ type Validation = {
   retry: 'format' | 'summary' | null
 }
 
-function validate(note: string, source: Source, result: Record<string, unknown>): Validation {
+// Record the proposed set even when metadata or a list needs repairing.
+// A repair cannot silently swap one protection for another.
+function proposal({ guardrails, tags, summary, outcome }: Record<string, unknown>) {
+  const found = new Set<string>()
+  let malformed = false
+  for (const list of [guardrails, tags]) {
+    if (list === undefined) continue
+    if (!Array.isArray(list)) malformed = true
+    for (const item of Array.isArray(list) ? list : [list]) {
+      if (typeof item !== 'string') {
+        malformed = true
+        continue
+      }
+      const id = aliases.get(singleId.exec(item)?.[1].toLowerCase() ?? '')
+      if (id) found.add(id)
+    }
+  }
+  const raw = typeof summary === 'string' ? summary.trim() : ''
+  const misplaced = [...raw.matchAll(inSummary)]
+  // Punctuation and list separators may surround IDs. Any other words,
+  // including negations, disqualify the entire summary as a source of IDs.
+  if (misplaced.length && !/[^\p{P}\s~\x60]/u.test(raw.replace(inSummary, '')))
+    for (const match of misplaced) found.add(aliases.get(match[1].toLowerCase())!)
+  const ids = allowedGuardrails.filter(id => found.has(id))
+  const known = ids.length > 0 || misplaced.length > 0 || Array.isArray(guardrails) ||
+    Array.isArray(tags) || outcome === 'none' || outcome === 'unrelated'
+  return { raw, ids, malformed, known, hasIdentifier: !!misplaced.length }
+}
+
+function validate(note: string, source: Source, result: Record<string, unknown>, proposed = proposal(result)): Validation {
   const { is_medical_note: medical, outcome, language_code, guardrails, tags, summary } = result
   const malformed: Validation = { scan: fallback(source, 'uncertain', language_code), retry: 'format' }
   if (!note.trim() ||
@@ -71,9 +102,8 @@ function validate(note: string, source: Source, result: Record<string, unknown>)
         !['restrictions', 'none', 'unrelated', 'uncertain'].includes(outcome))))
     return malformed
 
-  const raw = summary?.trim() ?? ''
-  const misplaced = [...raw.matchAll(inSummary)]
-  const validSummary = !misplaced.length && raw.length <= 300 && !/<[^>]+>/.test(raw) && source.matches(raw)
+  const { raw, hasIdentifier } = proposed
+  const validSummary = !hasIdentifier && raw.length <= 300 && !/<[^>]+>/.test(raw) && source.matches(raw, language_code)
   const retry = validSummary ? null : 'summary'
   if (outcome === 'uncertain') return { scan: malformed.scan, retry: raw ? retry : null }
 
@@ -84,19 +114,13 @@ function validate(note: string, source: Source, result: Record<string, unknown>)
   }
   if (outcome === 'unrelated') return malformed
 
-  const found = new Set<string>()
-  for (const list of [guardrails, tags]) {
-    if (list === undefined) continue
-    if (!Array.isArray(list)) return malformed
-    for (const item of list) {
-      if (typeof item !== 'string') return malformed
-      const id = aliases.get(singleId.exec(item)?.[1].toLowerCase() ?? '')
-      if (id) found.add(id)
-    }
-  }
-  for (const match of misplaced) found.add(aliases.get(match[1].toLowerCase())!)
-  const ids = allowedGuardrails.filter(id => found.has(id))
+  if (proposed.malformed) return malformed
+  const deniedByNote = contradicted(note, 'note')
+  const deniedBySummary = contradicted(raw, 'summary')
+  const ids = proposed.ids.filter(id => !deniedByNote(id) && !deniedBySummary(id))
+  const conflict = ids.length !== proposed.ids.length
   if (!ids.length) {
+    if (conflict) return { scan: malformed.scan, retry: null }
     if (outcome !== 'none' || !Array.isArray(guardrails) || guardrails.length || (Array.isArray(tags) && tags.length)) return malformed
     return { scan: fallback(source, 'none', language_code), retry }
   }
@@ -106,7 +130,7 @@ function validate(note: string, source: Source, result: Record<string, unknown>)
       outcome: 'restrictions',
       guardrails: ids,
       tags: ids.map(id => legacyTags[id]),
-      summary: validSummary ? raw : source.fallback('restrictions', language_code),
+      summary: validSummary && !conflict ? raw : source.fallback('restrictions', language_code),
     },
     retry,
   }
@@ -119,18 +143,21 @@ export function extractComfortResult(note: string, result: Record<string, unknow
 async function extract(note: string, hint: unknown, signal: AbortSignal) {
   const source = noteLanguage(note, hint)
   let previous: Validation | undefined
+  let firstIds: string | undefined
   if (!note.trim()) return fallback(source, 'uncertain')
   for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
     const prompt = attempt === 0 ? extractionPrompt : extractionPrompt +
       ` Correct the previous malformed response. Use ${source.script} script for the summary. Check every field and use only the allowed IDs.`
     try {
       const result = await chat(prompt, { note }, signal)
-      const checked = validate(note, source, result)
-      // A summary repair must not silently change the interpretation.
-      if (previous?.retry === 'summary' && (previous.scan.outcome !== checked.scan.outcome ||
-          previous.scan.guardrails.join() !== checked.scan.guardrails.join())) {
+      const proposed = proposal(result)
+      const checked = validate(note, source, result, proposed)
+      if ((firstIds !== undefined && firstIds !== proposed.ids.join()) ||
+          (previous?.retry === 'summary' && (previous.scan.outcome !== checked.scan.outcome ||
+            previous.scan.guardrails.join() !== checked.scan.guardrails.join()))) {
         return fallback(source, 'uncertain', result.language_code)
       }
+      if (proposed.known) firstIds = proposed.ids.join()
       previous = checked
       if (!checked.retry) break
     } catch {

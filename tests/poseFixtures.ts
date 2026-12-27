@@ -1,5 +1,7 @@
 import type { Slug } from '../src/catalog'
-import type { Point } from '../src/engine/poseEvaluator'
+import { evaluatePose, type Framing, type Point } from '../src/engine/poseEvaluator'
+import { seatedLeanTracker } from '../src/engine/seatedLean'
+import type { Side } from '../src/engine/mirrorMath'
 
 // Preserve the angles while placing each figure inside a normalized video frame.
 export function position(x: number, y: number): Point {
@@ -11,6 +13,33 @@ export function reflectBody(p: Point[]) {
     const from = i < 11 ? q : p[i % 2 ? i + 1 : i - 1]
     return { ...from, x: 1 - from.x }
   })
+}
+// Rotate the head, shoulders and lowered arms about the pelvis in image
+// pixels. The same physical angle projects differently on a wide webcam.
+export function gentleLean(side: Side = 'RIGHT', degrees = 8, ratio = 1) {
+  const p = fixture('mountain')
+  const angle = (side === 'RIGHT' ? 1 : -1) * degrees * Math.PI / 180
+  const c = Math.cos(angle), s = Math.sin(angle)
+  for (const q of p.slice(0, 23)) {
+    const x = (q.x - 0.5) * ratio, y = q.y - p[23].y
+    q.x = 0.5 + (x * c + y * s) / ratio
+    q.y = p[23].y + y * c - x * s
+  }
+  return p
+}
+
+// A settled neutral entry followed by three new camera samples at 10 Hz.
+export function observedSeatedPose(
+  slug: Slug, p: Point[], side: Side, guardrails: readonly string[], framing: Framing, easier = false,
+) {
+  const lean = seatedLeanTracker()
+  const observe = (points: Point[], now: number) =>
+    evaluatePose(slug, points, side, undefined, guardrails, framing, { easier, observation: { lean, now, entry: 0 } })
+  const neutral = fixture('mountain').slice(0, p.length)
+  for (const now of [0, 100, 200, 300]) observe(neutral, now)
+  observe(p, 400)
+  observe(p, 500)
+  return observe(p, 600)
 }
 export function fixture(slug: Slug) {
   const p: Point[] = Array.from({ length: 33 }, () => ({

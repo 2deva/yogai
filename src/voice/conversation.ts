@@ -3,7 +3,7 @@ import { coachLanguage } from '../engine/coachLanguage'
 import { commandReply, localIntent, type SessionSnapshot } from '../engine/coaching'
 import type { Playback, Ticket } from './playback'
 import { coach, stt, type Reply, type Turn } from './sarvamClient'
-import { cachedSpeech, decodedSpeech, synthesize } from './speechAudio'
+import { cachedSpeech, decodedSpeech, playReply } from './speechAudio'
 
 export const REPLY_DEADLINE_MS = 9000
 
@@ -84,11 +84,10 @@ export async function respondToSpeech(player: Playback, ticket: Ticket, blob: Bl
     shown = answer
     turn.reply(answer, r.transcript)
     if (!context || snap.phase === 'settling') return
-    const buffer = intent?.kind === 'command'
-      ? await cachedSpeech(context, code, answer.speech_text, signal)
-      : await synthesize(context, code, answer.speech_text, true, signal)
-    signal.throwIfAborted()
-    const started = await player.play(ticket, context, buffer, answer.speech_text, turn.ended, () => !signal.aborted)
+    const text = answer.speech_text
+    const started = intent?.kind === 'command'
+      ? await player.play(ticket, context, await cachedSpeech(context, code, text, signal), text, turn.ended, () => !signal.aborted)
+      : await playReply(player, ticket, context, code, text, signal, turn.ended)
     if (!started) throw Error('Playback unavailable')
   }
 

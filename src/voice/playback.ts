@@ -1,4 +1,5 @@
 import { EchoDefense } from './echoDefense'
+import type { PlayingStream } from './mp3Stream'
 
 export const CONVERSATION_QUIET_MS = 8000
 export const BREATH_GAP_MS = 650
@@ -17,7 +18,7 @@ type Owner = Ticket & {
   controller: AbortController
   timeout?: ReturnType<typeof setTimeout>
   output?: {
-    source: AudioBufferSourceNode
+    stop: (completed: boolean) => void
     epoch: number
     onEnd: (completed: boolean) => void
   }
@@ -63,13 +64,13 @@ export class Playback {
     this.current = { kind, controller, signal: controller.signal, token: this.token }
     return this.current
   }
-  // Boundary announcements may follow a reply before the normal caption
+  // Boundaries and safety warnings can follow a reply before the caption
   // hold expires. They still wait for silence and never displace a user.
-  automatic(event = false, boundary = false): Ticket | undefined {
+  automatic(event = false, priority = false): Ticket | undefined {
     if (event) this.cancelAutomatic('guidance')
     const now = performance.now()
     if (this.current || now < this.nextAutomaticAt) return
-    if (!(event && boundary) && now < this.quietUntil) return
+    if (!priority && now < this.quietUntil) return
     return this.claim(event ? 'event' : 'guidance')
   }
   listen(): Ticket | undefined {
@@ -99,9 +100,7 @@ export class Playback {
     if (quiet) this.quietUntil = now + CONVERSATION_QUIET_MS
     const output = owner.output
     if (output) {
-      output.source.onended = null
-      if (!completed) output.source.stop()
-      output.source.disconnect?.()
+      output.stop(completed)
       this.echo.finish(output.epoch, now)
       this.nextAutomaticAt = now + BREATH_GAP_MS
     }
@@ -137,14 +136,58 @@ export class Playback {
     const owner = this.current
     if (!owner || owner !== ticket || owner.output || canStart?.() === false) return false
 
+    this.startBuffer(owner, context, buffer, text, onEnd)
+    return true
+  }
+
+  private startBuffer(
+    owner: Owner, context: AudioContext, buffer: AudioBuffer, text: string,
+    onEnd: (completed: boolean) => void, offset = 0,
+  ) {
     const source = context.createBufferSource()
     source.buffer = buffer
     source.connect(context.destination)
-    source.start()
-    owner.output = { source, epoch: this.echo.start(text), onEnd }
-    source.onended = () => this.release(ticket, ticket.kind === 'user', true)
-    if (ticket.kind === 'user' && Number.isFinite(buffer.duration))
-      this.expireReply(ticket, buffer.duration * 1000 + 1500)
+    source.start(0, offset)
+    const stop = (completed: boolean) => {
+      source.onended = null
+      if (!completed) source.stop()
+      source.disconnect?.()
+    }
+    owner.output = { stop, epoch: this.echo.start(text), onEnd }
+    source.onended = () => this.release(owner, owner.kind === 'user', true)
+    if (owner.kind === 'user' && Number.isFinite(buffer.duration))
+      this.expireReply(owner, (buffer.duration - offset) * 1000 + 1500)
+  }
+
+  // Keep the same turn and echo gate through a stream failure. Only one
+  // buffered repair is permitted, resuming at the last audible position.
+  playStream(
+    ticket: Ticket, context: AudioContext, stream: PlayingStream, text: string,
+    onEnd: (completed: boolean) => void, recover: () => Promise<AudioBuffer>,
+  ) {
+    const owner = this.current
+    if (!owner || owner !== ticket || owner.kind !== 'user' || owner.output) {
+      stream.stop()
+      return false
+    }
+    owner.output = { stop: stream.stop, epoch: this.echo.start(text), onEnd }
+    this.expireReply(ticket, 30000)
+    void stream.done.then(async ({ completed, position }) => {
+      if (!this.owns(ticket)) return
+      if (completed) return this.release(ticket, true, true)
+      this.expireReply(ticket, 5000)
+      try {
+        const buffer = await recover()
+        ticket.signal.throwIfAborted()
+        if (context.state === 'suspended') await context.resume()
+        if (!this.owns(ticket)) return
+        if (context.state !== 'running') throw Error('Audio unavailable')
+        if (position >= buffer.duration) return this.release(ticket, true, true)
+        this.startBuffer(owner, context, buffer, text, onEnd, position)
+      } catch {
+        this.finish(ticket, true)
+      }
+    })
     return true
   }
 }

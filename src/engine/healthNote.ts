@@ -1,6 +1,6 @@
 import { createStore } from 'zustand/vanilla'
 import { vision } from '../voice/sarvamClient'
-import { preferencesFromScan, savePreferences } from './guardrails'
+import { preferences, preferencesFromScan, savePreferences } from './guardrails'
 
 export const noteScan = createStore(() => ({ reading: false, status: '' }))
 
@@ -24,7 +24,7 @@ export async function readNote(file?: File) {
     // The voice selection says nothing about the language of an upload.
     const result = await vision(file ?? await sampleNote(), file ? 'unknown' : 'hi-IN')
     if (result.offline) throw Error('Vision unavailable')
-    const next = preferencesFromScan(result)
+    const next = preferencesFromScan(result, preferences.getState().guardrails)
     if (next) {
       savePreferences(next)
       noteScan.setState({ status: '' })

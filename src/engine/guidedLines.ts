@@ -94,18 +94,22 @@ export function guidedLines(
   language: Language,
   guardrails: readonly string[] | ComfortMode = [],
   side: Side = 'RIGHT',
+  easier = false,
 ): Lines {
   const code = language === 'unknown' ? 'en-IN' : language
-  const gentle = modifiesArms(slug, comfortMode(guardrails))
+  const gentle = modifiesArms(slug, comfortMode(guardrails), easier)
   const pose = script(slug, code)
-  const instruction = (gentle && pose.gentle) || pose.setup
-  const setup = inlineSideSwitch(code, side) +
-    (typeof instruction === 'string' ? instruction : instruction(side === 'RIGHT'))
+  const resolve = (line: Setup) => typeof line === 'string' ? line : line(side === 'RIGHT')
+  const lowArms = resolve(pose.gentle ?? pose.modification)
+  const setup = inlineSideSwitch(code, side) + (gentle ? lowArms : resolve(pose.setup))
   return {
     setup,
     transition: `${introduce[code](pose.name)} ${setup}`,
     breath: gentle && slug === 'raised-arms' ? script('mountain', code).breath : pose.breath,
     release: pose.release,
-    modification: gentle && slug === 'raised-arms' ? setup : pose.modification,
+    // The command reply is prepared from the snapshot before "easier" takes
+    // effect. Include the correct lean direction even on that first reply.
+    modification: slug.startsWith('seated-') || (gentle && (slug === 'raised-arms' || slug === 'five-pointed-star'))
+      ? lowArms : pose.modification,
   }
 }

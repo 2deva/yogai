@@ -113,10 +113,18 @@ export function fitsHold(s: SessionState, durationSec = 3.5) {
   return canPractice(s) && remainingMs(s) >= Math.max(4000, duration + SILENCE_MS)
 }
 
+// A warning may use the last seconds of a hold if the entire decoded
+// instruction still fits. Keep the usual quiet margin for routine cues.
+export function fitsWarning(s: SessionState, durationSec = 1) {
+  return canPractice(s) && remainingMs(s) >= durationSec * 1000
+}
+
 export function activeLine(s: SessionState, beat: Beat, sinceLastCue: number) {
+  if (beat.speak === 'correction' && isLimitCue(beat.cueKey))
+    return fitsWarning(s) ? beat.cueKey : null
   if (!fitsHold(s)) return null
   if (beat.speak === 'correction' && beat.cueKey)
-    return isLimitCue(beat.cueKey) || sinceLastCue >= 6000 ? beat.cueKey : null
+    return sinceLastCue >= 6000 ? beat.cueKey : null
   // The easier command already speaks the modification in the user's turn.
   if (beat.speak !== 'breath' || sinceLastCue < 4000) return null
   const offset = s.practice[s.side] - targetMs(s) / 2

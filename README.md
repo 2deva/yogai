@@ -10,7 +10,7 @@ Use a laptop with camera, microphone and the Sarvam endpoints enabled. Leave the
 
 1. **Scan a comfort note.** On Home, select **Try a sample** to scan the built-in Hindi physio note. Look for **Raised Arms → Five-Pointed Star** and the shoulder comfort badge. **Scan note** accepts uploads in 23 Indian languages.
 2. **Ask why.** Open **Beginner Standing Surya**, allow camera and microphone access, then wait for **Listening…** after the first setup cue. Ask **“आसन क्यों बदला?”** The coach explains in Hindi why the new pose keeps your hands at or below shoulder height. Select **Next pose** to see the adapted Star, then return Home using the YOGAI logo.
-3. **Try a seated correction.** Select **Start live practice**. Stay seated with your head, shoulders and hands in view. During Seated Calm Breath, separate your palms at chest height for a few seconds after the countdown starts. Wait for the correction, then join them and hold steady.
+3. **Try a seated correction.** Select **Try seated coaching**. Stay seated with your head, shoulders and hands in view. During Seated Calm Breath, separate your palms at chest height for a few seconds after the countdown starts. Wait for the correction, then join them and hold steady.
 4. **Switch to Telugu.** During Seated Side Stretch, follow the **Comfort modification** caption and keep your hands on your thighs. Ask **“ఎంత సమయం?”** while the mic is listening. Hear the time left in Telugu and follow the next cue in Telugu.
 5. **Review your practice.** Finish the flow or choose **End session**. Check the recorded time, upper-body alignment and corrections fixed, then choose **Share / Save card** or try the recommended flow.
 
@@ -61,7 +61,7 @@ npm run build
 
 ## How to use
 
-1. Choose **Start live practice** for Desk & Seated Calm, or select another flow or a single pose. Allow camera and microphone access when prompted.
+1. Choose **Try seated coaching** for Desk & Seated Calm, or select another flow or a single pose. Allow camera and microphone access when prompted.
 2. Show your head, both shoulders and either both hips or two visible elbows or wrists. Practice starts when framing is stable. For standing leg checks, include your knees and ankles. **Try demo** and `?demo=1` open the same seated preview without requesting camera or microphone access. Enable spoken guidance if prompted.
 3. Tap the microphone or press Space to toggle it or interrupt the coach.
 4. Touch the opposite shoulder for about 700 ms to interrupt playback.

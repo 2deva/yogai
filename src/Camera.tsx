@@ -9,6 +9,7 @@ import {
   type Point,
 } from './engine/poseEvaluator'
 import { gestureDetector, session, tick } from './engine/sessionMachine'
+import { seatedLeanTracker } from './engine/seatedLean'
 import { projectCover } from './engine/mirrorMath'
 import { poses } from './catalog'
 import { releaseOnExit } from './practiceHistory'
@@ -120,6 +121,7 @@ export function Camera(props: {
       c = canvas.current!,
       ctx = c.getContext('2d')!,
       gesture = gestureDetector(),
+      lean = seatedLeanTracker(),
       stable = stableFraming()
     function release() {
       if (dead) return
@@ -231,7 +233,12 @@ export function Camera(props: {
           world,
           s.comfort,
           framing,
-          { aspectRatio: W / H, easier: s.easier },
+          {
+            aspectRatio: W / H, easier: s.easier,
+            // The card can resize between calibration and practice while
+            // the camera itself keeps the same reference frame.
+            observation: { lean, now, entry: s.lifecycle.entry, cameraAspect: v.videoWidth / v.videoHeight },
+          },
         )
         if (cal) {
           if (stable(framing, now)) {

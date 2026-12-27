@@ -25,10 +25,10 @@ import {
 import { isStandingPlaceholder, languages, poses, type Language } from './catalog'
 import { coachLanguage } from './engine/coachLanguage'
 import { Lotus } from './Art'
-import { Home, trial } from './Home'
+import { adaptationQuestion, Home, trial } from './Home'
 import { Camera, requestCamera } from './Camera'
 import { useVoice } from './voice/useVoice'
-import { guideCaption, type Guide } from './voice/sessionGuide'
+import { guideCaption, voicePresentation, type Guide } from './voice/sessionGuide'
 import { InstructorVideo } from './InstructorVideo'
 import { PosePoster } from './ComfortPose'
 import { AUDIO_END_GRACE_MS } from './engine/conductor'
@@ -50,7 +50,7 @@ import {
   snapshot,
   trackDrift,
 } from './engine/coaching'
-import { cueKeyFor, cueText } from './voice/cues'
+import { cueKeyFor } from './voice/cues'
 import { recapStats, shareCard } from './shareCard'
 import './style.css'
 const recapLink = new URLSearchParams(location.search).get('screen') === 'recap'
@@ -160,7 +160,7 @@ function Practice({
   // posture cue has persisted for 1.5 s.
   const drift = useRef(freshDrift())
   const driftSide = useRef('')
-  const sideKey = [s.index, pose?.slug, s.side, s.lifecycle.entry].join('-')
+  const sideKey = [s.index, pose?.slug, s.side, s.lifecycle.entry, s.easier].join('-')
   useLayoutEffect(() => setFeedback(undefined), [sideKey, guardrails])
   if (driftSide.current !== sideKey) {
     driftSide.current = sideKey
@@ -168,7 +168,7 @@ function Practice({
   }
   drift.current = trackDrift(
     drift.current,
-    feedback?.score == null ? null : feedback.primaryCueKey,
+    feedback?.primaryCueKey ?? null,
     performance.now(),
   )
   const currentBeat = coachingBeat(s, {
@@ -256,13 +256,9 @@ function Practice({
   const label = voiceLabel[micState] ?? micState
   const heard = voice.transcript
   const answer = voice.reply?.speech_text || voice.reply?.caption_text
-  // Dialogue view while thinking, while a reply is showing, or while the
-  // user is mid-question. Plain listening keeps the calm guided cue visible.
-  const inDialogue =
-    s.inTurn ||
-    voice.state === 'Thinking' ||
-    !!voice.reply ||
-    (voice.dialogue && !!voice.transcript && voice.state !== 'Listening')
+  const { inDialogue, line } = voicePresentation(s.inTurn, voice, caption, guide.language)
+  const suggestChange = s.adaptationReason && voice.listening && !inDialogue && !s.inTurn &&
+    !currentBeat.cueKey && s.lifecycle.phase === 'active' && !s.paused && s.index === 0 && s.elapsed < 8000
   return (
     <section className={'studio ' + (cal ? 'cal' : '')} data-phase={s.lifecycle.phase}>
       {cal ? (
@@ -313,7 +309,7 @@ function Practice({
               <ol className="preview-queue" aria-label="Preview poses">
                 {s.ids.slice(s.index, s.index + 2).map((id, i) => (
                   <li key={s.index + i}>
-                    <PosePoster pose={poses[id]} side={i ? 'RIGHT' : s.side} comfort={s.comfort} />
+                    <PosePoster pose={poses[id]} side={i ? 'RIGHT' : s.side} comfort={s.comfort} easier={i === 0 && s.easier} />
                     <div>
                       <small>{i ? 'Up next' : 'Now'}</small>
                       {poses[id].name}
@@ -372,6 +368,7 @@ function Practice({
             <InstructorVideo
               pose={pose}
               comfort={s.comfort}
+              easier={s.easier}
               language={guide.language}
               nextPose={s.ids.slice(s.index + 1).map(id => poses[id]).find(next => next.slug !== pose.slug)}
               reuseClip={hasNextSide(s) || s.ids[s.index + 1] === s.ids[s.index]}
@@ -436,7 +433,7 @@ function Practice({
           <div
             className={
               'caption voicebar state-' +
-              voice.state.toLowerCase() +
+              micState.toLowerCase() +
               (inDialogue ? ' voice-bar--dialogue' : ' voice-bar--guided')
             }
             data-mode={inDialogue ? 'dialogue' : 'guided'}
@@ -463,7 +460,7 @@ function Practice({
             <span id="mic-status" className="sr-only" role="status" aria-live="polite">{label}</span>
             <div className="voice-text" aria-live="polite">
               {inDialogue ? (
-                <small className={'mode-pill dialogue-pill state-' + voice.state.toLowerCase()}>
+                <small className={'mode-pill dialogue-pill state-' + micState.toLowerCase()}>
                   {voice.state === 'Thinking' ? copy.thinking
                     : voice.listening ? copy.listening : copy.coach}
                 </small>
@@ -481,14 +478,14 @@ function Practice({
                 lang={inDialogue ? voice.reply?.language_code ?? guide.language : guide.language}
                 className={'coach-line' + (inDialogue && answer ? ' is-reply' : ' is-cue')}
               >
-                {inDialogue
-                  ? answer
-                    ? answer
-                    : voice.state === 'Thinking'
-                      ? copy.thinking
-                      : heard || cueText('listening', guide.language)
-                  : voice.guidanceText ?? caption.text}
+                {line}
               </span>
+              {suggestChange && (
+                <small lang={guide.language} className="voice-example">
+                  <Mic size={13} aria-hidden="true" />
+                  <q>{adaptationQuestion(guide.language, pose.slug.startsWith('seated-') && !s.comfort.shoulders && !s.comfort.back)}</q>
+                </small>
+              )}
             </div>
           </div>
           {needsAudioGesture && !voice.micOn && (
@@ -534,6 +531,7 @@ function summary(s: ReturnType<typeof initial>, language?: Language): RecapSumma
     flow: sessionFlow(s),
     stats: recapStats(s),
     poseMetrics: s.simulated ? undefined : s.poseMetrics,
+    completed: s.simulated ? undefined : s.completed,
     language,
     date: new Date().toLocaleDateString('en-IN', {
       day: 'numeric', month: 'long', year: 'numeric',
@@ -555,7 +553,7 @@ function Recap({ home, result, start }: {
   )
   const { simulated, stats, date, flow } = result
   const measurements = simulated ? undefined : result.poseMetrics
-  const next = recommendedFlow(flow, guardrails, measurements)
+  const next = recommendedFlow(flow, guardrails, measurements, result.completed)
   const highlight = practiceHighlight(measurements, result.language)
   const subtitle = [flow, simulated && 'Guided preview · Camera off', date].filter(Boolean).join(' · ')
   const title = simulated ? 'Preview' : 'Practice'
@@ -581,7 +579,7 @@ function Recap({ home, result, start }: {
           </div>
         ))}
       </div>
-      {highlight && <p className="practice-highlight">{highlight}</p>}
+      {highlight && <p className="practice-highlight" lang={result.language === 'unknown' ? 'en-IN' : result.language}>{highlight}</p>}
       <button className="next-flow" onClick={() => start(next.ids, simulated)}>
         <span>
           <small>Next recommended flow</small>

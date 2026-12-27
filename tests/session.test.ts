@@ -148,3 +148,30 @@ it('replaces Raised Arms only for shoulder comfort and records the actual swap',
   expect(initial([0], false, ['shoulder-gentle']).adaptationReason).toBe('')
   expect(initial(ids, false, ['knee-gentle']).ids).toEqual([0, 1, 5])
 })
+
+it.each([
+  ['Next is Five-Pointed Star.', 'next'],
+  ['अब अगला आसन है।', 'अगला'],
+  ['পরের আসন শুরু করুন।', 'পরের আসন'],
+  ['આગલું આસન શરૂ કરો.', 'આગલું આસન'],
+  ['ಮುಂದಿನ ಆಸನ ಪ್ರಾರಂಭಿಸಿ.', 'ಮುಂದಿನ ಆಸನ'],
+  ['അടുത്ത ആസനം തുടങ്ങൂ.', 'അടുത്ത ആസനം'],
+  ['पुढचे आसन सुरू करा.', 'पुढचे आसन'],
+  ['ପରବର୍ତ୍ତୀ ଆସନ ଆରମ୍ଭ କରନ୍ତୁ।', 'ପରବର୍ତ୍ତୀ ଆସନ'],
+  ['ਅਗਲਾ ਆਸਣ ਸ਼ੁਰੂ ਕਰੋ।', 'ਅਗਲਾ ਆਸਣ'],
+  ['அடுத்த ஆசனம் தொடங்குங்கள்.', 'அடுத்த ஆசனம்'],
+  ['తర్వాతి ఆసనం మొదలుపెట్టండి.', 'తర్వాతి ఆసనం'],
+])('permits a short follow-up to “%s” after playback and the echo tail', (line, command) => {
+  const echo = new EchoDefense()
+  const epoch = echo.start(line)
+  expect(echo.accept(command, epoch, 900)).toBe(false)
+  echo.finish(epoch, 1000)
+  expect(echo.accept(command, epoch, 1449)).toBe(false)
+  expect(echo.accept(command, epoch, 2500)).toBe(true)
+  expect(echo.accept(line, epoch, 2500)).toBe(false)
+  expect(echo.accept(command + '?', epoch, 2500)).toBe(false)
+  const second = echo.start(command)
+  echo.finish(second, 3000)
+  expect(echo.accept(command, epoch, 4500)).toBe(false)
+  expect(echo.accept(command + '!', second, 4500)).toBe(false)
+})

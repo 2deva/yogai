@@ -20,7 +20,13 @@ export function practicePlan(ids: readonly number[], guardrails: readonly string
   const reasons = swaps.map(swap => swap.reason)
   if (!swaps.some(swap => swap.from === 'raised-arms') &&
       adapted.some(id => modifiesArms(poses[id].slug, comfort))) {
-    reasons.push('For shoulder comfort, use the lower-arm variation. In standing flows, Five-Pointed Star replaces Raised Arms to keep hands at or below shoulder height.')
+    reasons.push('For shoulder comfort, use the lower-arm variation with hands at or below shoulder height.')
+  }
+  if (comfort.back && adapted.some(id => poses[id].slug === 'seated-side-stretch'))
+    reasons.push('Use a smaller side stretch for back comfort.')
+  if (adapted.length && adapted.every(id => poses[id].slug.startsWith('seated-'))) {
+    if (comfort.balance) reasons.push('Stay seated to avoid single-leg balance holds.')
+    if (comfort.knees) reasons.push('Stay seated to avoid deep knee bends.')
   }
   return { ids: adapted, comfort, swaps, adaptationReason: reasons.join(' ') }
 }
@@ -44,6 +50,7 @@ export type PoseMetrics = Partial<Record<Slug, {
   practiceMs: number
   alignedMs: number
   recoveredCue?: string
+  correctionsFixed?: number
 }>>
 
 export function initial(ids: readonly number[], simulated = false, guardrails: readonly string[] = []) {
@@ -186,11 +193,15 @@ export function observedAlignment(s: State) {
 export function recordRecovery(s: State, cue?: string): State {
   const slug = poses[s.ids[s.index]]?.slug
   const metric = s.poseMetrics[slug]
+  if (s.simulated) return s
   return {
     ...s,
     correctionsFixed: s.correctionsFixed + 1,
-    poseMetrics: metric && cue
-      ? { ...s.poseMetrics, [slug]: { ...metric, recoveredCue: cue } }
+    poseMetrics: metric
+      ? { ...s.poseMetrics, [slug]: {
+          ...metric, correctionsFixed: (metric.correctionsFixed ?? 0) + 1,
+          recoveredCue: cue ?? metric.recoveredCue,
+        } }
       : s.poseMetrics,
   }
 }

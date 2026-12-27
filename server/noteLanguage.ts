@@ -27,6 +27,34 @@ const summaries = {
   'sd-IN': ['نوٽ موجب مشق تبديل ڪئي وئي.', 'مشق تي ڪا پابندي نه ملي.', 'صحت جو نوٽ نه مليو.', 'نوٽ صاف ناهي.'],
   'ur-IN': ['نوٹ کے مطابق مشق بدل دی گئی ہے۔', 'مشق پر کوئی پابندی نہیں ملی۔', 'صحت سے متعلق نوٹ نہیں ملا۔', 'نوٹ واضح نہیں ہے۔'],
 } satisfies Record<DocumentLanguage, [restrictions: string, none: string, unrelated: string, uncertain: string]>
+
+// For transliterated notes, keep the language identified by metadata in the
+// same alphabet as the document, even if a summary needs to be repaired.
+const romanized = {
+  'en-IN': summaries['en-IN'],
+  'hi-IN': ['Note ke anusaar abhyas badla gaya hai.', 'Abhyas par koi rok nahin mili.', 'Swasthya sambandhi note nahin mila.', 'Note spasht nahin hai.'],
+  'bn-IN': ['Note onujayi onushilon bodlano hoyechhe.', 'Onushilone kono badha paoa jayni.', 'Swasthyo songkranto note paoa jayni.', 'Noteti sposhto noy.'],
+  'gu-IN': ['Nondh mujab abhyas badalyo chhe.', 'Abhyas par koi pratibandh malyo nathi.', 'Arogyani nondh mali nathi.', 'Nondh spasht nathi.'],
+  'kn-IN': ['Tippaniyante abhyasa badalayisalagide.', 'Abhyasakke yavude nirbandha kandubandilla.', 'Arogyada tippani kandubandilla.', 'Tippani spashtavagilla.'],
+  'ml-IN': ['Kurippanusarichu parisheelanam maatti.', 'Parisheelanathinu niyanthranangalonnum kandilla.', 'Arogyavumayi bandhappetta kurippu kandilla.', 'Kurippu vyakthamalla.'],
+  'mr-IN': ['Nondinusar sarav badalala aahe.', 'Saravavar konatehi nirbandh aadhalale nahit.', 'Arogyavishayak nond aadhalali nahi.', 'Nond spashta nahi.'],
+  'od-IN': ['Tippani anusare abhyasa badalichhi.', 'Abhyasa pain kaunasi katakana milila nahin.', 'Swasthya sambandhiya tippani milila nahin.', 'Tippani spashta nuhen.'],
+  'pa-IN': ['Note mutabak abhyaas badliya gaya hai.', 'Abhyaas utte koi rok nahi mili.', 'Sehat sambandhi note nahi milya.', 'Note spasht nahi hai.'],
+  'ta-IN': ['Kurippinpadi payirchi maatrappattathu.', 'Payirchikku thadaigal kaanappadavillai.', 'Udalnala kurippu kidaikkavillai.', 'Kurippu thelivaga illai.'],
+  'te-IN': ['Gamanika prakaram sadhana marcham.', 'Sadhanapai ankshalu kanipinchaledu.', 'Arogyaniki sambandhinchina gamanika kanipinchaledu.', 'Gamanika spashtanga ledu.'],
+  'as-IN': ['Toka onuxori onuxilon soloni kora hoise.', 'Onuxilonot kunu badha puwa nogol.', 'Swasthyor toka puwa nogol.', 'Tokatu sposto nohoi.'],
+  'brx-IN': ['Not mothe sorabkhou solainai jabai.', 'Sorabao jebo hentha monakhai.', 'Sawsrini not monakhai.', 'Not-a rokha nonga.'],
+  'doi-IN': ['Note matabak abhyaas badleya gea ai.', 'Abhyaas par koi rok nein mili.', 'Sehat da note nein mileya.', 'Note saaf nein ai.'],
+  'kok-IN': ['Nondi praman sarav badalla.', 'Saravacher kaslich bondi mellunk na.', 'Bholaykechi nond mellunk na.', 'Nond sposht na.'],
+  'ks-IN': ['Note mutabiq mashq badlaavith aayi.', 'Mashqas peth kaanh pabandi aayi na athi.', 'Sehatuk note myol na.', 'Note chhu na saaf.'],
+  'mai-IN': ['Notak anusar abhyas badalal gel.', 'Abhyas par kono rok nahi bhetal.', 'Swasthya sambandhi note nahi bhetal.', 'Note spasht nahi achhi.'],
+  'mni-IN': ['Note asigi matung inna yoga hongle.', 'Athingba phangde.', 'Hakshelgi note phangde.', 'Note asi mayek sengde.'],
+  'ne-IN': ['Tipot anusar abhyas pariwartan gariyo.', 'Abhyasma kunai rok bhetiyena.', 'Swasthya sambandhi tipot bhetiyena.', 'Tipot spashta chhaina.'],
+  'sa-IN': ['Tippanyanusaram abhyasah parivartitah.', 'Abhyase kashchidapi nishedho na praptah.', 'Swasthyasambandhini tippani na prapta.', 'Tippani aspashta asti.'],
+  'sat-IN': ['Not lekate jogo bodol ena.', 'Jahan mana bang nyam ena.', 'Nirog not bang nyam ena.', 'Not do sapha banga.'],
+  'sd-IN': ['Note moojib mashq tabdeel kai wai.', 'Mashq te ka pabandi na mili.', 'Sehat jo note na milyo.', 'Note saaf naahe.'],
+  'ur-IN': ['Note ke mutabiq mashq badal di gayi hai.', 'Mashq par koi pabandi nahin mili.', 'Sehat se mutalliq note nahin mila.', 'Note wazeh nahin hai.'],
+} satisfies Record<DocumentLanguage, [string, string, string, string]>
 export const documentCodes = Object.keys(summaries)
 export function documentLanguage(hint: unknown): DocumentLanguage | 'auto' {
   const code = typeof hint === 'string' ? hint.trim() : ''
@@ -35,6 +63,7 @@ export function documentLanguage(hint: unknown): DocumentLanguage | 'auto' {
 }
 
 const scripts = {
+  Latin: /\p{Script=Latin}/u,
   Devanagari: /\p{Script=Devanagari}/u,
   Bengali: /\p{Script=Bengali}/u,
   Arabic: /\p{Script=Arabic}/u,
@@ -49,15 +78,59 @@ const scripts = {
   'Meetei Mayek': /\p{Script=Meetei_Mayek}/u,
 }
 const fallbackLanguage = {
+  Latin: 'en-IN',
   Devanagari: 'hi-IN', Bengali: 'bn-IN', Arabic: 'ur-IN', Gurmukhi: 'pa-IN',
   Gujarati: 'gu-IN', Kannada: 'kn-IN', Malayalam: 'ml-IN', Odia: 'od-IN',
   Tamil: 'ta-IN', Telugu: 'te-IN', 'Ol Chiki': 'sat-IN', 'Meetei Mayek': 'mni-IN',
 } as const
 
-// Latin headings and clinic names often occur alongside a native-script note.
+type Script = keyof typeof scripts
+
+// Use distinctive vocabulary in shared scripts. Hints disambiguate short
+// documents that provide few clues of their own.
+const languageMarkers: Partial<Record<Script, Partial<Record<DocumentLanguage, RegExp>>>> = {
+  Devanagari: {
+    'brx-IN': /सावस्रि|मोनाखै|गैया|खौ|नङा|बेराम/,
+    'doi-IN': /गोडे च|गोड्ड|नेईं|गेआ ऐ|मिलेआ|बदलेआ/,
+    'kok-IN': /गुडघ्यांत|गुडघ्यांक|आसा|आसता|करचें|टाळचें|मेळूंक|भलायके|सरावाचेर/,
+    'mai-IN': /ठेहुन|अछि|छैक|नहि|कोनो|भेटल|बदलल/,
+    'ne-IN': /घुँड|घुंडा|दुखाइ|दुखाई|छैन|गर्नु|नगर्न|भेटिएन|टिपोट|कुनै/,
+    'sa-IN': /जानु|शूलम्|अस्ति|नास्ति|निषेध|वर्जयेत्|अभ्यासः/,
+    'mr-IN': /गुडघ|खांद|दुखण|दुखत|पाठदुखी|आहे|नाही|नका|नोंद|बदलला|सराव/,
+    'hi-IN': /घुटन|कंध|दर्द है|नहीं|मिला है|अनुसार अभ्यास बदला/,
+  },
+  Bengali: {
+    'as-IN': /[ৰৱ]|আঁঠু|কঁকাল|বিষ আছে|বিষ নাই|অনুশীলনত|নহয়/,
+    'bn-IN': /হাঁটু|ব্যথা|পাওয়া|হয়েছে/,
+  },
+  Arabic: {
+    'ks-IN': /[ٲٮۍۄ]|چھُ|چھِ|نہٕ|کانٛہہ|مشقس/,
+    'sd-IN': /[ٻڄڃڊڏڦڻڳ۾ٽ]|ناهي|گوڏي|صحت جو|سور آهي/,
+    'ur-IN': /گھٹنے|نہیں|کے مطابق|ہے|ہاتھ/,
+  },
+  Latin: {
+    'te-IN': /\b(?:noppi|mokali|bhujam|nadumu)\b/i,
+    'ta-IN': /\b(?:vali illai|muzhang\w*|tholpattai)\b/i,
+    'mr-IN': /\b(?:gudgh\w*|dukhat|aahe)\b/i,
+    'ne-IN': /\b(?:dukhai|chhaina)\b/i,
+    'gu-IN': /\b(?:ghuntan|dukhavo)\b/i,
+    'kn-IN': /\b(?:novu|monakalu)\b/i,
+    'ml-IN': /\b(?:vedana illa|kaalmuttu)\b/i,
+    'pa-IN': /\bgode vich\b/i,
+    'hi-IN': /\b(?:ghutn\w*|kandh\w*|dard hai)\b/i,
+  },
+}
+
+function identify(script: Script, text: string) {
+  const markers = languageMarkers[script] ?? {}
+  return (Object.keys(markers) as DocumentLanguage[]).find(code => markers[code]!.test(text))
+}
+
 export function noteLanguage(note: string, hint: unknown) {
-  const letters = note.match(/\p{L}/gu) ?? []
-  let dominant: keyof typeof scripts | undefined
+  // A standalone report heading carries little information about the body.
+  const text = note.normalize('NFC').replace(/^[#* \t]*(?:clinic|medical|physiotherapy|doctor['’]?s?)[ \t]+(?:report|note)[* :\t]*$/gim, '').trim() || note
+  const letters = text.match(/\p{L}/gu) ?? []
+  let dominant: Script = 'Latin'
   let most = 0
   for (const name of Object.keys(scripts) as (keyof typeof scripts)[]) {
     const count = letters.filter(letter => scripts[name].test(letter)).length
@@ -66,20 +139,25 @@ export function noteLanguage(note: string, hint: unknown) {
       dominant = name
     }
   }
-  const script = dominant ? scripts[dominant] : /\p{Script=Latin}/u
-  const code = documentLanguage(hint)
+  const script = scripts[dominant]
+  const choices = dominant === 'Latin' && most ? romanized : summaries
+  function compatible(value: unknown) {
+    const code = documentLanguage(value)
+    if (code !== 'auto' && (!most || script.test(choices[code][0]))) return code
+  }
+  const language = compatible(hint) ?? identify(dominant, text)
   return {
-    script: dominant ?? 'Latin',
-    matches(summary: string) {
+    script: dominant,
+    matches(summary: string, detected?: unknown) {
       const letters = summary.match(/\p{L}/gu) ?? []
-      return letters.filter(letter => script.test(letter)).length > letters.length / 2
+      const expected = language ?? compatible(detected)
+      const summaryLanguage = identify(dominant, summary.normalize('NFC'))
+      return letters.filter(letter => script.test(letter)).length > letters.length / 2 &&
+        (!expected || !summaryLanguage || expected === summaryLanguage)
     },
     fallback(outcome: ScanOutcome, detected?: unknown) {
-      const language = [code, documentLanguage(detected)].find(
-        candidate => candidate !== 'auto' && (!dominant || script.test(summaries[candidate][0])),
-      )
-      const resolved = language && language !== 'auto' ? language : dominant ? fallbackLanguage[dominant] : 'en-IN'
-      return summaries[resolved][{ restrictions: 0, none: 1, unrelated: 2, uncertain: 3 }[outcome]]
+      const resolved = language ?? compatible(detected) ?? fallbackLanguage[dominant]
+      return choices[resolved][{ restrictions: 0, none: 1, unrelated: 2, uncertain: 3 }[outcome]]
     },
   }
 }

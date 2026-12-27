@@ -1,12 +1,12 @@
 import { poses, type Language, type Slug } from '../catalog'
 import { coachLanguage } from './coachLanguage'
-import { cueKeyFor, cueText } from '../voice/cues'
+import { cueKeyFor, cueText, isLimitCue } from '../voice/cues'
 import { guidedLines, poseName } from './guidedLines'
 import { localCommand, negatedCommand, normalizeSpeech } from './commands'
 import { opposite, type Side } from './mirrorMath'
 import { hasNextSide, remainingMs, targetMs, type SessionState } from './sessionMachine'
 
-export { guidedLines, localCommand, negatedCommand }
+export { guidedLines, isLimitCue, localCommand, negatedCommand }
 
 // Calm 4-beat coaching arc for every pose/side.
 export type Phase = 'enter' | 'align' | 'hold' | 'release'
@@ -44,10 +44,6 @@ export type Beat = {
 
 // A change to one of these instructions must interrupt any stale posture
 // cue, even if that cue has already started playing.
-export function isLimitCue(key?: string | null) {
-  return key === 'limit_shoulders' || !!key?.startsWith('ease_')
-}
-
 export function guidancePriority(b?: Beat) {
   if (b?.speak === 'release') return 'release'
   return b && isLimitCue(b.cueKey) ? b.cueKey : null
@@ -96,7 +92,7 @@ export function beat(
   const copy = coachLanguage(code)
   if (!pose)
     return { phase: 'release', pill: copy.done, text: '', speak: null, cueKey: null, remainingSeconds: 0 }
-  const lines = guidedLines(pose.slug, code, live.guardrails ?? s.comfort, s.side)
+  const lines = guidedLines(pose.slug, code, live.guardrails ?? s.comfort, s.side, s.easier)
   if (s.paused)
     return {
       phase: phaseOf(s, live.steadyCue, false),
@@ -118,6 +114,12 @@ export function beat(
     : copy.time(remainingSeconds).replace(/[.।]$/, '')
   const pill = copy[phase] + (phase === 'hold' || phase === 'align' ? ' · ' + time : '')
   const base = { phase, pill, remainingSeconds, cueKey: null as string | null }
+  // Keep observed limits ahead of framing, breathing and release cues.
+  const ease = !live.demo && limitCorrection(live.cue, code, live.score)
+  if (ease) return {
+    ...base, ...ease,
+    speak: live.steadyCue === live.cue ? 'correction' : null,
+  }
   // If tracking drops, do not keep coaching a hold or release while the clock
   // is frozen. Preview deliberately has no score and uses its own clock.
   if (!live.demo && live.score === null) {
@@ -132,13 +134,6 @@ export function beat(
       text: cueText(framing, code) ?? (framing === 'frame_legs' ? copy.legs : copy.view),
       speak: 'framing', cueKey: framing,
     }
-  }
-  // Keep visible safety limits ahead of setup and midpoint breathing, even
-  // during the quiet final seconds before the actual release.
-  const ease = !live.demo && limitCorrection(live.cue, code, live.score)
-  if (ease) return {
-    ...base, ...ease,
-    speak: live.steadyCue === live.cue ? 'correction' : null,
   }
   if (phase === 'release') return { ...base, text: lines.release, speak: 'release' }
   if (s.easier)
@@ -245,7 +240,7 @@ export function snapshot(
 ): SessionClockContext {
   const pose = poses[s.ids[s.index]]
   const language = !live.language || live.language === 'unknown' ? 'en-IN' : live.language
-  const lines = pose && guidedLines(pose.slug, language, live.guardrails, s.side)
+  const lines = pose && guidedLines(pose.slug, language, live.guardrails, s.side, s.easier)
   // The UI beat may be a render behind the store when a turn begins.
   const elapsedSec = Math.floor(s.practice[s.side] / 1000)
   const targetSec = pose ? secs(targetMs(s)) : 0
@@ -299,7 +294,7 @@ function snapshotLines(snap: SessionSnapshot, code: Language) {
   // A first auto-detected reply can precede the language change in React.
   const pose = poses.find(p => p.name === snap.pose)
   if (!pose) return snap.howToSteps
-  const lines = guidedLines(pose.slug, code, snap.guardrails, snap.side === 'left' ? 'LEFT' : 'RIGHT')
+  const lines = guidedLines(pose.slug, code, snap.guardrails, snap.side === 'left' ? 'LEFT' : 'RIGHT', snap.easier)
   const ease = limitCorrection(snap.topIssue, code, snap.alignmentScore)?.text
   return ease ? { ...lines, setup: ease, modification: ease } : lines
 }
@@ -341,7 +336,7 @@ export function localIntent(
 ): LocalAnswer | null {
   const t = normalizeSpeech(transcript)
   if (!t || negatedCommand(t)) return null
-  const command = localCommand(t)
+  const command = localCommand(transcript)
   if (command) return command
   // Detection and manual language choice take priority over script hints.
   const code = language && language !== 'unknown' ? language : inferredLanguage(t, snap.language)

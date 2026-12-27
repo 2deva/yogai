@@ -83,7 +83,7 @@ export function ComfortPose({ slug, side = 'RIGHT' }: { slug: Slug; side?: Side 
     return <Leg knee={[15, 74]} ankle={[15, depth]} far={left} />
   }
   function arm(left: boolean) {
-    if (stretch) return left
+    if (stretch || slug === 'seated-namaste') return left
       ? <Arm elbow={[37, -42]} hand={[31, 0]} />
       : <Arm elbow={[44, -45]} hand={[35, -10]} />
     if (seated) return <Arm elbow={[34, -40]} hand={[70, -27]} />
@@ -119,7 +119,9 @@ export function ComfortPose({ slug, side = 'RIGHT' }: { slug: Slug; side?: Side 
   )
 }
 
-export function PosePoster({ pose, comfort, side }: { pose: Pose; comfort: ComfortMode; side?: Side }) {
-  if (modifiesArms(pose.slug, comfort)) return <ComfortPose slug={pose.slug} side={side} />
+export function PosePoster({ pose, comfort, side, easier }: {
+  pose: Pose; comfort: ComfortMode; side?: Side; easier?: boolean
+}) {
+  if (modifiesArms(pose.slug, comfort, easier)) return <ComfortPose slug={pose.slug} side={side} />
   return <img alt="" src={'/poses/' + pose.slug + '.jpg'} style={{ transform: mirror(pose, side) }} />
 }

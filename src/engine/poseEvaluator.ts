@@ -1,6 +1,7 @@
 import type { Slug } from '../catalog'
 import { comfortMode, modifiesArms, type ComfortMode } from './comfort'
 import type { Side } from './mirrorMath'
+import type { seatedLeanTracker } from './seatedLean'
 export type Point = { x: number; y: number; z?: number; visibility?: number }
 export const visible = (p?: Point) =>
   !!p && Number.isFinite(p.x + p.y) && (p.visibility ?? 1) >= 0.55
@@ -82,7 +83,11 @@ export function evaluatePose(
   world?: Point[],
   guardrails: readonly string[] | ComfortMode = [],
   framing?: Framing,
-  { aspectRatio = 1, easier = false } = {},
+  { aspectRatio = 1, easier = false, observation }: {
+    aspectRatio?: number
+    easier?: boolean
+    observation?: { lean: ReturnType<typeof seatedLeanTracker>; now: number; entry: number; cameraAspect?: number }
+  } = {},
 ) {
   // Check bounds before applying aspect correction. In landscape a visible
   // wrist near the right edge can legitimately have a corrected x above 1.
@@ -140,7 +145,7 @@ export function evaluatePose(
   }
   const comfort = comfortMode(guardrails)
   const gentleKnee = easier || comfort.knees
-  const gentleShoulder = modifiesArms(slug, comfort)
+  const gentleShoulder = modifiesArms(slug, comfort, easier)
   const balance = easier || comfort.balance
   const shallower = easier || comfort.back ? 8 : 0
   let missingMovement = false
@@ -178,6 +183,8 @@ export function evaluatePose(
     if (check.ok === false && check.cue === ease) deepKnee ??= ease
   }
   const shoulderLimit = 'Keep your arms at or below shoulder height'
+  const bendLimit = 'Ease out of the side bend slightly'
+  const hingeLimit = 'Lift your chest a little'
   function limitArms() {
     both.forEach(i => {
       // A wrist above a laptop frame must not hide a raised elbow.
@@ -192,7 +199,7 @@ export function evaluatePose(
     })
   }
   function arm(i: number, min: number, max = 180) {
-    // The shoulder ceiling replaces any minimum reach, including Warrior II.
+    // Never ask for a high reach in a low-arm variation.
     if (gentleShoulder && max > 40) return
     const cue = max <= 40
       ? 'Relax your arms'
@@ -223,13 +230,31 @@ export function evaluatePose(
       torso,
       () => torsoTilt(directed),
       Math.max(0, min - shallower), max,
-      directed ? 'Ease out of the side bend slightly' : 'Adjust your torso angle',
+      directed ? bendLimit : 'Adjust your torso angle',
     )
     if (directed && check.ok === null) missingMovement = true
   }
   // Shoulder span is a visible scale reference even when the desk hides
   // both hips. Projected height and lean keep their on-screen direction.
   const span = () => Math.abs(p[11].x - p[12].x)
+  const lowStretch = slug === 'seated-side-stretch' && gentleShoulder
+  const minimumLean = shallower ? 2 : lowStretch ? 3 : 7
+  let movement = 0
+  if (observation && slug.startsWith('seated-')) {
+    // Capture neutral even during Namaste and before a temporary request to
+    // lower the arms. Only use image landmarks visible in the camera card.
+    const headVisible = [0, 11, 12].every(i => visible(p[i])) && span() > 0
+    const sample = headVisible ? {
+      slope: Math.atan2(p[12].y - p[11].y, span()) * 180 / Math.PI,
+      head: ((p[11].x + p[12].x) / 2 - p[0].x) / span(),
+      hips: torso.every(i => visible(p[i])) ? {
+        tilt: Math.atan2(-dx(), dy()) * 180 / Math.PI,
+        head: ((p[23].x + p[24].x) / 2 - p[0].x) / span(),
+      } : undefined,
+    } : undefined
+    movement = observation.lean(sample, observation.now, observation.cameraAspect ?? aspectRatio, observation.entry, side,
+      lowStretch ? minimumLean : 0)
+  }
   function chairHinge() {
     // Smaller z is closer to the camera. A forward hinge moves the shoulder
     // midpoint towards us even though it may stay directly above the hips in x.
@@ -262,7 +287,7 @@ export function evaluatePose(
         Math.abs(p[27].x - p[28].x) >
         length() * (easier ? 0.7 : balance && slug === 'five-pointed-star' ? 0.9 : 1.2),
     )
-  if (comfort.shoulders) limitArms()
+  if (comfort.shoulders || gentleShoulder) limitArms()
   switch (slug) {
     case 'mountain':
       both.forEach((i) => {
@@ -291,10 +316,19 @@ export function evaluatePose(
       break
     case 'five-pointed-star': {
       both.forEach((i) => {
-        arm(i, easier ? 0 : 75, 105)
+        if (gentleShoulder) {
+          const shoulder = 11 + i, elbow = 13 + i, wrist = 15 + i
+          const opening = rule('Open your arms gently to the sides', [11, 12, elbow, wrist], () => {
+            const outward = i ? -1 : 1
+            return span() > 0 &&
+              (p[elbow].x - p[shoulder].x) * outward >= 0.2 * span() &&
+              (p[wrist].x - p[elbow].x) * outward >= 0.15 * span()
+          })
+          if (opening.ok === null) missingMovement = true
+        } else arm(i, easier ? 0 : 75, 105)
         knee(i, 150)
       })
-      // When arms may stay low, the stance distinguishes Star from Mountain.
+      // Both the stance and the arm placement define a modified Star.
       const stance = wide()
       if ((gentleShoulder || easier) && stance.ok === null) missingMovement = true
       break
@@ -345,7 +379,7 @@ export function evaluatePose(
       // over-bend on the other side while asking for a deeper squat.
       both.forEach((i) => knee(i, 95, 145))
       rule('Lean forward slightly from your hips', torso, chairHinge,
-        10 - shallower, 50, 'Lift your chest a little')
+        10 - shallower, 50, hingeLimit)
       both.forEach((i) => arm(i, 130))
       break
     case 'warrior-i':
@@ -373,26 +407,24 @@ export function evaluatePose(
     }
     case 'seated-side-stretch': {
       const cue = 'Lean toward your ' + side.toLowerCase()
-      const low = easier || gentleShoulder
-      const minimum = shallower ? 2 : low ? 3 : 7
-      let lean = rule(cue, torso, () => torsoTilt(true), minimum, 32, 'Sit tall')
-      // With the hips below a desk, a signed shoulder slope is the visible
-      // evidence of a low-arm lean. Only a raised arm can show an arc instead.
-      if (framing === 'upper' && !torso.every(i => visible(p[i]))) {
-        const drop = () => p[11 + a].y - p[11 + b].y
-        lean = low
-          ? rule(cue, [11, 12], () => span() ? Math.atan2(drop(), span()) * 180 / Math.PI : NaN,
-              minimum, 32, 'Sit tall')
-          : rule(cue, [11, 12, 13 + b], () =>
-              (p[13 + b].x - p[11 + b].x) * (a ? -1 : 1) >= span() * 0.06 ||
-              drop() >= span() * 0.06,
-            )
+      const cropped = framing === 'upper' && !torso.every(i => visible(p[i]))
+      let lean
+      if (lowStretch) {
+        lean = rule(cue, cropped ? [0, 11, 12] : [0, ...torso], () => movement, minimumLean, 32, bendLimit)
+      } else {
+        lean = rule(cue, torso, () => torsoTilt(true), minimumLean, 32, bendLimit)
+        if (cropped) {
+          lean = rule(cue, [11, 12, 13 + b], () =>
+            (p[13 + b].x - p[11 + b].x) * (a ? -1 : 1) >= span() * 0.06 ||
+            p[11 + a].y - p[11 + b].y >= span() * 0.06,
+          )
+        }
       }
       if (lean.ok === null) missingMovement = true
       rule('Relax your lower shoulder', [11, 12], () =>
         p[11 + a].y >= p[11 + b].y - 0.12 * span(),
       )
-      if (!low) arm(b, 125)
+      if (!lowStretch) arm(b, 125)
       break
     }
     case 'seated-cactus':
@@ -402,7 +434,7 @@ export function evaluatePose(
       if (![11, 12, 13, 14, 15, 16].every(i => visible(p[i]))) missingMovement = true
       both.forEach(i => {
         const shoulder = 11 + i, elbow = 13 + i, wrist = 15 + i
-        if (easier || gentleShoulder) {
+        if (gentleShoulder) {
           rule('Relax your arms', [11, 12, elbow, wrist], () =>
             Math.abs(p[elbow].x - p[shoulder].x) <= 0.5 * span() &&
             p[elbow].y >= p[shoulder].y + 0.25 * span() &&
@@ -439,6 +471,10 @@ export function evaluatePose(
     framing !== 'none' && !missingMovement && !missingLegs && !missingPalms && seen.length > 0 &&
     (partial || seen.length === rules.length)
   const failed = rules.filter((r) => r.ok === false)
+  // A missing ankle can prevent scoring while a hinge or the other knee
+  // is visibly over its limit. Only checks with observed joints can fail.
+  const limit = failed[0]?.cue === shoulderLimit ? shoulderLimit
+    : deepKnee ?? failed.find(r => r.cue === bendLimit || r.cue === hingeLimit)?.cue
   const scored = partial ? seen : rules
   return {
     framing,
@@ -447,9 +483,9 @@ export function evaluatePose(
       ? Math.round(100 * (1 - failed.length / scored.length))
       : null,
     isAligned: observable && !partial && !failed.length,
-    primaryCueKey: framing !== 'none' && failed[0]?.cue === shoulderLimit ? shoulderLimit
+    primaryCueKey: framing !== 'none' && limit ? limit
       : missingPalms ? 'Show both hands at chest level'
-      : observable ? (deepKnee ?? failed[0]?.cue ?? null) : null,
+      : observable ? (failed[0]?.cue ?? null) : null,
     side,
     jointFeedback: rules,
   }

@@ -10,6 +10,7 @@ import { practicing } from './sessionFixture'
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 const question = { transcript: 'आसन क्यों बदला?', language_code: 'hi-IN' }
@@ -169,4 +170,178 @@ it('lets a reply that started within budget play through to the end', async () =
   expect(h.source.stop).not.toHaveBeenCalled()
   h.source.onended!()
   expect(h.player.inTurn).toBe(false)
+})
+
+it('delivers a genuine next command immediately after a next-pose answer', async () => {
+  const h = conversation('en-IN')
+  const line = 'Next is Five-Pointed Star.'
+  await h.player.play(h.player.listen()!, h.context, { duration: 2 } as AudioBuffer, line, vi.fn())
+  h.source.onended!()
+  await vi.advanceTimersByTimeAsync(1500)
+  h.fetcher.mockResolvedValueOnce(Response.json({ transcript: 'next', language_code: 'en-IN' }))
+  await h.run()
+  expect(h.turn.heard).toHaveBeenCalledWith('next')
+  expect(h.turn.command).toHaveBeenCalledExactlyOnceWith('next')
+  expect(h.fetcher).toHaveBeenCalledOnce()
+})
+
+function streamingTurn(supported = true) {
+  const h = conversation()
+  let network!: ReadableStreamDefaultController<Uint8Array>
+  const cancel = vi.fn()
+  const body = new ReadableStream<Uint8Array>({ start(c) { network = c }, cancel })
+  h.fetcher.mockResolvedValueOnce(Response.json(question))
+    .mockResolvedValueOnce(Response.json(answer))
+    .mockResolvedValueOnce(new Response(body, { headers: { 'Content-Type': 'audio/mpeg' } }))
+
+  let audible!: () => void
+  const element = {
+    currentTime: 0.75,
+    onended: null as null | (() => void),
+    onerror: null as null | (() => void),
+    pause: vi.fn(), removeAttribute: vi.fn(), load: vi.fn(),
+    play: vi.fn(() => new Promise<void>(resolve => { audible = resolve })),
+  }
+  const source = {
+    appendBuffer: vi.fn(() => audible()),
+    onupdateend: null as null | (() => void),
+    onerror: null as null | (() => void),
+  }
+  const media = Object.assign(new EventTarget(), {
+    addSourceBuffer: vi.fn(() => source),
+    endOfStream: vi.fn(),
+  })
+  vi.stubGlobal('Audio', class { constructor() { return element } })
+  vi.stubGlobal('MediaSource', class {
+    static isTypeSupported(type: string) { return supported && type === 'audio/mpeg' }
+    constructor() { return media }
+  })
+  const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:response')
+
+  const firstChunk = async () => {
+    const response = h.run()
+    network.enqueue(Uint8Array.of(1, 2))
+    await vi.advanceTimersByTimeAsync(0)
+    media.dispatchEvent(new Event('sourceopen'))
+    await response
+    expect(source.appendBuffer).toHaveBeenCalledWith(Uint8Array.of(1, 2))
+    expect(h.turn.started).toHaveBeenCalledOnce()
+    expect(h.player.playing).toBe(true)
+    expect(h.context.decodeAudioData).not.toHaveBeenCalled()
+    expect(h.player.listen()).toBeUndefined()
+  }
+  return { ...h, network, element, media, sourceBuffer: source, firstChunk, cancel, revoke }
+}
+
+it('starts a conversational MP3 before EOF, appends under backpressure and owns playback until ended', async () => {
+  const h = streamingTurn()
+  await h.firstChunk()
+  h.network.enqueue(Uint8Array.of(3, 4))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(h.sourceBuffer.appendBuffer).toHaveBeenCalledOnce()
+  h.sourceBuffer.onupdateend!()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(h.sourceBuffer.appendBuffer).toHaveBeenLastCalledWith(Uint8Array.of(3, 4))
+  h.network.close()
+  h.sourceBuffer.onupdateend!()
+  await vi.advanceTimersByTimeAsync(REPLY_DEADLINE_MS + 1)
+  expect(h.media.endOfStream).toHaveBeenCalledOnce()
+  expect(h.player.inTurn).toBe(true)
+  h.element.onended!()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(h.revoke).toHaveBeenCalledWith('blob:response')
+  expect(h.turn.ended).toHaveBeenCalledOnce()
+  expect(h.player.inTurn).toBe(false)
+  expect(h.fetcher).toHaveBeenCalledTimes(3)
+})
+
+it('recovers a broken MP3 once via REST and resumes at the last audible position', async () => {
+  const h = streamingTurn()
+  h.fetcher.mockResolvedValueOnce(Response.json(audio))
+  await h.firstChunk()
+  h.sourceBuffer.onupdateend!()
+  h.network.error(Error('truncated'))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(h.fetcher).toHaveBeenCalledTimes(4)
+  expect(JSON.parse(String(h.fetcher.mock.calls[3][1].body))).toMatchObject({
+    transport: 'rest', mode: 'live', language_code: answer.language_code, text: answer.speech_text,
+  })
+  expect(h.element.pause).toHaveBeenCalledOnce()
+  expect(h.revoke).toHaveBeenCalledOnce()
+  expect(h.source.start).toHaveBeenCalledExactlyOnceWith(0, 0.75)
+  expect(h.player.activeAudioCount).toBe(1)
+  expect(h.turn.started).toHaveBeenCalledOnce()
+  expect(h.turn.ended).not.toHaveBeenCalled()
+  h.source.onended!()
+  expect(h.player.inTurn).toBe(false)
+  expect(h.turn.ended).toHaveBeenCalledOnce()
+})
+
+it.each(['new entry', 'timeout'])('prevents late REST repair after %s', async reason => {
+  const h = streamingTurn()
+  let deliver!: (value: Response) => void
+  h.fetcher.mockReturnValueOnce(new Promise(resolve => { deliver = resolve }))
+  await h.firstChunk()
+  h.element.onerror!()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(h.fetcher).toHaveBeenCalledTimes(4)
+  if (reason === 'new entry')
+    h.player.sync({ sessionEpoch: 1, poseKey: 'tree', side: 'RIGHT', phase: 'intro' })
+  else await vi.advanceTimersByTimeAsync(5000)
+  expect(h.player.inTurn).toBe(false)
+  expect(h.fetcher.mock.calls[3][1].signal?.aborted).toBe(true)
+  deliver(Response.json(audio))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(h.source.start).not.toHaveBeenCalled()
+  expect(h.turn.ended).toHaveBeenCalledOnce()
+  expect(h.fetcher).toHaveBeenCalledTimes(4)
+})
+
+it('synchronously cancels incremental output and never repairs a deliberately interrupted answer', async () => {
+  const h = streamingTurn()
+  await h.firstChunk()
+  h.player.interrupt()
+  expect(h.element.pause).toHaveBeenCalledOnce()
+  expect(h.cancel).toHaveBeenCalledOnce()
+  expect(h.revoke).toHaveBeenCalledOnce()
+  expect(h.turn.ended).toHaveBeenCalledOnce()
+  await vi.advanceTimersByTimeAsync(30000)
+  expect(h.fetcher).toHaveBeenCalledTimes(3)
+  expect(h.player.inTurn).toBe(false)
+})
+
+it('falls back from a rejected media play within the original turn budget', async () => {
+  const h = streamingTurn()
+  h.element.play.mockRejectedValueOnce(new Error('Blocked'))
+  h.fetcher.mockResolvedValueOnce(Response.json(audio))
+  await h.run()
+  expect(h.revoke).toHaveBeenCalledOnce()
+  expect(h.cancel).toHaveBeenCalledOnce()
+  expect(h.source.start).toHaveBeenCalledOnce()
+  expect(h.fetcher).toHaveBeenCalledTimes(4)
+  expect(h.player.playing).toBe(true)
+})
+
+it.each([true, false])('bounds interrupted MP3 recovery without MediaSource (repair succeeds=%s)', async succeeds => {
+  const h = streamingTurn(false)
+  h.fetcher.mockResolvedValueOnce(Response.json(succeeds ? audio : { audios: [], offline: true }))
+  const response = h.run()
+  h.network.enqueue(Uint8Array.of(1, 2))
+  await vi.advanceTimersByTimeAsync(0)
+  expect(h.player.inTurn).toBe(true)
+  expect(h.source.start).not.toHaveBeenCalled()
+  expect(h.element.play).not.toHaveBeenCalled()
+  h.network.error(Error('lost stream'))
+  await response
+  expect(h.fetcher).toHaveBeenCalledTimes(4)
+  expect(JSON.parse(String(h.fetcher.mock.calls[3][1].body)).transport).toBe('rest')
+  expect(h.source.start).toHaveBeenCalledTimes(Number(succeeds))
+  expect(h.player.playing).toBe(succeeds)
+  if (!succeeds) {
+    expect(h.player.inTurn).toBe(false)
+    expect(h.turn.reply).toHaveBeenLastCalledWith(expect.objectContaining({
+      caption_text: coachLanguage('hi-IN').textOnly + ' ' + answer.speech_text,
+    }))
+  }
 })

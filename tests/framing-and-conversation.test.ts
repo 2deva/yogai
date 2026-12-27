@@ -395,3 +395,20 @@ it('does not confirm a restriction set from a document cut off at the text limit
   expect(result.summary).toMatch(/\p{Script=Tamil}/u)
   expect(fetch).toHaveBeenCalledTimes(4)
 })
+
+it.each([
+  { summary: 'no shoulder-gentle.' },
+  { is_medical_note: true, outcome: 'none' },
+  { guardrails: ['knee-gentle'], is_medical_note: 'true' },
+  { guardrails: 'knee-gentle' },
+  { tags: ['gentle_knees'], language_code: 12 },
+  { guardrails: ['knee-gentle'], outcome: 'none' },
+  { guardrails: [], outcome: 'restrictions' },
+])('rejects a changed interpretation while repairing malformed fields %j', async first => {
+  const result = await scan('Knee and shoulder pain', first, {
+    is_medical_note: true, outcome: 'restrictions', guardrails: ['shoulder-gentle'],
+    summary: 'Keep your arms low.',
+  })
+  expect(fetch).toHaveBeenCalledTimes(6)
+  expect(result).toMatchObject({ outcome: 'uncertain', guardrails: [], tags: [] })
+})

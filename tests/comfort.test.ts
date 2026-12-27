@@ -8,7 +8,7 @@ import { instructorModification, type InstructorState } from '../src/engine/inst
 import { guidedLines } from '../src/engine/guidedLines'
 import { evaluatePose } from '../src/engine/poseEvaluator'
 import { flip, hasNextSide, initial, updatePlan } from '../src/engine/sessionMachine'
-import { fixture } from './poseFixtures'
+import { fixture, gentleLean, observedSeatedPose } from './poseFixtures'
 
 const both = ['shoulder-gentle', 'balance-support']
 
@@ -64,14 +64,19 @@ it.each(raised)('replaces the $slug recording with its spoken shoulder variation
       }
     }
   }
-  // Lowering the arms may never trigger a conflicting minimum-reach cue.
-  const p = fixture(pose.slug)
+  // Open Star below the ceiling and lean into the seated stretch.
+  const p = pose.slug === 'seated-side-stretch' ? gentleLean() : fixture(pose.slug)
   for (const i of [0, 1]) {
+    if (pose.slug === 'five-pointed-star') {
+      p[13 + i].y += 0.02
+      p[15 + i].y += 0.04
+      continue
+    }
     p[13 + i] = { ...p[11 + i], y: p[11 + i].y + 0.05 }
     p[15 + i] = { ...p[11 + i], y: p[11 + i].y + 0.1 }
     if (pose.slug === 'seated-cactus') p[15 + i].x += (i ? -1 : 1) * 0.04
   }
-  const check = () => evaluatePose(pose.slug, p, 'RIGHT', undefined, s.comfort)
+  const check = () => observedSeatedPose(pose.slug, p, 'RIGHT', s.comfort.guardrails, 'full')
   expect(check().isAligned).toBe(true)
   p[15].y = p[11].y - 0.08
   expect(check().primaryCueKey).toBe('Keep your arms at or below shoulder height')
@@ -88,17 +93,6 @@ it('refreshes spoken setup, demonstration and scoring for the same seated exerci
   expect(score(updatePlan(modified, [])).isAligned).toBe(true)
 })
 
-it('offers an appropriate next flow and keeps it compatible with active comfort preferences', () => {
-  const [desk, beginner] = flows
-  expect(recommendedFlow(desk.name, [])).toBe(beginner)
-  expect(recommendedFlow(beginner.name, []).name).toBe('Strength & Mobility')
-  for (const restriction of ['knee-gentle', 'back-gentle', 'balance-support'])
-    expect(recommendedFlow(beginner.name, [restriction])).toBe(desk)
-  const shoulders = ['shoulder-gentle']
-  const next = recommendedFlow(desk.name, shoulders)
-  expect(initial(next.ids, false, shoulders).ids).toEqual([0, 2, 5, 8, 0])
-})
-
 it('does not prime a restricted next clip during a neutral pose or transition', () => {
   const { comfort } = initial([10, 11], false, both)
   for (const phase of ['active', 'transition'] as const) {
@@ -111,19 +105,36 @@ it('does not prime a restricted next clip during a neutral pose or transition', 
   }
 })
 
-it('uses measured form and aligned time for progression while respecting comfort preferences', () => {
+it('requires completed poses and routine coverage before recommending progression', () => {
   const [desk, beginner] = flows
-  const stable = { points: 950, samples: 10, upperSamples: 0, alignedMs: 14000, practiceMs: 20000 }
-  const strong = { mountain: stable, chair: stable }
-  expect(recommendedFlow(beginner.name, [], strong)).toBe(flows[4])
-  expect(recommendedFlow(beginner.name, ['knee-gentle'], strong)).toBe(desk)
-  expect(recommendedFlow(beginner.name, ['shoulder-gentle'], strong)).toBe(beginner)
-  for (const weaker of [{ points: 520 }, { alignedMs: 2000 }]) {
-    expect(recommendedFlow(beginner.name, [], { ...strong, chair: { ...stable, ...weaker } })).toBe(desk)
-    expect(recommendedFlow(desk.name, [], {
-      'seated-side-stretch': { ...stable, upperSamples: 10, ...weaker },
-    })).toBe(desk)
+  const glimpse = { points: 1100, samples: 11, upperSamples: 0, alignedMs: 4000, practiceMs: 5000 }
+  expect(recommendedFlow(beginner.name, [], { mountain: glimpse }, 0)).toBe(desk)
+  expect(recommendedFlow(beginner.name, [], { mountain: glimpse }, 5)).toBe(desk)
+  expect(recommendedFlow(beginner.name, [])).toBe(desk)
+  expect(recommendedFlow(desk.name, [])).toBe(desk)
+})
+
+it('checks the weakest movement, both sides and the repeated Mountain before progression', () => {
+  const [desk, beginner] = flows
+  const stable = (seconds: number) => ({
+    points: 950, samples: 10, upperSamples: 0, alignedMs: 800 * seconds, practiceMs: 1000 * seconds,
+  })
+  const strong = {
+    mountain: stable(40), 'raised-arms': stable(20), 'standing-side-bend': stable(40), chair: stable(15),
   }
-  expect(recommendedFlow(desk.name, [], { 'seated-namaste': { ...stable, upperSamples: 10 } })).toBe(beginner)
-  expect(recommendedFlow(desk.name, [], {})).toBe(desk)
+  expect(recommendedFlow(beginner.name, [], strong, 5)).toBe(flows[4])
+  expect(recommendedFlow(beginner.name, [], strong, 4)).toBe(desk)
+  expect(recommendedFlow(beginner.name, [], { ...strong, mountain: stable(20) }, 5)).toBe(desk)
+  for (const weaker of [{ points: 520 }, { alignedMs: 2000 }, stable(20)]) {
+    const partial = { ...strong, 'standing-side-bend': { ...stable(40), ...weaker } }
+    expect(recommendedFlow(beginner.name, [], partial, 5)).toBe(desk)
+  }
+  for (const upperSamples of [1, 10]) {
+    const partial = { ...strong, chair: { ...stable(15), upperSamples } }
+    expect(recommendedFlow(beginner.name, [], partial, 5)).toBe(beginner)
+  }
+  for (const tag of ['knee-gentle', 'balance-support', 'back-gentle'])
+    expect(recommendedFlow(beginner.name, [tag], strong, 5)).toBe(desk)
+  const adapted = { ...strong, 'five-pointed-star': stable(20) }
+  expect(recommendedFlow(beginner.name, ['shoulder-gentle'], adapted, 5)).toBe(beginner)
 })

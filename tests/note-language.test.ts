@@ -1,3 +1,5 @@
+import type { DocumentLanguage } from '../src/engine/noteTypes'
+import { noteLanguage } from '../server/noteLanguage'
 import { expect, it } from 'vitest'
 import { documentLanguage, extractComfortResult, looksMedical } from '../api/vision'
 
@@ -69,4 +71,154 @@ it('never infers a restriction from part of a longer word or a contradictory out
     { guardrails: [], outcome: 'restrictions' },
     { guardrails: [], outcome: 'none', tags: ['invented'] },
   ]) expect(extractComfortResult('Clinic advice', result)).toMatchObject({ outcome: 'uncertain', guardrails: [] })
+})
+
+const denials = {
+  'en-IN': 'Patient has no knee pain and no back pain; cleared for regular yoga',
+  'hi-IN': 'घुटने में कोई दर्द नहीं',
+  'bn-IN': 'হাঁটুতে কোনো ব্যথা নেই',
+  'gu-IN': 'ઘૂંટણમાં દુખાવો નથી',
+  'kn-IN': 'ಮೊಣಕಾಲಿನಲ್ಲಿ ನೋವಿಲ್ಲ',
+  'ml-IN': 'കാൽമുട്ടിൽ വേദനയില്ല',
+  'mr-IN': 'गुडघ्यात वेदना नाहीत',
+  'od-IN': 'ଆଣ୍ଠୁରେ ଯନ୍ତ୍ରଣା ନାହିଁ',
+  'pa-IN': 'ਗੋਡੇ ਵਿੱਚ ਕੋਈ ਦਰਦ ਨਹੀਂ',
+  'ta-IN': 'முழங்காலில் வலியில்லை',
+  'te-IN': 'మోకాలి నొప్పి లేదు',
+  'as-IN': 'আঁঠুত বিষ নাই',
+  'brx-IN': 'बेराम गैया',
+  'doi-IN': 'गोडे च दर्द नेईं ऐ',
+  'kok-IN': 'गुडघ्यांत वेदना ना',
+  'ks-IN': 'زٲنگہِ منٛز چھُ نہٕ درد',
+  'mai-IN': 'ठेहुन मे दरद नहि अछि',
+  'mni-IN': 'ꯈꯨꯕꯨ ꯅꯥꯕ ꯂꯩꯇꯦ',
+  'ne-IN': 'घुँडामा दुखाइ छैन',
+  'sa-IN': 'जानुशूलं नास्ति',
+  'sat-IN': 'ᱦᱟᱹᱥᱩ ᱵᱟᱝ ᱢᱮᱱᱟᱜᱼᱟ',
+  'sd-IN': 'گوڏي ۾ سور ناهي',
+  'ur-IN': 'گھٹنے میں درد نہیں ہے',
+} satisfies Record<DocumentLanguage, string>
+
+it.each(sources)('vetoes a denied restriction in either the OCR text or summary in %s', (code, note, script) => {
+  const denial = denials[code as DocumentLanguage]
+  const result = {
+    is_medical_note: true, outcome: 'restrictions', language_code: code, guardrails: ['knee-gentle'],
+  }
+  for (const scan of [
+    extractComfortResult(denial, { ...result, guardrails: ['knee-gentle', 'back-gentle'], summary: note }),
+    extractComfortResult(note, { ...result, summary: denial }),
+  ]) {
+    expect(scan).toMatchObject({ outcome: 'uncertain', guardrails: [], tags: [] })
+    expect(scan.summary).toMatch(script)
+  }
+})
+
+it.each([
+  'No balance support needed.', 'The patient does not require knee protection.',
+  'No need to avoid deep squats.', 'Shoulder precautions are not required.',
+  'No overhead restrictions.', 'No lifting restrictions.', 'No deep bending restrictions.',
+  'No overhead shoulder pain.', 'No pain on overhead reach.',
+  'बिना घुटने के दर्द के', 'முழங்கால் வலி இல்லாமல்', 'ઘૂંટણના દુખાવા વગર',
+  'No knee pain. Full knee bends allowed.', 'No knee pain.', 'Without knee pain.', 'Patient does not have knee pain.', 'Knee injury resolved.',
+  'Patient denies dizziness.', 'No shoulder precautions needed.', 'Balance support is not required.', 'Cleared for yoga.', 'No exercise restrictions.', 'No balance problems.',
+  'Ghutne mein dard nahi hai', 'Mokali noppi ledu', 'Muzhangal vali illai',
+  'முழங்கால் வலி இல்லை', 'घुटने में दर्द नही है', 'മുട്ടുവേദന ഇല്ല', 'ಮೊಣಕಾಲು ನೋವು ಇಲ್ಲ',
+])('does not apply invented restrictions to "%s"', note => {
+  const result = extractComfortResult(note, {
+    is_medical_note: true, outcome: 'restrictions',
+    guardrails: ['knee-gentle', 'back-gentle', 'balance-support', 'shoulder-gentle'],
+  })
+  expect(result).toMatchObject({ outcome: 'uncertain', guardrails: [], tags: [] })
+})
+
+it.each([
+  ['Do not raise arms above shoulders.', 'shoulder-gentle'],
+  ['Do not stand without support.', 'balance-support'],
+  ['बिना सहारे खड़े न हों।', 'balance-support'],
+  ['Deep squats are not recommended because of knee pain.', 'knee-gentle'],
+  ['No deep knee bends after this knee injury.', 'knee-gentle'],
+  ['Avoid deep squats.', 'knee-gentle'],
+  ['No deep squats.', 'knee-gentle'],
+  ['No knee pain, but avoid deep squats.', 'knee-gentle'],
+  ['No back pain, avoid deep twists.', 'back-gentle'],
+  ['कंधे से ऊपर हाथ न उठाएँ।', 'shoulder-gentle'],
+  ['कंधे में दर्द है इसलिए कंधे से ऊपर हाथ न उठाएँ।', 'shoulder-gentle'],
+  ['हात खांद्याच्या वर उचलू नका.', 'shoulder-gentle'],
+  ['முழங்காலை அதிகம் வளைக்க வேண்டாம்.', 'knee-gentle'],
+  ['మోకాలు ఎక్కువగా వంచవద్దు.', 'knee-gentle'],
+  ['ہاتھ کندھے سے اوپر نہ اٹھائیں۔', 'shoulder-gentle'],
+])('preserves a movement prohibition in "%s"', (note, id) => {
+  expect(extractComfortResult(note, {
+    is_medical_note: true, outcome: 'restrictions', guardrails: [id], summary: note,
+  })).toMatchObject({ outcome: 'restrictions', guardrails: [id], summary: note })
+})
+
+it.each([
+  ['No knee pain, shoulder pain.', 'shoulder-gentle'],
+  ['Avoid deep squats. No shoulder pain.', 'knee-gentle'],
+  ['घुटने में कोई दर्द नहीं। कंधे से ऊपर हाथ न उठाएँ।', 'shoulder-gentle'],
+  ['முழங்கால் வலி இல்லை. தோள் வலி.', 'shoulder-gentle'],
+  ['మోకాలి నొప్పి లేదు. భుజం నొప్పి.', 'shoulder-gentle'],
+])('keeps only the supported restriction in "%s"', (note, id) => {
+  expect(extractComfortResult(note, {
+    is_medical_note: true, outcome: 'restrictions', guardrails: ['knee-gentle', 'shoulder-gentle'],
+  })).toMatchObject({ outcome: 'restrictions', guardrails: [id] })
+})
+
+it.each([
+  'no shoulder-gentle.', 'not shoulder-gentle', 'without shoulder-gentle', 'avoid shoulder-gentle',
+  'shoulder-gentle is not required.', 'Use knee protection, no shoulder-gentle.',
+  'Use knee protection, shoulder-gentle.', 'Shoulder-gentle was mentioned.',
+])('does not recover IDs from prose in "%s"', summary => {
+  const scan = extractComfortResult('Avoid deep squats.', {
+    is_medical_note: true, outcome: 'restrictions', guardrails: ['knee-gentle'], summary,
+  })
+  expect(scan).toMatchObject({ outcome: 'restrictions', guardrails: ['knee-gentle'] })
+  expect(scan.summary).not.toMatch(/gentle/i)
+})
+
+it.each(['no shoulder-gentle.', 'shoulder-gentle is not needed.', 'avoid shoulder-gentle'])(
+  'rejects a structured ID explicitly contradicted in "%s"', summary => {
+    expect(extractComfortResult('Shoulder pain.', {
+      is_medical_note: true, outcome: 'restrictions', guardrails: ['shoulder-gentle'], summary,
+    })).toMatchObject({ outcome: 'uncertain', guardrails: [] })
+  },
+)
+
+it('recovers only a list made entirely of punctuation-wrapped identifiers', () => {
+  const result = extractComfortResult('Knee and shoulder pain', {
+    is_medical_note: true, guardrails: [], summary: '["gentle_knees", **shoulder-gentle**].',
+  })
+  expect(result).toMatchObject({ outcome: 'restrictions', guardrails: ['knee-gentle', 'shoulder-gentle'] })
+})
+
+it.each(sources)('resolves %s without metadata and respects transliterated text with metadata', (code, note) => {
+  const original = noteLanguage(note, undefined)
+  const hinted = noteLanguage(note, code)
+  const latin = noteLanguage('Transliterated text', undefined)
+  for (const outcome of ['none', 'restrictions', 'uncertain', 'unrelated'] as const) {
+    expect(original.fallback(outcome)).toBe(hinted.fallback(outcome))
+    const fallback = latin.fallback(outcome, code)
+    expect(fallback).toMatch(/[a-z]/i)
+    expect(fallback).not.toMatch(/[^\p{Script=Latin}\p{P}\s]/u)
+    if (code !== 'en-IN') expect(fallback).not.toBe(latin.fallback(outcome))
+  }
+})
+
+it('preserves predominantly English summaries and distinguishes a short Latin header', () => {
+  const summary = 'Use a shallow bend and keep your knees comfortable.'
+  expect(extractComfortResult('Patient reports knee pain and should avoid deep bends. दर्द', {
+    is_medical_note: true, guardrails: ['knee-gentle'], summary,
+  }).summary).toBe(summary)
+  expect(noteLanguage('Clinic report\nமுழங்கால் வலி', undefined).script).toBe('Tamil')
+})
+
+it('uses shared-script evidence when metadata is unreliable', () => {
+  const note = 'गुडघ्यात वेदना आहे.'
+  const result = extractComfortResult(note, {
+    is_medical_note: true, guardrails: ['knee-gentle'], language_code: 'hi-IN',
+    summary: 'घुटने पर दबाव नहीं डालें।',
+  })
+  expect(result.summary).toBe(noteLanguage(note, 'mr-IN').fallback('restrictions'))
+  expect(noteLanguage('Ghutne mein dard hai', 'hi-IN').fallback('restrictions')).toMatch(/abhyas/i)
 })

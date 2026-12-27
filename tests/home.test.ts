@@ -1,9 +1,11 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { Home, trial, voiceExample } from '../src/Home'
+import { adaptationQuestion, Home, trial, voiceExample } from '../src/Home'
 import { flows, languages, poses } from '../src/catalog'
 import { localIntent, snapshot, beat } from '../src/engine/coaching'
+import { adaptedSeatedIds, comfortMode } from '../src/engine/comfort'
+import { sessionFlow } from '../src/practiceHistory'
 import { hasNextSide, initial } from '../src/engine/sessionMachine'
 
 const markup = renderToStaticMarkup(createElement(Home, { start: () => {} }))
@@ -34,20 +36,19 @@ it('queues both sides of each stretch and comes back to Mountain in Surya', () =
 it('keeps the beginner trial, Vision and all single poses accessible on Home', () => {
   expect(trial).toBe(flows[0].ids)
   expect(trial.map(id => poses[id].slug)).toEqual(['seated-namaste', 'seated-side-stretch', 'seated-cactus'])
-  expect(markup).toContain('Start live practice')
+  expect(markup).toContain('Try seated coaching')
   expect(markup).not.toContain('Two beginner poses')
-  expect(markup).not.toContain('Uses camera and microphone')
+  expect(markup).toContain('Stay seated. We’ll ask for camera and microphone access.')
   expect(markup).not.toContain('Mountain → Raised Arms')
   expect(markup.indexOf('Sarvam Vision')).toBeLessThan(markup.indexOf('Guided flows'))
   expect(markup).toContain('Scan a comfort note')
   expect(markup).toContain('Try a sample')
-  expect(markup).toContain('23 Indian languages')
+  expect(markup).toContain('22 Indian languages + English')
   expect(markup).not.toContain('Hindi sample')
   const supported = markup.split('class="note-languages"')[1].split('</details>')[0]
   expect(supported.match(/<bdi lang=/g)).toHaveLength(23)
   expect(supported).toContain('sat-IN')
   expect(supported).toContain('mni-IN')
-  expect(markup).toContain(voiceExample['te-IN'])
   expect(markup).toContain(voiceExample['en-IN'])
   const quick = markup.split('Quick practice')[1]
   for (const pose of poses) {
@@ -68,4 +69,37 @@ it('shows a working time question in every active coaching language without addi
     expect(localIntent(question, snapshot(s, beat(s, live), live), language))
       .toMatchObject({ kind: 'answer', text: expect.stringContaining('20') })
   }
+})
+
+it.each([
+  ['shoulder-gentle', 'seated-side-stretch', 'shoulder comfort'],
+  ['back-gentle', 'seated-side-stretch', 'back comfort'],
+  ['knee-gentle', 'seated-namaste', 'deep knee bends'],
+  ['balance-support', 'seated-namaste', 'balance holds'],
+])('starts the seated adaptation for %s in a laptop frame', (tag, first, reason) => {
+  const ids = adaptedSeatedIds(comfortMode([tag]))
+  const state = initial(ids, false, [tag])
+  expect(poses[state.ids[0]].slug).toBe(first)
+  expect(state.ids.every(id => poses[id].slug.startsWith('seated-'))).toBe(true)
+  expect(sessionFlow(state)).toBe(flows[0].name)
+  expect(state.adaptationReason).toContain(reason)
+  expect(trial).toEqual([10, 11, 12])
+})
+
+it('uses the active voice language for questions about actual adaptations', () => {
+  for (const code of Object.keys(voiceExample) as (keyof typeof voiceExample)[]) {
+    const state = initial([11], false, ['shoulder-gentle'])
+    const live = { cue: null, score: 100, guardrails: state.comfort.guardrails, framing: 'upper', language: code, steadyCue: null, cueKey: null }
+    const context = snapshot(state, beat(state, live), live)
+    expect(context.adaptationReason).toContain('lower-arm')
+    for (const seatedOnly of [true, false]) {
+      const question = adaptationQuestion(code, seatedOnly)
+      expect(question).toMatch(/\?$/)
+      if (code !== 'en-IN') expect(question).not.toMatch(/[a-z]/i)
+      // Contextual questions go to the conversational coach.
+      expect(localIntent(question, context, code)).toBeNull()
+    }
+  }
+  expect(adaptationQuestion('hi-IN', false)).toBe('आसन क्यों बदला?')
+  expect(adaptationQuestion('te-IN', false)).toBe('ఈ ఆసనం ఎందుకు మార్చారు?')
 })

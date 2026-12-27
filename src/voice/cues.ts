@@ -13,6 +13,7 @@ const keys: Record<string, string> = {
   'Straighten your back leg': 'straighten_leg',
   'Straighten your leg': 'straighten_one_leg',
   'Keep your arms at or below shoulder height': 'limit_shoulders',
+  'Open your arms gently to the sides': 'open_arms',
   'Relax your arms': 'relax_arms',
   'Reach out at shoulder height': 'shoulder_height',
   'Reach higher': 'reach_higher',
@@ -37,9 +38,14 @@ const keys: Record<string, string> = {
   'Bend your elbows to a right angle': 'bend_elbows',
   'Open your chest gently': 'open_chest',
 }
+// Visible movement limits still matter when other joints are out of view.
+export function isLimitCue(key?: string | null) {
+  return key === 'limit_shoulders' || key === 'chair_lift_chest' || !!key?.startsWith('ease_')
+}
+
 export function cueKeyFor(primaryCueKey: string | null, score: number | null) {
   const key = primaryCueKey === null ? 'aligned' : (keys[primaryCueKey] ?? '')
-  if (score === null && key !== 'show_hands' && key !== 'limit_shoulders') return 'step_into_view'
+  if (score === null && key !== 'show_hands' && !isLimitCue(key)) return 'step_into_view'
   return key
 }
 

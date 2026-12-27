@@ -30,12 +30,23 @@ export function savePreferences({ guardrails, summary, disclaimer } = empty) {
   }
 }
 
+export function removePreference(id: string) {
+  const saved = preferences.getState()
+  if (!saved.guardrails.includes(id)) return
+  const guardrails = saved.guardrails.filter(item => item !== id)
+  // The scan summary may describe the removed preference.
+  savePreferences(guardrails.length ? { ...saved, guardrails, summary: '' } : empty)
+}
+
 // Older responses have no outcome. Only accept a complete, non-empty list of
 // known restrictions. Clearing protection is always an explicit user action.
-export function preferencesFromScan({ outcome, guardrails, summary, disclaimer }: NoteScanResult) {
+export function preferencesFromScan(
+  { outcome, guardrails, summary, disclaimer }: NoteScanResult,
+  saved: readonly string[] = preferences.getState().guardrails,
+) {
   if ((outcome !== undefined && outcome !== 'restrictions') ||
       !Array.isArray(guardrails) || !guardrails.length ||
       !guardrails.every(id => typeof id === 'string' && Object.hasOwn(legacyTags, id)) ||
       typeof summary !== 'string' || typeof disclaimer !== 'string') return null
-  return { guardrails: [...new Set(guardrails)], summary, disclaimer }
+  return { guardrails: [...new Set([...saved, ...guardrails])], summary, disclaimer }
 }

@@ -41,8 +41,19 @@ const phrases = {
   stop: [
     'பயிற்சியை முடிக்கவும்', 'ಅಭ್ಯಾಸ ಮುಗಿಸಿ', 'പരിശീലനം അവസാനിപ്പിക്കൂ', 'অনুশীলন শেষ করুন',
     'सराव संपवा', 'અભ્યાસ પૂરો કરો', 'ਅਭਿਆਸ ਖਤਮ ਕਰੋ', 'ଅଭ୍ୟାସ ଶେଷ କରନ୍ତୁ',
-    'stop', 'end practice', 'end session', 'stop practice', 'stop session',
+    'பயிற்சியை நிறுத்துங்கள்', 'பயிற்சியை முடித்துவிடுங்கள்',
+    'ಅಭ್ಯಾಸ ನಿಲ್ಲಿಸಿ', 'ಅಭ್ಯಾಸವನ್ನು ನಿಲ್ಲಿಸಿ', 'ಅಭ್ಯಾಸವನ್ನು ಮುಗಿಸಿ',
+    'പരിശീലനം നിർത്തൂ', 'പരിശീലനം അവസാനിപ്പിക്കുക',
+    'অনুশীলন বন্ধ করুন', 'ব্যায়াম বন্ধ করুন',
+    'सराव थांबवा', 'सराव बंद करा', 'व्यायाम थांबवा',
+    'અભ્યાસ બંધ કરો', 'કસરત બંધ કરો',
+    'ਅਭਿਆਸ ਬੰਦ ਕਰੋ', 'ਕਸਰਤ ਬੰਦ ਕਰੋ',
+    'ଅଭ୍ୟାସ ବନ୍ଦ କରନ୍ତୁ', 'ବ୍ୟାୟାମ ବନ୍ଦ କରନ୍ତୁ',
+    'stop', 'stop it', 'end practice', 'end session', 'end workout', 'stop practice', 'stop session', 'stop workout',
+    'अभ्यास बंद कीजिए', 'अभ्यास बंद करिए', 'अभ्यास बंद करें', 'अभ्यास खत्म कीजिए', 'अभ्यास समाप्त कीजिए',
+    'सत्र बंद कीजिए', 'सत्र समाप्त कीजिए', 'abhyas band kijiye', 'abhyas band karo',
     'बंद करो', 'बंद कीजिए', 'खत्म करो', 'ख़त्म करो', 'अभ्यास बंद करो', 'अभ्यास समाप्त करें', 'सत्र समाप्त करें', 'band karo', 'khatam karo', 'khatm karo',
+    'సాధన ఆపేయండి', 'సాధన ముగించండి', 'వ్యాయామం ఆపండి', 'వ్యాయామం ఆపేయండి',
     'ఆపేయి', 'ఆపేయండి', 'ముగించండి', 'సాధన ఆపండి', 'aapey', 'aapeyandi', 'muginchandi',
   ],
   resume: [
@@ -108,7 +119,7 @@ for (const [action, aliases] of Object.entries(phrases))
   for (const alias of aliases) commands.set(normalizeSpeech(alias), action)
 
 export function localCommand(transcript: string) {
-  if (negatedCommand(transcript)) return null
+  if (/[?？؟]/u.test(transcript) || negatedCommand(transcript)) return null
   const bare = normalizeSpeech(transcript)
     .replace(/^(please |can you |could you |ok |okay |yogai |कृपया |ज़रा |जरा |प्लीज़ |प्लीज |దయచేసి |ప్లీజ్ |தயவுசெய்து |ದಯವಿಟ್ಟು |ദയവായി |দয়া করে |કૃપા કરીને |ਕਿਰਪਾ ਕਰਕੇ |ଦୟାକରି )+/, '')
     .replace(/ (please|प्लीज़|प्लीज|ప్లీజ్)$/, '')

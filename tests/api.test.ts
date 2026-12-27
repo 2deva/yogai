@@ -247,6 +247,19 @@ it('allows the REST fallback for a client expecting audio if the first stream is
     .toEqual(['bulbul:v4-flash', 'bulbul:v4-flash'])
 })
 
+it.each(['en-IN', 'hi-IN', 'te-IN', 'ta-IN', 'kn-IN', 'bn-IN', 'mr-IN', 'gu-IN', 'pa-IN', 'ml-IN', 'od-IN'])(
+  'skips a broken stream for the REST repair in %s and retains its native model',
+  async language_code => {
+    const calls = mockService({ audios: ['YWJj'] })
+    const result = await tts(request(JSON.stringify({ text: 'Breathe', language_code, mode: 'live', transport: 'rest' })))
+    const model = ['ml-IN', 'od-IN'].includes(language_code) ? 'bulbul:v4-flash' : 'bulbul:v4-pro'
+    expect(await result.json()).toMatchObject({ model, audios: ['YWJj'] })
+    expect(calls).toHaveLength(1)
+    expect(calls[0][0]).toBe('https://api.sarvam.ai/text-to-speech')
+    expect(JSON.parse(String(calls[0][1].body))).toMatchObject({ model, language_code })
+  },
+)
+
 it('retries unavailable Pro with Flash', async () => {
   const failure = () => new Response(null, { status: 400 })
   mockService(failure(), failure(), new Response('ok'))
@@ -528,4 +541,24 @@ it('blocks invented guardrails on non-medical uploads', async () => {
     tags: [],
     summary: 'No medical or injury notes were found in this upload, so no comfort adjustments were applied.',
   })
+})
+
+it.each([
+  ['en-IN', 'Stop workout', 'Stop it!'],
+  ['hi-IN', 'अभ्यास बंद कीजिए', 'अभ्यास समाप्त कीजिए'],
+  ['bn-IN', 'অনুশীলন বন্ধ করুন', 'ব্যায়াম বন্ধ করুন'],
+  ['gu-IN', 'અભ્યાસ બંધ કરો', 'કસરત બંધ કરો'],
+  ['kn-IN', 'ಅಭ್ಯಾಸ ನಿಲ್ಲಿಸಿ', 'ಅಭ್ಯಾಸವನ್ನು ಮುಗಿಸಿ'],
+  ['ml-IN', 'പരിശീലനം നിർത്തൂ', 'പരിശീലനം അവസാനിപ്പിക്കുക'],
+  ['mr-IN', 'सराव बंद करा', 'व्यायाम थांबवा'],
+  ['od-IN', 'ଅଭ୍ୟାସ ବନ୍ଦ କରନ୍ତୁ', 'ବ୍ୟାୟାମ ବନ୍ଦ କରନ୍ତୁ'],
+  ['pa-IN', 'ਅਭਿਆਸ ਬੰਦ ਕਰੋ', 'ਕਸਰਤ ਬੰਦ ਕਰੋ'],
+  ['ta-IN', 'பயிற்சியை நிறுத்துங்கள்', 'பயிற்சியை முடித்துவிடுங்கள்'],
+  ['te-IN', 'సాధన ముగించండి', 'వ్యాయామం ఆపండి'],
+])('authorizes whole stop requests in %s and rejects questions and action mismatches', async (code, first, second) => {
+  expect(await suggestedAction(first, 'stop', code)).toBe('stop')
+  expect(await suggestedAction(second, 'stop', code)).toBe('stop')
+  expect(await suggestedAction(first + '?', 'stop', code)).toBe('none')
+  expect(await suggestedAction(first, 'skip', code)).toBe('none')
+  expect(await suggestedAction(first + ' ' + second, 'stop', code)).toBe('none')
 })

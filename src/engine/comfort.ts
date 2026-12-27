@@ -32,7 +32,10 @@ export function comfortMode(input: readonly string[] | ComfortMode): ComfortMode
   }
 }
 
-export function modifiesArms(slug: Slug, mode: ComfortMode) {
+export function modifiesArms(slug: Slug, mode: ComfortMode, easier = false) {
+  // A requested seated modification lasts only for this side. It must not
+  // change the saved plan or the demonstration queued for the next entry.
+  if (easier && slug.startsWith('seated-')) return true
   return mode.shoulders && slug !== 'mountain' && slug !== 'tree' && slug !== 'seated-namaste'
 }
 
@@ -40,24 +43,37 @@ export function swapLabel({ from, to }: Swap) {
   return [from, to].map(slug => poses.find(p => p.slug === slug)!.name).join(' → ')
 }
 
+export function adaptedSeatedIds(mode: ComfortMode) {
+  const [breath, stretch, opener] = flows[0].ids
+  return mode.shoulders || mode.back ? [stretch, opener, breath] : flows[0].ids
+}
+
 export function recommendedFlow(
-  previous: string | undefined, guardrails: readonly string[], metrics?: PoseMetrics,
+  previous: string | undefined, guardrails: readonly string[], metrics?: PoseMetrics, completed = 0,
 ) {
   const mode = comfortMode(guardrails)
   const [desk, beginner] = flows
   if (mode.balance || mode.knees || mode.back) return desk
-  if (metrics) {
-    // A strong average can hide an exercise the student couldn't hold.
-    // Ignore fleeting observations and progress only after stable holds.
-    const measured = Object.values(metrics).filter(p => p.practiceMs >= 5000 && p.samples > 0)
-    if (!measured.length || measured.some(p => p.points / p.samples < 75 || p.alignedMs < p.practiceMs / 3))
-      return desk
-    if (previous !== desk.name && measured.some(p => p.upperSamples === p.samples)) return beginner
-    if (previous !== beginner.name || mode.shoulders) return beginner
+  const routine = [desk, beginner].find(flow => flow.name === previous)
+  // Legacy recaps and previews have no verified coverage. Skipping a pose
+  // or repeating a favourite cannot unlock the next routine.
+  if (!routine || !metrics || completed < routine.ids.length) return desk
+  const target = new Map<Slug, number>()
+  for (const id of routine.ids) {
+    const pose = poses[id]
+    const slug = mode.swaps.find(swap => swap.from === pose.slug)?.to ?? pose.slug
+    const duration = pose.holdSeconds * (pose.activeScreenSide ? 2 : 1) * 1000
+    target.set(slug, (target.get(slug) ?? 0) + duration)
   }
-  // Older recaps and previews have no pose-by-pose measurements.
-  if (previous === desk.name) return beginner
-  if (previous === beginner.name && !mode.shoulders)
-    return flows.find(flow => flow.name === 'Strength & Mobility')!
-  return desk
+  let repeat = false
+  for (const [slug, ms] of target) {
+    const p = metrics[slug]
+    if (!p?.samples || p.practiceMs < ms - 1 || p.points / p.samples < 75 ||
+        p.alignedMs < p.practiceMs / 2) return desk
+    if ((p.correctionsFixed ?? 0) >= 2) repeat = true
+  }
+  if (repeat) return routine
+  if (routine === desk || mode.shoulders || Object.values(metrics).some(p => p.upperSamples > 0))
+    return beginner
+  return flows.find(flow => flow.name === 'Strength & Mobility')!
 }

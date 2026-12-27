@@ -1,20 +1,40 @@
 import { useStore } from 'zustand'
+import { X } from 'lucide-react'
 import { preferences } from './engine/guardrails'
-const effects: Record<string, string> = {
-  'shoulder-gentle': 'Arms at or below shoulder height',
-  'balance-support': 'No balance holds',
-  'knee-gentle': 'Shallower knee bends',
-  'back-gentle': 'Gentler torso bends',
-}
+import type { legacyTags } from './engine/noteTypes'
 
-export function Badges({ explain = false }: { explain?: boolean }) {
-  return useStore(preferences).guardrails.map((k) => (
-    <small className="comfort" key={k}>
-      {explain ? effects[k] ?? k : k === 'shoulder-gentle'
-        ? 'Adapted for shoulder comfort'
-        : k === 'balance-support' ? 'No balance holds'
-        : k === 'knee-gentle' ? 'Gentle knees'
-        : k === 'back-gentle' ? 'Gentle back' : k}
-    </small>
-  ))
+const protections = {
+  'shoulder-gentle': {
+    label: 'Adapted for shoulder comfort', effect: 'Arms at or below shoulder height', remove: 'Remove shoulder protection',
+  },
+  'balance-support': {
+    label: 'No balance holds', effect: 'No balance holds', remove: 'Remove balance support',
+  },
+  'knee-gentle': {
+    label: 'Gentle knees', effect: 'Shallower knee bends', remove: 'Remove knee protection',
+  },
+  'back-gentle': {
+    label: 'Gentle back', effect: 'Gentler torso bends', remove: 'Remove back protection',
+  },
+} satisfies Record<keyof typeof legacyTags, { label: string; effect: string; remove: string }>
+
+export function Badges({ explain = false, remove, disabled }: {
+  explain?: boolean
+  remove?: (id: string) => void
+  disabled?: boolean
+}) {
+  return useStore(preferences).guardrails.map(id => {
+    const copy = protections[id as keyof typeof protections]
+    const label = copy?.remove ?? 'Remove ' + id
+    return (
+      <small className="comfort" key={id}>
+        {(explain ? copy?.effect : copy?.label) ?? id}
+        {remove && (
+          <button type="button" disabled={disabled} onClick={() => remove(id)} aria-label={label} title={label}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        )}
+      </small>
+    )
+  })
 }

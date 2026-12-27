@@ -172,16 +172,11 @@ h1 {
 .start-row .primary:hover {
   background: #9d3916;
 }
-.start-row strong,
-.start-row small {
+.access-note {
   display: block;
   line-height: 1.5;
-}
-.start-row strong {
-  font-size: 14px;
-  font-weight: 600;
-}
-.start-row small {
+  margin-top: 8px;
+  font-size: 13px;
   color: #6f635b;
 }
 h2 {
@@ -874,10 +869,7 @@ header:has(+ main .studio) nav {
     font-size: 14px;
     padding: 0 18px;
   }
-  .start-row strong {
-    font-size: 13px;
-  }
-  .start-row small {
+  .access-note {
     font-size: 12px;
   }
   .voice-example {
@@ -1077,6 +1069,21 @@ header:has(+ main .studio) nav {
   font-size: 12px;
   text-transform: none;
   letter-spacing: normal;
+}
+.health .comfort {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 2px 1px 10px;
+}
+.comfort button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+.comfort button:hover {
+  background: #d1deca;
 }
 
 /* ===== Practice stage layout (laptop + mobile) ===== */

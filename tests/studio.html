@@ -82,7 +82,7 @@
     const app = frame.contentWindow
     app.history.back()
     await until(() => find('.hero') && !app.location.hash, 'Back did not return to Home')
-    if (find('header select') || find('.start-row').textContent.trim() !== 'Start live practice')
+    if (find('header select') || find('.start-row .primary').textContent.trim() !== 'Try seated coaching')
       throw Error('Unexpected language selector or pose subtitle on Home')
     const cards = [...frame.contentDocument.querySelectorAll('.flow')]
     const labels = ['2 min', '2 min', '3 min', '3 min', '2 min', '5 min']

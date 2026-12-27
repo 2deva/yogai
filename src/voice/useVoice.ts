@@ -48,7 +48,6 @@ export function useVoice(
   const [message, setMessage] = useState('')
   const [guideUnavailable, setGuideUnavailable] = useState(false)
   const [guidanceText, setGuidanceText] = useState<string>()
-  const [dialogue, setDialogue] = useState(false)
   const turns = useRef<Turn[]>([])
   const latest = useRef({ language, live, micOn })
   latest.current = { language, live, micOn }
@@ -63,7 +62,6 @@ export function useVoice(
 
   function clearDialogue() {
     clearTimeout(audio.dialogueTimer)
-    setDialogue(false)
     setReply(undefined)
     setTranscript('')
   }
@@ -186,7 +184,6 @@ export function useVoice(
       },
       reply: (answer, transcript) => {
         answered = true
-        setDialogue(true)
         setReply(answer)
         if (transcript) remember(transcript, answer)
       },
@@ -277,8 +274,10 @@ export function useVoice(
     runCommand(action)
   }
   return {
-    listening: live.enabled && micOn && state === 'Listening' && !!audio.mic?.vad?.listening && player.canListen(),
-    state, micOn, reply, transcript, dialogue, guidanceText, talk, interrupt, unlock, enableMic, manual,
+    listening: live.enabled && micOn && state === 'Listening' && !!audio.mic?.vad?.listening &&
+      audio.context?.state === 'running' && !player.inTurn && player.canListen() &&
+      !!audio.mic.stream?.getAudioTracks().some(track => track.enabled && !track.muted && track.readyState === 'live'),
+    state, micOn, reply, transcript, guidanceText, talk, interrupt, unlock, enableMic, manual,
     message: message || (guideUnavailable ? 'Spoken guidance unavailable' : ''),
   }
 }
