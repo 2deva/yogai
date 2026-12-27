@@ -2,6 +2,7 @@ import type { Language } from '../catalog'
 import type { NoteScanResult } from '../engine/noteTypes'
 import { coachLanguage } from '../engine/coachLanguage'
 import type { SessionClockContext } from '../engine/coaching'
+import { remarkSpeech, type Remark } from '../engine/remark'
 import type { practiceSummary } from '../practiceHistory'
 export type Reply = {
   language_code: Language
@@ -79,7 +80,7 @@ const contextFields = [
   'alignmentScore', 'topIssue', 'framing', 'partial', 'paused', 'easier', 'guardrails', 'adaptationReason',
   'lastInstruction', 'recentForm', 'correctionsFixed', 'flow', 'sessionScope', 'sessionAlignment', 'recentSessions',
 ] as const satisfies readonly (keyof CoachSession)[]
-function coachContext(s: CoachSession) {
+function coachContext(s: Partial<CoachSession>) {
   return Object.fromEntries(contextFields.map(key => [key, s[key]]))
 }
 export const coach = (
@@ -100,6 +101,21 @@ export const coach = (
     },
     signal,
   )
+
+// Proactive guidance needs only the current practice, never conversation
+// history or prior sessions. Expose text alone, with no control channel.
+export async function coachRemark(
+  remark: Remark, language_code: Language, session: SessionClockContext, signal: AbortSignal,
+) {
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(3500)])
+  const reply = await post<Partial<Reply>>(
+    'coach', { mode: 'remark', remark, language_code, session: coachContext(session) },
+    {}, deadline, true,
+  )
+  if (reply.offline || reply.language_code !== language_code || reply.action !== 'none') return
+  return remarkSpeech(reply.speech_text, language_code)
+}
+
 export type SpeechMode = 'live' | 'guided' | 'cue'
 export const tts = (
   text: string, language_code: Language, mode: SpeechMode, signal?: AbortSignal, background = false, restOnly = false,

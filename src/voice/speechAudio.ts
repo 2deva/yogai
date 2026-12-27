@@ -74,7 +74,7 @@ export async function playReply(
 // signal, including when a background request is promoted to a spoken line.
 const decoded = new Map<string, AudioBuffer>()
 const pending = new Map<string, { signal?: AbortSignal; request: Promise<AudioBuffer> }>()
-export function cachedBuffer(key: string, signal: AbortSignal | undefined, load: () => Promise<AudioBuffer>) {
+export function cachedBuffer(key: string, signal: AbortSignal | undefined, load: () => Promise<AudioBuffer>, retain = true) {
   if (signal?.aborted) return Promise.reject(signal.reason)
   const cached = decoded.get(key)
   if (cached) return Promise.resolve(cached)
@@ -82,7 +82,7 @@ export function cachedBuffer(key: string, signal: AbortSignal | undefined, load:
   if (previous && previous.signal === signal) return previous.request
   const request = load().then(buffer => {
     signal?.throwIfAborted()
-    decoded.set(key, buffer)
+    if (retain) decoded.set(key, buffer)
     return buffer
   }).finally(() => {
     if (pending.get(key)?.request === request) pending.delete(key)
@@ -100,9 +100,12 @@ export function decodedSpeech(language: Language, text: string) {
 
 export function cachedSpeech(
   context: AudioContext, language: Language, text: string, signal?: AbortSignal, background = false,
-  mode: 'guided' | 'cue' = 'guided',
+  mode: SpeechMode = 'guided',
 ) {
+  // A personalized remark lives in its pose entry only. Don't accumulate
+  // unique lines in the shared, reusable script cache across sessions.
   return cachedBuffer(speechKey(language, text, mode), signal, async () =>
     (await speech(context, language, text, mode, signal, background)).complete(),
+    mode !== 'live',
   )
 }

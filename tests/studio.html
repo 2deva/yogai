@@ -64,6 +64,66 @@
     })
   }
 
+  // Reuse the rendered controls, instructor and calibration camera in a detached
+  // copy of the practice screen. No camera permission or pose detection needed.
+  function checkLayouts(slot) {
+    const original = find('main')
+    const copy = original.cloneNode(true)
+    const initial = [frame.width, frame.height]
+    const sizes = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [390, 844]]
+    const rect = selector => find(selector).getBoundingClientRect()
+    function resize(width, height) {
+      frame.width = width
+      frame.height = height
+      frame.getBoundingClientRect() // Apply the iframe size before reading its layout.
+    }
+    original.replaceWith(copy)
+    try {
+      for (const [w, h] of sizes) {
+        resize(w, h)
+        if (!fits() || !previewFits()) throw Error('Preview overflow at ' + w + '×' + h)
+      }
+      find('.stage').classList.remove('preview')
+      find('.placeholder').replaceWith(slot)
+      find('.camera > .camstatus').remove()
+      find('.camframe').hidden = false
+      slot.append(find('.metrics'))
+      find('.metrics progress').insertAdjacentHTML('beforebegin',
+        '<div class="alignment"><strong>100%</strong><small>Upper-body alignment</small></div>')
+      const cue = find('.coach-line')
+      cue.textContent = 'Breathe gently.'
+      for (const [w, h] of sizes) {
+        resize(w, h)
+        for (const ratio of w > h ? [4/3, 16/9] : [9/16, 3/4]) {
+          find('.camera').style.setProperty('--cam-ar', ratio)
+          const camera = rect('.camera'), guide = rect('.guide'), stage = rect('.stage')
+          const metrics = rect('.metrics')
+          const label = w + '×' + h + ' at ratio ' + ratio
+          if (!fits() || !camera.width || Math.abs(camera.width / camera.height - ratio) > .001 ||
+            camera.top < stage.top - 1 || camera.bottom > stage.bottom + 1 ||
+            Math.abs(guide.width - guide.height) > 1)
+            throw Error('Cropped camera, guide or controls at ' + label)
+          if (w < h) {
+            if (metrics.bottom > camera.top) throw Error('Portrait timer covers camera at ' + label)
+            continue
+          }
+          if (camera.right > guide.left || camera.width < .68 * (guide.right - camera.left) ||
+            (camera.height < stage.height - 1 && guide.right - camera.left < stage.width - 1) ||
+            metrics.left < camera.left || metrics.right > camera.right ||
+            metrics.top < camera.top || metrics.bottom > camera.bottom)
+            throw Error('Camera, instructor or overlay misplaced at ' + label)
+          cue.innerHTML = 'Breathe gently.<br>Relax your shoulders.'
+          if (Math.abs(rect('.camera').height - camera.height) > 1 || !fits())
+            throw Error('A two-line cue moved the camera at ' + label)
+          cue.textContent = 'Breathe gently.'
+        }
+      }
+    } finally {
+      copy.replaceWith(original)
+      resize(...initial)
+    }
+  }
+
   async function check(width, height) {
     frame.width = width
     frame.height = height
@@ -104,8 +164,10 @@
     const camera = find('.cal .camera').getBoundingClientRect()
     if (camera.width < width * 0.6 || camera.height < height * 0.6)
       throw Error('The camera should dominate calibration')
+    const slot = find('.cal .camera-slot').cloneNode(true)
     find('.cal .primary').click()
     await until(() => find('.placeholder') && fits(), 'Preview did not resume')
+    if (width > height) checkLayouts(slot)
     const app = frame.contentWindow
     app.history.back()
     await until(() => find('.hero') && !app.location.hash, 'Back did not return to Home')

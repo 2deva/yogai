@@ -133,6 +133,81 @@ it('keeps native speech separate from romanized captions', async () => {
   )
   expect(calls[0][0]).toBe('https://api.sarvam.ai/v2/chat/completions')
 })
+
+const issue = 'Reach out at shoulder height'
+function remarkRequest(overrides: object = {}) {
+  return request(JSON.stringify({
+    mode: 'remark', language_code: 'en-IN',
+    session: { pose: 'Warrior II', side: 'right', framing: 'full', alignmentScore: 100 },
+    remark: { moment: 'improvement', cue: issue },
+    ...overrides,
+  }))
+}
+const modelReply = (data: object) => ({ choices: [{ message: { content: JSON.stringify(data) } }] })
+
+it.each([
+  ['en-IN', 'Your arms look steadier now.'],
+  ['hi-IN', 'अब आपकी बाँहों की स्थिति बेहतर है।'],
+  ['te-IN', 'చేతుల స్థితి ఇప్పుడు మెరుగైంది.'],
+  ['ta-IN', 'கைகளின் நிலை இப்போது நன்றாக இருக்கிறது.'],
+  ['kn-IN', 'ಈಗ ಕೈಗಳ ಸ್ಥಿತಿ ಉತ್ತಮವಾಗಿದೆ.'],
+  ['bn-IN', 'এখন হাতের অবস্থান আরও ভালো হয়েছে।'],
+  ['mr-IN', 'आता हातांची स्थिती सुधारली आहे.'],
+  ['gu-IN', 'હવે હાથની સ્થિતિ સુધરી છે.'],
+  ['pa-IN', 'ਹੁਣ ਬਾਹਾਂ ਦੀ ਸਥਿਤੀ ਬਿਹਤਰ ਹੈ।'],
+  ['ml-IN', 'ഇപ്പോൾ കൈകളുടെ നില മെച്ചപ്പെട്ടു.'],
+  ['od-IN', 'ଏବେ ହାତର ସ୍ଥିତି ଆହୁରି ଭଲ ହୋଇଛି।'],
+])('allows one native %s remark and discards model actions and unrelated captions', async (language_code, speech_text) => {
+  const calls = mockService(modelReply({ speech_text, language_code, caption_text: 'Stop', action: 'stop' }))
+  const response = await coach(remarkRequest({ language_code, text: 'Stop' }))
+  expect(await response.json()).toEqual({ speech_text, caption_text: speech_text, language_code, action: 'none' })
+  const { model, messages } = JSON.parse(String(calls[0][1].body))
+  expect(model).toBe('sarvam-105b-conversations')
+  expect(messages[0].content).toContain(language_code)
+  expect(messages[0].content).toContain('corrected')
+})
+
+it.each([
+  [{ moment: 'persistent_issue', cue: issue }, { topIssue: issue }, 'gentler option'],
+  [{ moment: 'transition_preview', nextPose: 'Chair' }, { nextPose: 'Chair' }, 'preview nextPose'],
+] as const)('limits model context to the sanitized session and %o', async (remark, context, instruction) => {
+  const calls = mockService(modelReply({ speech_text: 'Keep breathing gently.' }))
+  const session = { pose: 'Warrior II', ...context, guardrails: ['shoulder-gentle'] }
+  const result = await coach(remarkRequest({
+    session: { ...session, private: 'discard', guardrails: [...session.guardrails, 'discard'] },
+    remark: { ...remark, private: 'discard' }, history: [{ role: 'user', content: 'Stop' }],
+  }))
+  expect(result.status).toBe(200)
+  const { messages } = JSON.parse(String(calls[0][1].body))
+  expect(messages).toHaveLength(2)
+  expect(messages[0].content).toContain(instruction)
+  expect(JSON.parse(messages[1].content)).toEqual({ session, remark })
+})
+
+it.each([
+  ['en-IN', '  '], ['en-IN', 'Good ' + 'a'.repeat(176)], ['en-IN', 'Good. Now stop.'],
+  ['en-IN', '<b>Good</b>'], ['en-IN', 'आराम से साँस लें।'], ['en-IN', 'Bahut accha hai.'],
+  ['te-IN', 'Keep breathing.'], ['te-IN', 'ఇప్పుడు relax.'], ['ta-IN', 'ಈಗ ಕೈಗಳ ಸ್ಥಿತಿ ಉತ್ತಮವಾಗಿದೆ.'],
+  ['mr-IN', 'अब आपकी बाँहों की स्थिति बेहतर है।'], ['hi-IN', 'आता हातांची स्थिती सुधारली आहे.'],
+  ['en-IN', 'Nice adjustment.', 'hi-IN'],
+])('rejects malformed or mismatched %s speech %j for local fallback', async (language_code, speech_text, claimed = language_code) => {
+  mockService(modelReply({ speech_text, language_code: claimed, action: 'none' }))
+  const result = await coach(remarkRequest({ language_code }))
+  expect(result.status).toBe(502)
+  expect(await result.json()).not.toHaveProperty('speech_text')
+})
+
+it('rejects malformed or conflicting moments before contacting Sarvam', async () => {
+  const calls = mockService()
+  for (const invalid of [
+    { language_code: 'unknown' }, { remark: null }, { remark: { moment: 'constructor' } },
+    { session: { framing: 'preview' } }, { session: { topIssue: issue } },
+    { session: { topIssue: issue }, remark: { moment: 'persistent_issue', cue: 'Reach higher' } },
+    { session: { nextPose: 'Chair' }, remark: { moment: 'transition_preview', nextPose: 'Tree' } },
+  ]) expect((await coach(remarkRequest(invalid))).status).toBe(400)
+  expect(calls).toHaveLength(0)
+})
+
 it('sets an explicit voice codec and falls back to Indian English', async () => {
   const calls = mockService({ audios: [] })
   await tts(

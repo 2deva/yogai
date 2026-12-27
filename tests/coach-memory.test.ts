@@ -154,19 +154,20 @@ it('keeps the latest question and validated evidence separate from untrusted fie
 })
 
 it.each(Object.keys(languages).filter(code => code !== 'unknown'))(
-  'applies calm pace to planned %s guidance only, retaining one speaker through REST fallback', async language_code => {
+  'keeps %s delivery settings and speaker consistent through REST fallback', async language_code => {
     vi.stubEnv('SARVAM_API_KEY', 'test-only')
     const send = vi.fn(async (url: string, _init: RequestInit) =>
       url.endsWith('/stream') ? new Response(null, { status: 503 }) : Response.json({ audios: ['YQ=='] }))
     vi.stubGlobal('fetch', send)
     for (const mode of ['guided', 'live', 'cue']) {
       const res = await tts(new Request('https://localhost/api/tts', {
-        method: 'POST', body: JSON.stringify({ language_code, mode, text: 'Test', pace: 1.9 }),
+        method: 'POST', body: JSON.stringify({ language_code, mode, text: 'Test', pace: 1.9, temperature: 1 }),
       }))
       expect(res.status).toBe(200)
     }
     const calls = send.mock.calls.map(([, init]) => JSON.parse(String(init.body)))
     expect(calls.map(c => c.pace)).toEqual([0.9, 0.9, undefined, undefined, undefined, undefined])
+    expect(calls.map(c => c.temperature)).toEqual([0.45, 0.45, 0.65, 0.65, 0.5, 0.5])
     expect(new Set(calls.map(c => c.speaker)).size).toBe(1)
   },
 )

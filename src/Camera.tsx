@@ -9,25 +9,13 @@ import {
   type Point,
 } from './engine/poseEvaluator'
 import { guideTracker, type Guide } from './engine/angleGuide'
+import { failingEdges, skeletonEdges } from './engine/skeleton'
 import { canPractice, gestureDetector, session, tick } from './engine/sessionMachine'
 import { seatedLeanTracker } from './engine/seatedLean'
 import { projectCover } from './engine/mirrorMath'
 import { poses } from './catalog'
 import { releaseOnExit } from './practiceHistory'
-const edges = [
-  [11, 12],
-  [11, 13],
-  [13, 15],
-  [12, 14],
-  [14, 16],
-  [11, 23],
-  [12, 24],
-  [23, 24],
-  [23, 25],
-  [25, 27],
-  [24, 26],
-  [26, 28],
-]
+
 // Draw over the skeleton in CSS pixels. The shared parent mirrors both layers.
 function drawGuide(ctx: CanvasRenderingContext2D, targets: Guide[], w: number, h: number) {
   const stroke = Math.max(4, Math.min(w, h) * 0.011)
@@ -144,8 +132,7 @@ export function Camera(props: {
   latest.current = props
   const [status, setStatus] = useState('Connecting camera…'),
     [error, setError] = useState(false)
-  // Desktop uses the stream aspect. Portrait layouts share one cover crop
-  // between the video, skeleton and guidance.
+  // Keep the video and tracking canvas at the capture aspect, including after rotation.
   const [aspect, setAspect] = useState<number>()
   useEffect(() => {
     let dead = false,
@@ -297,23 +284,22 @@ export function Camera(props: {
           session.setState(current => tick(current, now, result.score, result.partial, result.primaryCueKey))
         }
         ctx.clearRect(0, 0, W, H)
-        ctx.lineWidth = 3
-        for (const [i, j] of edges) {
+        const size = Math.min(W, H)
+        const dot = Math.max(5, size * 0.0095)
+        const off = failingEdges(frame.checks, result.side)
+        ctx.lineWidth = Math.max(4.5, size * 0.0085)
+        ctx.lineCap = 'round'
+        for (const edge of skeletonEdges) {
+          const [i, j] = edge
           if (!visible(raw[i]) || !visible(raw[j])) continue
-          ctx.strokeStyle = cal
-            ? 'white'
-            : result.jointFeedback.some(
-                  (r) => r.ok === false && r.ids.includes(j),
-                )
-              ? '#fb8153'
-              : '#98dbac'
+          ctx.strokeStyle = cal ? 'white' : off.has(edge) ? '#fb8153' : '#98dbac'
           ctx.beginPath()
           ctx.moveTo(points[i].x, points[i].y)
           ctx.lineTo(points[j].x, points[j].y)
           ctx.stroke()
           ctx.fillStyle = ctx.strokeStyle
           ctx.beginPath()
-          ctx.arc(points[j].x, points[j].y, 4, 0, Math.PI * 2)
+          ctx.arc(points[j].x, points[j].y, dot, 0, Math.PI * 2)
           ctx.fill()
         }
         const active = !cal && canPractice(session.getState())

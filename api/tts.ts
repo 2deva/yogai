@@ -63,9 +63,11 @@ export default endpoint({ audios: [] }, async (req) => {
       language_code: code,
       model,
       speaker: speakers[code],
-      // Slow the planned guidance only. Keep quick corrections, safety
-      // warnings and live answers at the voice's natural speed.
-      ...(input.mode === 'guided' && { pace: 0.9 }),
+      // Keep guided speech steady and let live replies vary a little more.
+      // Cues and live replies still use the speaker's natural pace.
+      ...(input.mode === 'guided' && { pace: 0.9, temperature: 0.45 }),
+      ...(input.mode === 'live' && { temperature: 0.65 }),
+      ...(input.mode === 'cue' && { temperature: 0.5 }),
       enable_preprocessing: true,
       output_audio_codec: 'mp3',
     }

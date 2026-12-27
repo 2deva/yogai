@@ -1,5 +1,4 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { createStore } from 'zustand/vanilla'
 import manifest from '../public/audio/cues/manifest.json'
 import { poses, type Language } from '../src/catalog'
 import { beat, freshDrift, guidedLines, trackDrift } from '../src/engine/coaching'
@@ -10,14 +9,14 @@ import { poseName } from '../src/engine/guidedLines'
 import {
   activeLine, blockClock, boundaryLine, control, fitsHold, pulse,
 } from '../src/engine/conductor'
-import { initial, remainingMs, tick, tickPreview, type SessionState } from '../src/engine/sessionMachine'
-import { cueKeyFor, cueText } from '../src/voice/cues'
+import { initial, remainingMs, tick, tickPreview } from '../src/engine/sessionMachine'
+import { cueText } from '../src/voice/cues'
 import { cachedSpeech, decodedSpeech } from '../src/voice/speechAudio'
 import { guidanceLanguage } from '../src/voice/useVoice'
 import { ringBowl } from '../src/voice/bowl'
-import { Reinforcement, type RuleFeedback } from '../src/engine/reinforcement'
-import { Playback } from '../src/voice/playback'
-import { connectGuide, guideCaption, voicePresentation } from '../src/voice/sessionGuide'
+import { Reinforcement } from '../src/engine/reinforcement'
+import { guideCaption, voicePresentation } from '../src/voice/sessionGuide'
+import { studio } from './guideFixture'
 import { practicing } from './sessionFixture'
 import { fixture } from './poseFixtures'
 
@@ -28,73 +27,6 @@ afterEach(() => {
 
 const clear = { cue: null, score: 100, steadyCue: null, cueKey: null }
 const mediaLabel = (cue: { text: string; url?: string }) => cue.url ?? cue.text
-
-// Drive the same Zustand subscription and audio adapter used by the UI.
-// Sources only end when the test explicitly signals onended, independently
-// of the hold clock. Their buffers remember which text/MP3 was requested.
-function studio(state: SessionState, language: Language = 'en-IN') {
-  vi.useFakeTimers()
-  const store = createStore(() => state)
-  const player = new Playback()
-  const options = { enabled: true, micOn: false, framed: true, steady: true, language, issue: null as string | null, rules: undefined as RuleFeedback[] | undefined }
-  const fetcher = vi.fn(async (url: string, init: RequestInit) => {
-    if (url !== '/api/tts') return new Response(url)
-    return Response.json({ audios: [Buffer.from(JSON.parse(String(init.body)).text).toString('base64')] })
-  })
-  vi.stubGlobal('fetch', fetcher)
-  const heard: string[] = []
-  let active = 0
-  let end!: () => void
-  const context = {
-    state: 'running',
-    decodeAudioData: async (data: ArrayBuffer) => {
-      const label = new TextDecoder().decode(data)
-      // Round up the longest bundled shoulder instruction (Telugu).
-      return { label, duration: label.endsWith('/limit_shoulders.mp3') ? 5.3 : 4 }
-    },
-    createBufferSource() {
-      const source = {
-        buffer: { label: '' },
-        onended: null as (() => void) | null,
-        connect() {},
-        start() {
-          heard.push(source.buffer.label)
-          expect(++active).toBe(1)
-          end = () => { source.stop(); source.onended?.() }
-        },
-        stop() { expect(--active).toBe(0) },
-      }
-      return source
-    },
-  } as unknown as AudioContext
-  const view = () => ({
-    enabled: options.enabled, micOn: options.micOn, context, language: options.language, guardrails: [], rules: options.rules,
-    steadyCue: options.steady ? options.issue : null,
-    beat: beat(store.getState(), {
-      cue: options.issue, steadyCue: options.steady ? options.issue : null,
-      cueKey: options.issue ? cueKeyFor(options.issue, 60) : null,
-      score: options.framed ? options.issue ? 60 : 100 : null,
-      language: options.language, demo: state.simulated,
-    }),
-  })
-  const guide = connectGuide(store, player, {
-    view, started: vi.fn(), ended: vi.fn(), unavailable: vi.fn(),
-  })
-  const step = async (ms = 0) => {
-    vi.advanceTimersByTime(ms)
-    guide.step()
-    await vi.advanceTimersByTimeAsync(0)
-    expect(active).toBe(player.activeAudioCount)
-  }
-  const command = (action: string) => {
-    guide.interrupt()
-    store.setState(s => control(s, action, performance.now()))
-  }
-  return {
-    store, state: store.getState, guide, player, context, step, command, options,
-    end: () => end(), heard, fetcher, view,
-  }
-}
 
 it.each([false, true])('waits two seconds after stage readiness and for actual intro end (preview=%s)', async simulated => {
   const h = studio(initial([0], simulated))

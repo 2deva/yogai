@@ -166,11 +166,20 @@ function Practice({
     demo,
     framing,
   })
-  const guide: Guide = {
+  const guide = {
     beat: currentBeat, guardrails, language: code === 'unknown' ? 'en-IN' : code,
     steadyCue: s.formDrift.steady,
     rules: feedback?.score == null ? undefined : feedback.jointFeedback,
-  }
+    // Spoken questions and proactive remarks share one live snapshot.
+    snapshot: spoken => snapshot(session.getState(), currentBeat, {
+      cue: feedbackRef.current?.primaryCueKey ?? null,
+      score: feedbackRef.current?.score ?? null,
+      guardrails: session.getState().comfort.guardrails,
+      framing: demo ? 'preview' : framingRef.current,
+      partial: feedbackRef.current?.partial,
+      language: spoken,
+    }),
+  } satisfies Guide
   const voice = useVoice(
     language,
     {
@@ -178,14 +187,6 @@ function Practice({
       exit,
       enabled: !cal,
       onDetectedLanguage: setDetected,
-      snapshot: spoken => snapshot(session.getState(), currentBeat, {
-        cue: feedbackRef.current?.primaryCueKey ?? null,
-        score: feedbackRef.current?.score ?? null,
-        guardrails: session.getState().comfort.guardrails,
-        framing: demo ? 'preview' : framingRef.current,
-        partial: feedbackRef.current?.partial,
-        language: spoken,
-      }),
     },
     context,
     microphone,
@@ -220,6 +221,21 @@ function Practice({
   const running = canPractice(s) && (demo || s.last !== null)
   const timerLabel = running ? copy.hold
     : s.paused || s.inTurn || s.lifecycle.phase === 'active' ? copy.paused : caption.pill
+  const metrics = !cal && (
+    <div className="metrics" data-running={running}>
+      <div role="timer">
+        <strong>{Math.ceil(remaining / 1000)}s</strong>
+        <small lang={guide.language}>{timerLabel}</small>
+      </div>
+      {!demo && (
+        <div className="alignment">
+          <strong>{feedback?.score == null ? '–' : feedback.score + '%'}</strong>
+          <small>{alignmentLabel(!!feedback?.partial)}</small>
+        </div>
+      )}
+      <progress aria-hidden="true" value={remaining} max={targetMs(s)} />
+    </div>
+  )
   const framingLabel = demo
     ? ''
     : framing === 'full'
@@ -299,33 +315,36 @@ function Practice({
             </div>
           </div>
         ) : (
-          <Camera
-            exit={exit}
-            camera={camera}
-            calibrate={cal}
-            ready={() => {
-              if (s.simulated)
-                session.setState({
-                  ...initial(s.requestedIds, false, guardrails),
-                  index: s.index,
-                  side: s.side,
-                  paused: s.paused,
-                })
-              setCal(false)
-            }}
-            bypass={bypass}
-            barge={() => voice.interrupt(true)}
-            feedback={setFeedback}
-            framing={setFraming}
-            pill={
-              framingLabel ? (
-                <div className={'framing-pill ' + framing} aria-live="polite">
-                  <i />
-                  {framingLabel}
-                </div>
-              ) : null
-            }
-          />
+          <div className="camera-slot">
+            <Camera
+              exit={exit}
+              camera={camera}
+              calibrate={cal}
+              ready={() => {
+                if (s.simulated)
+                  session.setState({
+                    ...initial(s.requestedIds, false, guardrails),
+                    index: s.index,
+                    side: s.side,
+                    paused: s.paused,
+                  })
+                setCal(false)
+              }}
+              bypass={bypass}
+              barge={() => voice.interrupt(true)}
+              feedback={setFeedback}
+              framing={setFraming}
+              pill={
+                framingLabel ? (
+                  <div className={'framing-pill ' + framing} aria-live="polite">
+                    <i />
+                    {framingLabel}
+                  </div>
+                ) : null
+              }
+            />
+            {metrics}
+          </div>
         )}
         {!cal && (
           <div className={'guide-slot' + (expanded ? ' expanded' : '')}
@@ -356,21 +375,7 @@ function Practice({
             </div>
           </div>
         )}
-        {!cal && (
-          <div className="metrics" data-running={running}>
-            <div role="timer">
-              <strong>{Math.ceil(remaining / 1000)}s</strong>
-              <small lang={guide.language}>{timerLabel}</small>
-            </div>
-            {!demo && (
-              <div className="alignment">
-                <strong>{feedback?.score == null ? '–' : feedback.score + '%'}</strong>
-                <small>{alignmentLabel(!!feedback?.partial)}</small>
-              </div>
-            )}
-            <progress aria-hidden="true" value={remaining} max={targetMs(s)} />
-          </div>
-        )}
+        {demo && metrics}
       </div>
       {cal ? (
         <div className="controls">

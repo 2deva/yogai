@@ -54,6 +54,11 @@ export class Reinforcement {
     return fix && this.lastFrame - fix.at >= RECOVERY_MS && now - this.lastFrame <= MAX_FRAME_GAP_MS
   }
 
+  // Audio may warm during confirmation. Only ready() can authorize praise.
+  get recoveringCue() {
+    return this.resolved?.cue
+  }
+
   // A single movement can fix several checks. Count its stable recovery
   // once, independently of speech availability and affirmation cooldowns.
   takeRecovery(now: number) {

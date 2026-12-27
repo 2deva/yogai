@@ -1077,6 +1077,9 @@ header:has(+ main .studio) nav {
   grid-area: heading;
   width: var(--rail);
 }
+.camera-slot {
+  display: contents;
+}
 .camera {
   grid-area: camera;
   width: min(calc(100cqh * var(--cam-ar)), var(--available));
@@ -1412,6 +1415,120 @@ header:has(+ main .studio) nav {
   }
 }
 
+@media (min-width: 1001px) and (min-height: 581px) {
+  body:has(.studio) {
+    --nav-height: 52px;
+  }
+  header:has(+ main .studio) nav,
+  main:has(.studio) {
+    width: min(100% - 28px, 1880px);
+  }
+  .studio {
+    gap: 6px;
+    padding-top: 8px;
+  }
+  .studio:not(.cal) .stage:not(.preview) {
+    --gap: clamp(14px, 1.25vw, 24px);
+    --rail: clamp(232px, min(23.5cqw, 55cqh), 460px);
+    grid-template:
+      'camera heading' auto
+      'camera guide' minmax(0, 1fr) / auto auto;
+  }
+  .stage:not(.preview) .pose-heading {
+    align-self: end;
+    padding-top: clamp(8px, 3cqh, 36px);
+  }
+  .stage:not(.preview) .guide-slot {
+    align-self: stretch;
+    align-items: start;
+  }
+  /* The slot hugs the actual capture. Only its video and canvas are mirrored. */
+  .camera-slot {
+    grid-area: camera;
+    display: block;
+    position: relative;
+  }
+  .camera-slot .metrics {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 6.2em;
+    max-width: calc(100% - 28px);
+    min-width: 0;
+    padding: 9px 12px 12px;
+    font-size: clamp(46px, min(4.6vw, 10cqh), 80px);
+    color: #fffaf2;
+    background: #21160eda;
+    box-shadow: 0 2px 12px #20171026;
+    pointer-events: none;
+  }
+  .camera-slot .metrics strong {
+    font-size: inherit;
+  }
+  .camera-slot .metrics small {
+    font-size: clamp(13px, 1vw, 16px);
+    color: #fff5e7;
+  }
+  .camera-slot [role='timer'] small {
+    white-space: normal;
+  }
+  .camera-slot .alignment {
+    color: #b7edc7;
+    border-color: #fff5e747;
+  }
+  .camera-slot progress {
+    accent-color: #98dbac;
+    color-scheme: dark;
+  }
+  .camera-slot .metrics[data-running='false'] progress {
+    accent-color: #e0bb94;
+  }
+  .caption {
+    --cue-size: clamp(24px, 2vw, 32px);
+    width: min(100%, 1560px);
+    margin-top: 0;
+    padding: 5px 18px;
+    gap: 18px;
+  }
+  .voicebar .orb {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-items: start;
+    gap: 0 14px;
+  }
+  .orb-core {
+    grid-row: 1 / 3;
+    width: 44px;
+    height: 44px;
+  }
+  .voice-text {
+    min-height: calc(2 * 1.32 * var(--cue-size));
+  }
+  .voice-text .coach-line {
+    font-size: var(--cue-size);
+  }
+  /* Allow the longer Tamil transitions to fit the same two-line space. */
+  .voice-bar--guided .coach-line:lang(ta) {
+    font-size: clamp(22px, 1.75vw, 28px);
+  }
+  .voice-bar--guided .voice-text {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 14px;
+    align-content: safe center;
+  }
+  .studio .voicebar .phase-pill {
+    align-self: center;
+  }
+  .voice-text .voice-example {
+    grid-column: 2;
+  }
+  .controls button:not(.pill) {
+    min-height: 38px;
+    padding: 5px 12px;
+  }
+}
+
 @media (max-height: 660px) and (orientation: landscape) {
   .studio h1 {
     font-size: 25px;
@@ -1492,12 +1609,15 @@ header:has(+ main .studio) nav {
     margin-top: 3px;
   }
   .camera,
-  .cal .camera,
+  .cal .camera {
+    width: auto;
+    height: min(100%, 100cqw / var(--cam-ar));
+    border-radius: 18px;
+  }
   .preview .guide-slot {
     width: 100%;
     height: 100%;
     border-radius: 18px;
-    aspect-ratio: auto;
   }
   .framing-pill {
     top: 10px;
