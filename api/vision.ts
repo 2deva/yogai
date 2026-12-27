@@ -21,8 +21,9 @@ const extractionPrompt = [
   '- "shoulder-gentle": shoulder pain, shoulder injury, or advice to avoid raising arms overhead',
   '- "back-gentle": back, waist, spine, or neck pain/injury, or advice to avoid deep bends or twists',
   '- "balance-support": balance issues, dizziness, vertigo, fall risk, or advice to use support',
-  'Check each finding against its own source clause. Only include affirmative findings or actual movement limits. Exclude symptoms or restrictions the document denies, including negation suffixes and transliterations. A prohibition on movement is a restriction. Clearance for normal practice is not.',
-  'Use outcome "restrictions" only for clear restrictions. Use "none" only if the note clearly establishes there are no restrictions. If it is incomplete, unclear or inconclusive use "uncertain".',
+  'Evaluate each clause independently. Any stated current pain, discomfort, injury, dizziness, or movement prohibition for a body region is a clear restriction (outcome "restrictions") even without explicit exercise advice. Denying pain or restrictions in one body region never cancels affirmative pain or a limit stated for another body region in the same sentence or note.',
+  'Exclude symptoms or restrictions the document denies, including negation suffixes and transliterations. Clearance for normal practice is not a restriction.',
+  'Use outcome "restrictions" whenever at least one affirmative symptom or movement limit applies. Use "none" only when the note denies all symptoms/restrictions or clears normal practice with no remaining affirmative pain or limit. Use "uncertain" only if the note is incomplete, unreadable, or inconclusive.',
   `Use a language_code from ${documentCodes.join(', ')} if identifiable. Otherwise omit it. Never diagnose or include personal details.`,
   'Write "summary" as one short plain sentence strictly in the original language and script of the document. Follow the dominant language of mixed notes and keep Latin transliterations in Latin script. Never put a guardrail ID in "summary".',
   'Return ONLY valid JSON: {"language_code":"<code>","is_medical_note":true,"outcome":"restrictions","guardrails":["<allowed-id>"],"summary":"<short plain comfort summary in the document language>"}',
@@ -157,7 +158,7 @@ async function extract(note: string, hint: unknown, signal: AbortSignal) {
     const prompt = attempt === 0 ? extractionPrompt : extractionPrompt +
       ` Correct the previous malformed response. Use ${source.script} script for the summary. Check every field and use only the allowed IDs.`
     try {
-      const result = await chat(prompt, { note }, signal)
+      const result = await chat(prompt, { note }, signal, [], false, 0)
       const proposed = proposal(result)
       const checked = validate(note, source, result, proposed)
       if ((first?.known && first.ids.join() !== proposed.ids.join()) ||

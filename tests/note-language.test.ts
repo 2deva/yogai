@@ -178,6 +178,14 @@ it.each([
   ['घुटने में कोई दर्द नहीं। कंधे से ऊपर हाथ न उठाएँ।', 'shoulder-gentle'],
   ['முழங்கால் வலி இல்லை. தோள் வலி.', 'shoulder-gentle'],
   ['మోకాలి నొప్పి లేదు. భుజం నొప్పి.', 'shoulder-gentle'],
+  ['ಮೊಣಕಾಲು ನೋವು ಇಲ್ಲ ಮತ್ತು ಭುಜದ ನೋವು ಇದೆ.', 'shoulder-gentle'],
+  ['হাঁটুতে ব্যথা নেই এবং কাঁধে ব্যথা আছে।', 'shoulder-gentle'],
+  ['ઘૂંટણમાં દુખાવો નથી પણ ખભામાં દુખાવો છે.', 'shoulder-gentle'],
+  ['ਗੋਡੇ ਵਿੱਚ ਦਰਦ ਨਹੀਂ ਪਰ ਮੋਢੇ ਵਿੱਚ ਦਰਦ ਹੈ।', 'shoulder-gentle'],
+  ['ଆଣ୍ଠୁରେ ଯନ୍ତ୍ରଣା ନାହିଁ କିନ୍ତୁ କାନ୍ଧରେ ଯନ୍ତ୍ରଣା ଅଛି।', 'shoulder-gentle'],
+  ['گھٹنے میں درد نہیں مگر کندھے میں درد ہے۔', 'shoulder-gentle'],
+  ['No knee pain, but shoulder pain.', 'shoulder-gentle'],
+  ['Cleared for knees and shoulder pain.', 'shoulder-gentle'],
 ])('keeps only the supported restriction in "%s"', (note, id) => {
   expect(extractComfortResult(note, {
     is_medical_note: true, outcome: 'restrictions', guardrails: ['knee-gentle', 'shoulder-gentle'], summary: note,

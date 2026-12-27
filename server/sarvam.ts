@@ -88,12 +88,13 @@ export async function chat(
   signal?: AbortSignal,
   history: Turn[] = [],
   plainTextFallback = false,
+  temperature = 0.2,
 ) {
   const result = await sarvam(
     '/v2/chat/completions',
     {
       model: 'sarvam-105b-conversations',
-      temperature: 0.2,
+      temperature,
       max_tokens: 300,
       messages: [
         { role: 'system', content: system },

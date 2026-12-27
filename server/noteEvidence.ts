@@ -45,7 +45,7 @@ function denies(clause: string) {
   return absence.some(pattern => pattern.test(clause)) && (condition.test(clause) || !movement.test(clause))
 }
 
-const boundary = /[.,;!?\n।॥،؛۔꯫᱾]|\b(?:but|however|although|though)\b|\s(?:लेकिन|परंतु|मगर|मात्र|पण|किंतु|কিন্তু|কিন্ত|ஆனால்|కానీ|ಆದರೆ|പക്ഷേ|لیکن)\s/
+const boundary = /[.,;!?\n।॥،؛۔꯫᱾]|\b(?:but|however|although|though)\b|\s(?:लेकिन|परंतु|मगर|मात्र|पण|किंतु|কিন্তু|কিন্ত|પણ|ਪਰ|କିନ୍ତୁ|ஆனால்|కానీ|ಆದರೆ|പക്ഷേ|لیکن|مگر)\s/
 const conjunction = /\s+(?:and|और|आणि|आनी|आनि|ते|आ|औरि|र|च|এবং|আর|আৰু|અને|ಮತ್ತು|കൂടാതെ|ഒപ്പം|ଏବଂ|ਅਤੇ|மற்றும்|మరియు|اور|۽|تہٕ|ꯑꯃꯁꯨꯡ|ᱟᱨ)\s+/
 
 function* clauses(text: string) {
@@ -55,7 +55,7 @@ function* clauses(text: string) {
     // but separate completed findings with their own predicates.
     let clause = ''
     for (const part of sentence.split(conjunction)) {
-      if (condition.test(clause) || identifier.test(clause) || movement.test(clause)) {
+      if (condition.test(clause) || identifier.test(clause) || movement.test(clause) || clearance.test(clause) || absence.some(pattern => pattern.test(clause))) {
         yield clause
         clause = ''
       }
