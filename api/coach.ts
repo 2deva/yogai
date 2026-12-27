@@ -6,7 +6,7 @@ import {
 } from '../server/sarvam.js'
 import { flows, languages, poses, type Language } from '../src/catalog.js'
 import { localCommand } from '../src/engine/commands.js'
-import { readFileSync } from 'node:fs'
+import cueManifestJson from '../public/audio/cues/manifest.json'
 import { cueKeyFor, isFormCue } from '../src/engine/formCues.js'
 import { poseName } from '../src/engine/guidedLines.js'
 import { legacyTags } from '../src/engine/noteTypes.js'
@@ -15,10 +15,7 @@ import { feedbackLines } from '../src/engine/scripts/feedback.js'
 import { postureCues } from '../src/voice/postureCues.js'
 
 type CueManifest = Record<string, Record<string, { text?: string }>>
-let cueManifest: CueManifest = {}
-try {
-  cueManifest = JSON.parse(readFileSync(new URL('../public/audio/cues/manifest.json', import.meta.url), 'utf8'))
-} catch { /* Fallback to postureCues and English cue text. */ }
+const cueManifest = cueManifestJson as CueManifest
 
 function localizedCueText(cue: string, code: Exclude<Language, 'unknown'>): string {
   const key = cueKeyFor(cue, 50)
