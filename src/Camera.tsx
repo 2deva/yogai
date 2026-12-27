@@ -119,6 +119,7 @@ export function Camera(props: {
   exit: AbortSignal
   camera?: Promise<MediaStream | null>
   calibrate: boolean
+  spokenCue?: string | null
   ready: () => void
   barge: () => void
   feedback: (r: ReturnType<typeof evaluatePoseFrame>['result'] | undefined) => void
@@ -304,7 +305,13 @@ export function Camera(props: {
         }
         const active = !cal && canPractice(session.getState())
         const entry = [s.lifecycle.entry, s.easier, ...s.comfort.guardrails].join('/')
-        const targets = guide(active ? frame : undefined, points, W, H, now, entry)
+        // A playing line can outlast the steady cue in the session. If the
+        // student fixes it mid-sentence, wait to point out the next issue.
+        const { spokenCue } = latest.current
+        const matchesSpeech = !spokenCue || !result.primaryCueKey ||
+          frame.checks.some(r => r.ok === false && r.cue === spokenCue)
+        const targets = guide(active && matchesSpeech ? frame : undefined, points, W, H, now, entry,
+          spokenCue ?? s.formDrift.steady)
         if (targets.length) drawGuide(ctx, targets, W, H)
       }, visibleFrame)
       // From here the track cleanup owns and closes the model.

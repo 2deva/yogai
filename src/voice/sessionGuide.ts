@@ -146,7 +146,7 @@ export function voicePresentation(
 type View = Guide & { enabled: boolean; context?: AudioContext; micOn?: boolean }
 type Callbacks = {
   view: () => View
-  started: (text: string) => void
+  started: (text: string, correction?: string | null) => void
   ended: () => void
   unavailable: (failed: boolean) => void
 }
@@ -455,7 +455,7 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
       const started = await player.play(ticket, context, buffer, text, completed => {
         if (closed) return
         if (!boundary || warningId) lastCueEnd = performance.now()
-        if (completed && correction) deliveredCue = correction
+        if (completed && correction && !warningId) deliveredCue = correction
         if (warningId) {
           const warning = warnings.get(warningId)
           if (completed && warning?.status === 'playing') warning.status = 'completed'
@@ -480,7 +480,9 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
       if (id === 'affirmation') praise.spoken(performance.now())
       if (id === 'offer') nextOfferAt = performance.now() + 45000
       if (id === 'offer' || id === 'upcoming') spoken.add('breath')
-      callbacks.started(text)
+      // Keep the evaluator's cue with the localized line until playback ends.
+      // A different check may become primary while this clip is still audible.
+      callbacks.started(text, correction)
     }
     try {
       if (line.buffer) await output(line.buffer, line.text)
@@ -549,7 +551,7 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
     else if (id === 'upcoming') line = { text: midpointPreview(s, view)! }
     else if (id === 'breath') line = { text: guidedLines(poses[s.ids[s.index]].slug, language, guardrails, s.side, s.easier).breath }
     else line = { text: beat.text, clip: id.startsWith('frame_') || id === 'modification' ? undefined : id }
-    const correction = !boundary && beat.speak === 'correction' && id === beat.cueKey && !isLimitCue(id)
+    const correction = !boundary && beat.speak === 'correction' && id === beat.cueKey
       ? view.steadyCue : undefined
     void speak(ticket, view.context, language, id, line, correction)
   }

@@ -63,8 +63,11 @@ export function studio(state: SessionState, language: Language = 'en-IN') {
       }),
     }
   }
+  let spokenCue: string | null | undefined
   const guide = connectGuide(store, player, {
-    view, started: vi.fn(), ended: vi.fn(), unavailable: vi.fn(),
+    view, unavailable: vi.fn(),
+    started: (_, cue) => { spokenCue = cue },
+    ended: () => { spokenCue = undefined },
   })
   const step = async (ms = 0) => {
     vi.advanceTimersByTime(ms)
@@ -78,6 +81,7 @@ export function studio(state: SessionState, language: Language = 'en-IN') {
   }
   return {
     store, state: store.getState, guide, player, context, step, command, options,
+    get spokenCue() { return spokenCue },
     end: () => end(), heard, fetcher, view,
   }
 }

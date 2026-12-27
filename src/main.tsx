@@ -320,6 +320,7 @@ function Practice({
               exit={exit}
               camera={camera}
               calibrate={cal}
+              spokenCue={voice.spokenCue}
               ready={() => {
                 if (s.simulated)
                   session.setState({
@@ -343,38 +344,10 @@ function Practice({
                 ) : null
               }
             />
-            {!cal && (
-              <div className={'guide-slot' + (expanded ? ' expanded' : '')}
-                data-side={pose.activeScreenSide ? s.side : undefined}>
-                <div className="guide">
-                  <InstructorVideo
-                    pose={pose}
-                    comfort={s.comfort}
-                    easier={s.easier}
-                    language={guide.language}
-                    nextPose={s.ids.slice(s.index + 1).map(id => poses[id]).find(next => next.slug !== pose.slug)}
-                    reuseClip={hasNextSide(s) || s.ids[s.index + 1] === s.ids[s.index]}
-                    entry={s.lifecycle.entry}
-                    side={s.side}
-                    phase={s.lifecycle.phase}
-                    focusHold={!!s.formDrift.steady && currentBeat.phase !== 'enter'}
-                    paused={s.paused || s.inTurn || (s.lifecycle.phase === 'active' && s.last === null)}
-                    lineUntil={s.lifecycle.playingUntil !== null
-                      ? s.lifecycle.playingUntil - AUDIO_END_GRACE_MS : undefined}
-                  />
-                  <button className="resize-guide" onClick={() => setExpanded(!expanded)}
-                    aria-label={expanded ? 'Shrink instructor' : 'Enlarge instructor'}
-                    aria-expanded={expanded}>
-                    {expanded ? <Minimize2 /> : <Maximize2 />}
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         )}
-        {demo && !cal && (
-          <div className="guide-slot"
-            data-side={pose.activeScreenSide ? s.side : undefined}>
+        {!cal && (
+          <div className={'guide-slot' + (expanded ? ' expanded' : '')}>
             <div className="guide">
               <InstructorVideo
                 pose={pose}
@@ -386,11 +359,18 @@ function Practice({
                 entry={s.lifecycle.entry}
                 side={s.side}
                 phase={s.lifecycle.phase}
-                focusHold={false}
-                paused={s.paused || s.inTurn}
+                focusHold={!demo && !!s.formDrift.steady && currentBeat.phase !== 'enter'}
+                paused={s.paused || s.inTurn || (!demo && s.lifecycle.phase === 'active' && s.last === null)}
                 lineUntil={s.lifecycle.playingUntil !== null
                   ? s.lifecycle.playingUntil - AUDIO_END_GRACE_MS : undefined}
               />
+              {!demo && (
+                <button className="resize-guide" onClick={() => setExpanded(!expanded)}
+                  aria-label={expanded ? 'Shrink instructor' : 'Enlarge instructor'}
+                  aria-expanded={expanded}>
+                  {expanded ? <Minimize2 /> : <Maximize2 />}
+                </button>
+              )}
             </div>
           </div>
         )}

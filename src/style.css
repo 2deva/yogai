@@ -1517,7 +1517,27 @@ header:has(+ main .studio) nav {
   }
 }
 
-/* Portrait practice uses an inset. Expanding it never resizes the tracking canvas. */
+/* Long translated labels can wrap within their column on small screens. */
+@media (max-width: 1000px) and (orientation: portrait), (max-width: 560px),
+       (orientation: landscape) and (max-height: 580px) {
+  .stage:not(.preview) .metrics {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .stage:not(.preview) .metrics [role='timer'] small {
+    white-space: normal;
+  }
+  .studio .swap-note {
+    margin-top: 0;
+    white-space: nowrap;
+    overflow-x: auto;
+  }
+  .controls {
+    flex-wrap: nowrap;
+  }
+}
+
+/* Give the instructor and the camera separate rows, even on short phones. */
 @media (max-width: 1000px) and (orientation: portrait), (max-width: 560px) {
   body:has(.studio) {
     --nav-height: 48px;
@@ -1535,11 +1555,13 @@ header:has(+ main .studio) nav {
     text-wrap: balance;
   }
   .stage {
+    position: relative;
     grid-template:
-      'heading metrics' auto
-      'camera camera' minmax(0, 1fr) / minmax(0, 1fr) auto;
-    gap: 6px;
-    min-height: 240px;
+      'guide  heading' auto
+      'guide  metrics' auto
+      'camera camera' minmax(0, 1fr) / clamp(88px, 31vw, 168px) minmax(0, 1fr);
+    gap: 6px clamp(8px, 2.6vw, 18px);
+    min-height: 0;
   }
   .stage.preview {
     grid-template:
@@ -1551,6 +1573,7 @@ header:has(+ main .studio) nav {
     justify-self: start;
     text-align: left;
     padding-left: 4px;
+    min-width: 0;
     width: auto;
   }
   .eyebrow {
@@ -1569,15 +1592,17 @@ header:has(+ main .studio) nav {
     display: none;
   }
   .metrics {
-    width: clamp(140px, 42vw, 224px);
-    background: none;
-    padding: 0;
+    width: 100%;
+    padding: 5px 6px;
+    border-radius: 14px;
   }
   .preview .metrics {
     width: clamp(92px, 26vw, 140px);
+    background: none;
+    padding: 0;
   }
   .metrics strong {
-    font-size: clamp(28px, 9vw, 44px);
+    font-size: clamp(28px, 7.6vw, 44px);
   }
   .metrics small {
     font-size: 11px;
@@ -1587,31 +1612,22 @@ header:has(+ main .studio) nav {
     height: 5px;
     margin-top: 3px;
   }
-  .studio:not(.cal) .stage:not(.preview) .camera-slot {
+  /* Size against the exact remaining row, independent of heading, captions
+     and controls. The camera keeps the capture aspect for every feed. */
+  .camera-slot {
     grid-area: camera;
-    display: block;
-    position: relative;
-    width: fit-content;
-    height: fit-content;
-    max-width: 100%;
-    max-height: 100%;
+    place-self: stretch;
+    container-type: size;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
-  .studio:not(.cal) .stage:not(.preview) .camera {
-    width: auto;
-    height: min(100cqw / var(--cam-ar), 78cqh);
-    max-width: 100cqw;
-    aspect-ratio: var(--cam-ar);
+  .camera {
+    width: min(100cqw, 100cqh * var(--cam-ar));
     border-radius: 18px;
   }
-  .cal .camera {
-    width: auto;
-    height: min(100%, 100cqw / var(--cam-ar));
-    border-radius: 18px;
-  }
-  .preview .guide-slot {
+  .stage .guide-slot {
     width: 100%;
-    height: 100%;
-    border-radius: 18px;
   }
   .framing-pill {
     top: 10px;
@@ -1624,34 +1640,17 @@ header:has(+ main .studio) nav {
     bottom: 10px;
     font-size: 14px;
   }
-  .stage:not(.preview) .guide-slot {
+  /* The heading and metrics still size the strip while the instructor is open. */
+  .guide-slot.expanded {
+    grid-area: auto;
     position: absolute;
-    right: 9px;
-    bottom: 9px;
-    width: min(32%, 144px);
-    height: auto;
-    aspect-ratio: 1;
-    margin: 0;
-    z-index: 2;
-  }
-  /* Leave the active leg and the camera recovery button unobstructed. */
-  .stage:not(.preview) .guide-slot[data-side='RIGHT'] {
-    left: 9px;
-    right: auto;
-  }
-  .stage:has(.camera > .camstatus) .guide-slot {
-    display: none;
-  }
-  .stage:not(.preview) .guide-slot.expanded {
-    inset: 9px;
-    width: auto;
-    height: auto;
-    aspect-ratio: auto;
+    inset: 0;
+    z-index: 5;
+    background: #faf6f0ed;
+    border-radius: 18px;
   }
   .stage:not(.preview) .guide {
-    border: 2px solid #fffaf4;
     border-radius: 16px;
-    box-shadow: 0 3px 16px #1f140c4a;
   }
   .resize-guide {
     display: flex;
@@ -1721,7 +1720,8 @@ header:has(+ main .studio) nav {
     letter-spacing: .025em;
   }
   .caption {
-    padding: 7px 9px;
+    margin-top: 0;
+    padding: 6px 9px;
     gap: 9px;
     border-radius: 16px;
   }
@@ -1739,9 +1739,9 @@ header:has(+ main .studio) nav {
   .space-hint {
     display: none;
   }
-  .voice-text {
-    min-height: 97px;
-    max-height: max(114px, 16dvh);
+  .voicebar .voice-text {
+    min-height: clamp(76px, 10dvh, 100px);
+    max-height: clamp(100px, 14dvh, 140px);
   }
   .voice-text .coach-line {
     font-size: clamp(20px, 5.7vw, 26px);
@@ -1784,9 +1784,6 @@ header:has(+ main .studio) nav {
     padding: 2px;
     font-size: 12px;
   }
-  .stage.preview + .caption .voice-text {
-    min-height: 78px;
-  }
 }
 
 /* Use a separate column when the heading and timer leave too little room for the queue. */
@@ -1821,9 +1818,9 @@ header:has(+ main .studio) nav {
   }
   .stage {
     --rail: clamp(162px, 25cqw, 264px);
-    --inset: min(23cqw, 100cqh);
+    --guide-size: min(23cqw, 100cqh);
     --gap: 10px;
-    min-height: 176px;
+    min-height: 0;
     row-gap: 4px;
   }
   .studio:not(.cal) .stage:not(.preview) {
@@ -1833,14 +1830,14 @@ header:has(+ main .studio) nav {
     align-content: center;
   }
   .studio:not(.cal) .camera {
-    width: min(calc(100cqh * var(--cam-ar)), calc(var(--available) - var(--inset) - var(--gap)));
+    width: min(100cqh * var(--cam-ar), var(--available) - var(--guide-size) - var(--gap));
   }
   .stage:not(.preview) .guide-slot {
-    width: var(--inset);
-    height: var(--inset);
+    width: var(--guide-size);
+    height: var(--guide-size);
   }
   .studio h1 {
-    font-size: 22px;
+    font-size: clamp(16px, 12cqh, 22px);
   }
   .eyebrow {
     font-size: 10px;
@@ -1856,13 +1853,26 @@ header:has(+ main .studio) nav {
     border-radius: 12px;
   }
   .metrics strong {
-    font-size: 34px;
+    font-size: clamp(24px, 18cqh, 34px);
   }
   .metrics small {
     font-size: 11px;
   }
   .metrics progress {
     margin-top: 4px;
+  }
+  @container (height < 175px) {
+    .pose-heading p span,
+    .pose-heading .eyebrow small {
+      display: none;
+    }
+    .pose-heading b {
+      margin-left: 0;
+    }
+    .metrics progress {
+      height: 4px;
+      margin-top: 2px;
+    }
   }
   .comfort-modification {
     font-size: 12px;

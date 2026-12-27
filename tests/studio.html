@@ -28,6 +28,18 @@
       root.scrollWidth === root.clientWidth &&
       find('.controls').getBoundingClientRect().bottom <= root.clientHeight
   }
+  const rect = selector => find(selector).getBoundingClientRect()
+  function inside(box, outer) {
+    return box.width > 0 && box.height > 0 && box.left >= outer.left - 1 &&
+      box.right <= outer.right + 1 && box.top >= outer.top - 1 && box.bottom <= outer.bottom + 1
+  }
+  const sameBox = (a, b) => inside(a, b) && inside(b, a)
+  function mediaFills(selector, box) {
+    const media = [...frame.contentDocument.querySelectorAll(selector)]
+    return media.length > 0 && media.every(video =>
+      frame.contentWindow.getComputedStyle(video).objectFit === 'cover' &&
+      sameBox(video.getBoundingClientRect(), box))
+  }
   function hasGuidance(code) {
     const cue = find('.voicebar .coach-line.is-cue')
     const phase = find('.voicebar .phase-pill')
@@ -46,8 +58,10 @@
   }
 
   function previewFits() {
-    const panel = find('.placeholder').getBoundingClientRect()
-    const guide = find('.guide').getBoundingClientRect()
+    const panel = rect('.placeholder')
+    const guide = rect('.guide')
+    if (!inside(guide, rect('.stage')) || Math.abs(guide.width - guide.height) > 1 ||
+      !mediaFills('.guide video', guide)) return false
     const label = find('[role="timer"] small')
     const timer = label.getBoundingClientRect()
     const progress = find('.metrics progress').getBoundingClientRect()
@@ -56,11 +70,16 @@
       label.scrollWidth > label.clientWidth + 1 || progress.top < timer.bottom) return false
     if (panel.left < guide.right && guide.left < panel.right &&
       panel.top < guide.bottom && guide.top < panel.bottom) return false
+    // On a shallow landscape screen the queue may scroll inside its own card.
+    const card = find('.placeholder-card')
+    const scrollable = frame.contentWindow.matchMedia('(orientation: landscape) and (max-height: 580px)').matches &&
+      frame.contentWindow.getComputedStyle(card).overflowY === 'auto'
+    const bottom = panel.bottom + (scrollable ? card.scrollHeight - card.clientHeight : 0)
     return ['.placeholder-card > strong', '.placeholder-card > span', '.placeholder button',
       '.preview-queue li:first-child', '.preview-queue li:nth-child(2)'].every(selector => {
       const item = find(selector)?.getBoundingClientRect()
       return item?.width && item.height && item.left >= panel.left && item.right <= panel.right &&
-        item.top >= panel.top && item.bottom <= panel.bottom
+        item.top >= panel.top && item.bottom <= bottom + 1
     })
   }
 
@@ -70,8 +89,10 @@
     const original = find('main')
     const copy = original.cloneNode(true)
     const initial = [frame.width, frame.height]
-    const sizes = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [390, 844]]
-    const rect = selector => find(selector).getBoundingClientRect()
+    const sizes = [
+      [1280, 720], [1366, 768], [1440, 900], [1920, 1080],
+      [360, 640], [390, 844], [430, 932], [640, 360], [844, 390], [932, 430],
+    ]
     function resize(width, height) {
       frame.width = width
       frame.height = height
@@ -87,31 +108,53 @@
       find('.placeholder').replaceWith(slot)
       find('.camera > .camstatus').remove()
       find('.camframe').hidden = false
-      slot.append(find('.metrics'))
+      find('.eyebrow').textContent = 'Live practice · Pose 1 of 3'
       find('.metrics progress').insertAdjacentHTML('beforebegin',
         '<div class="alignment"><strong>100%</strong><small>Upper-body alignment</small></div>')
       const cue = find('.coach-line')
       cue.textContent = 'Breathe gently.'
       for (const [w, h] of sizes) {
         resize(w, h)
-        for (const ratio of w > h ? [4/3, 16/9] : [9/16, 3/4]) {
+        for (const ratio of w > h ? [4/3, 16/9] : [9/16, 3/4, 1, 4/3]) {
           find('.camera').style.setProperty('--cam-ar', ratio)
           const camera = rect('.camera'), guide = rect('.guide'), stage = rect('.stage')
-          const metrics = rect('.metrics')
+          const heading = rect('.pose-heading'), metrics = rect('.metrics')
           const label = w + '×' + h + ' at ratio ' + ratio
-          if (!fits() || !camera.width || Math.abs(camera.width / camera.height - ratio) > .001 ||
-            camera.top < stage.top - 1 || camera.bottom > stage.bottom + 1 ||
-            Math.abs(guide.width - guide.height) > 1)
+          if (!fits() || ![camera, guide, heading, metrics].every(box => inside(box, stage)) ||
+            Math.abs(camera.width / camera.height - ratio) > .001 ||
+            Math.abs(guide.width - guide.height) > 1 ||
+            !mediaFills('.camvideo', camera) || !mediaFills('.guide video', guide))
             throw Error('Cropped camera, guide or controls at ' + label)
           if (w < h) {
-            if (metrics.bottom > camera.top) throw Error('Portrait timer covers camera at ' + label)
+            const instructor = find('.guide-slot')
+            const stripBottom = Math.max(rect('.guide-slot').bottom, heading.bottom, metrics.bottom)
+            if (stripBottom > camera.top || guide.right > Math.min(heading.left, metrics.left) ||
+              heading.bottom > metrics.top)
+              throw Error('Portrait instructor, heading or timer overlaps at ' + label)
+            const rowGap = parseFloat(frame.contentWindow.getComputedStyle(find('.stage')).rowGap)
+            const availableHeight = stage.bottom - stripBottom - rowGap
+            if (camera.height < Math.min(stage.width / ratio, availableHeight) - 1)
+              throw Error('Portrait camera leaves unused space at ' + label)
+            instructor.classList.add('expanded')
+            const expanded = rect('.guide')
+            if (!inside(expanded, stage) || expanded.width <= guide.width ||
+              Math.abs(expanded.width - expanded.height) > 1 || !mediaFills('.guide video', expanded))
+              throw Error('Expanded guide does not fit the stage at ' + label)
+            instructor.classList.remove('expanded')
+            if (!sameBox(rect('.guide'), guide) || !sameBox(rect('.camera'), camera))
+              throw Error('Collapsed guide changed the practice layout at ' + label)
             continue
           }
-          if (camera.right > guide.left || camera.width < .68 * (guide.right - camera.left) ||
-            (camera.height < stage.height - 1 && guide.right - camera.left < stage.width - 1) ||
-            metrics.left < camera.left || metrics.right > camera.right ||
-            metrics.top < camera.top || metrics.bottom > camera.bottom)
-            throw Error('Camera, instructor or overlay misplaced at ' + label)
+          if (camera.right > Math.min(guide.left, heading.left, metrics.left) || heading.bottom > metrics.top)
+            throw Error('Camera or metrics overlap at ' + label)
+          if (h <= 580) {
+            if (guide.right > Math.min(heading.left, metrics.left))
+              throw Error('Landscape instructor overlaps the right rail at ' + label)
+            continue
+          }
+          if (heading.bottom > guide.top || guide.bottom > metrics.top ||
+            (camera.height < stage.height - 1 && metrics.right - camera.left < stage.width - 1))
+            throw Error('Desktop camera or right rail misplaced at ' + label)
           cue.innerHTML = 'Breathe gently.<br>Relax your shoulders.'
           if (Math.abs(rect('.camera').height - camera.height) > 1 || !fits())
             throw Error('A two-line cue moved the camera at ' + label)

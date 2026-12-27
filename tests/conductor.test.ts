@@ -369,6 +369,28 @@ it('runs a complete Telugu preview with one release, one intro and one breath pe
   })
 })
 
+it.each([
+  'Straighten your back leg',
+  'Straighten your front knee slightly',
+])('keeps the original cue while the localized clip for "%s" finishes', async cue => {
+  const s = practicing([3])
+  s.last = 0
+  s.practice.RIGHT = 6000
+  const h = studio(s, 'hi-IN')
+  h.options.issue = cue
+  await h.step()
+  expect(h.player.playing).toBe(true)
+  expect(h.spokenCue).toBe(cue)
+  h.options.issue = 'Reach out at shoulder height'
+  h.options.steady = false
+  h.guide.sync()
+  expect(h.view().steadyCue).toBeNull()
+  expect(h.spokenCue).toBe(cue)
+  h.end()
+  expect(h.spokenCue).toBeUndefined()
+  h.guide.close()
+})
+
 it('aborts a pending bend as soon as knee priority reverses, before the next clock tick', async () => {
   const s = practicing([4])
   s.last = 0

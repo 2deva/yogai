@@ -47,7 +47,7 @@ export function useVoice(
   const [transcript, setTranscript] = useState('')
   const [message, setMessage] = useState('')
   const [guideUnavailable, setGuideUnavailable] = useState(false)
-  const [guidanceText, setGuidanceText] = useState<string>()
+  const [guidance, setGuidance] = useState<{ text: string; correction?: string | null }>()
   const turns = useRef<Turn[]>([])
   const lastGuidance = useRef<{ entry: number; simulated: boolean; text: string }>(undefined)
   const latest = useRef({ language, live, micOn })
@@ -118,15 +118,15 @@ export function useVoice(
   useLayoutEffect(() => {
     audio.guide = connectGuide(session, player, {
       view: () => ({ ...latest.current.live, context: audio.context, micOn: latest.current.micOn }),
-      started: text => {
+      started: (text, correction) => {
         const { lifecycle, simulated } = session.getState()
         lastGuidance.current = { entry: lifecycle.entry, simulated, text }
-        setGuidanceText(text)
+        setGuidance({ text, correction })
         clearDialogue()
         pauseMic()
       },
       ended: () => {
-        setGuidanceText(undefined)
+        setGuidance(undefined)
         resumeAfterPlayback()
       },
       unavailable: setGuideUnavailable,
@@ -301,7 +301,8 @@ export function useVoice(
     listening: live.enabled && micOn && state === 'Listening' && !!audio.mic?.vad?.listening &&
       audio.context?.state === 'running' && !player.inTurn && player.canListen() &&
       !!audio.mic.stream?.getAudioTracks().some(track => track.enabled && !track.muted && track.readyState === 'live'),
-    state, micOn, reply, transcript, guidanceText, talk, interrupt, unlock, enableMic, manual,
+    state, micOn, reply, transcript, guidanceText: guidance?.text, spokenCue: guidance?.correction,
+    talk, interrupt, unlock, enableMic, manual,
     message: message || (guideUnavailable ? 'Spoken guidance unavailable' : ''),
   }
 }

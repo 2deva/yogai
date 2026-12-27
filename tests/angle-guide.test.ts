@@ -47,6 +47,22 @@ it('keeps scoring and correction priority independent of guide metadata', () => 
 })
 
 describe('joint targets in the unmirrored camera plane', () => {
+  it.each(poses)('$slug guides only joints named by the selected failed checks', ({ slug }) => {
+    // A fully visible but incorrect pose lets each failure take a turn as
+    // the spoken cue, including those normally masked by higher priorities.
+    const pose = fixture(slug === 'mountain' ? 'raised-arms' : 'mountain')
+    const { frame, points, targets } = view(slug, pose)
+    const failed = frame.checks.filter(check => check.ok === false)
+    expect(frame.result.primaryCueKey).toBeTruthy()
+    for (const cue of new Set(failed.map(check => check.cue))) {
+      const ids = failed.filter(check => check.cue === cue).flatMap(check => check.ids)
+      const hints = guideTargets(frame, points, 720, 720, cue)
+      expect(hints.length, cue).toBeGreaterThan(0)
+      for (const hint of hints) expect(ids, cue).toEqual(expect.arrayContaining(hint.ids))
+      if (cue === frame.result.primaryCueKey) expect(hints).toEqual(targets)
+    }
+  })
+
   it.each(['warrior-ii', 'five-pointed-star'] as const)('%s draws only the low arm(s) at shoulder height', slug => {
     const p = lowered(slug)
     const { targets, points } = view(slug, p)
@@ -73,10 +89,22 @@ describe('joint targets in the unmirrored camera plane', () => {
     expect(targets).toEqual([])
     const depthOnly = view('warrior-ii', fixture('warrior-ii'), { world: p.map(q => ({ ...q, z: 0 })) })
     expect(depthOnly.frame.result.primaryCueKey).toBe('Reach out at shoulder height')
-    expect(depthOnly.targets).toEqual([])
+    expect(depthOnly.targets).toMatchObject([
+      { kind: 'ring', to: depthOnly.points[13] },
+      { kind: 'ring', to: depthOnly.points[14] },
+    ])
   })
 
-  it('guides only the failed arms when the Warrior II back knee looks straight in the camera', () => {
+  it('marks the arm that extends toward the camera even if both arms look relaxed in Mountain', () => {
+    const p = fixture('mountain')
+    const world = p.map(q => ({ ...q, z: 0 }))
+    world[14].z = -0.15
+    const { frame, targets, points } = view('mountain', p, { world })
+    expect(frame.result.primaryCueKey).toBe('Relax your arms')
+    expect(targets).toMatchObject([{ kind: 'ring', ids: [24, 12, 14], to: points[14] }])
+  })
+
+  it('marks the cued Warrior II back knee even when it looks straight and both arms also fail', () => {
     // A 720 × 720 Warrior II frame. Landmark index, image x/y, world x/y/z.
     const p: Point[] = [], world: Point[] = []
     for (const [id, x, y, wx, wy, z] of [
@@ -100,48 +128,67 @@ describe('joint targets in the unmirrored camera plane', () => {
     expect(frame.result).toMatchObject({ score: 40, primaryCueKey: 'Straighten your back leg' })
     expect(frame.checks[1].angle?.value).toBeCloseTo(149.07, 1)
     expect(view('warrior-ii', p).frame.checks[1].angle?.value).toBeCloseTo(178.76, 1)
-    expect(targets).toMatchObject([
+    const knee = [{ kind: 'ring', ids: [23, 25, 27], to: points[25] }]
+    expect(targets).toMatchObject(knee)
+
+    // The coach may still be finishing a correction from before the knee failed.
+    const spoken = 'Reach out at shoulder height'
+    expect(guideTargets(frame, points, 720, 720, spoken)).toMatchObject([
       { kind: 'stick', from: points[11], to: { y: points[11].y } },
       { kind: 'stick', from: points[12], to: { y: points[12].y } },
     ])
-    // Keep the projected arms unchanged while the observed 3D arms recover.
+    // Follow that cue while either arm still fails, then return to the current primary.
     world[13] = { ...world[11], x: world[11].x + 0.2 }
-    expect(view('warrior-ii', p, { world }).targets).toMatchObject([{ kind: 'stick', from: points[12] }])
+    const one = view('warrior-ii', p, { world })
+    expect(one.targets).toMatchObject(knee)
+    expect(guideTargets(one.frame, points, 720, 720, spoken)).toMatchObject([{ kind: 'stick', from: points[12] }])
     world[14] = { ...world[12], x: world[12].x - 0.2 }
-    expect(view('warrior-ii', p, { world }).targets).toEqual([])
+    const recovered = view('warrior-ii', p, { world })
+    expect(guideTargets(recovered.frame, points, 720, 720, spoken)).toMatchObject(knee)
   })
 
-  it('uses the next drawable knee before either arm and never mixes corrections', () => {
+  it('marks the front knee for a depth-only bend cue even if the back knee and arms need visible corrections', () => {
     const p = lowered('warrior-ii')
     p[25] = position(4, 1.5)
     p[27] = position(4, 5)
     const world = p.map(q => ({ ...q, z: 0 }))
     for (const i of [26, 28]) world[i] = { ...fixture('mountain')[i], z: 0 }
-    const { frame, targets } = view('warrior-ii', p, { world })
+    const { frame, targets, points } = view('warrior-ii', p, { world })
     expect(frame.result.primaryCueKey).toBe('Bend your front knee a little more')
-    expect(targets).toMatchObject([{ kind: 'stick', ids: [23, 25, 27] }])
+    expect(targets).toMatchObject([{ kind: 'ring', ids: [24, 26, 28], to: points[26] }])
   })
 
-  it('tries the other knee for a shared cue but draws only one knee at a time', () => {
+  it('draws only the first failing knee for a shared cue, even when only the other bend is visible', () => {
     const p = fixture('five-pointed-star')
     p[26] = position(-5, 2)
     const world = p.map(q => ({ ...q, z: 0 }))
     world[25] = { ...position(5, 2), z: 0 }
     const { frame, targets } = view('five-pointed-star', p, { world })
     expect(frame.result.primaryCueKey).toBe('Straighten your leg')
-    expect(targets).toMatchObject([{ kind: 'stick', ids: [24, 26, 28] }])
+    expect(targets).toMatchObject([{ kind: 'ring', ids: [23, 25, 27] }])
     p[25] = position(5, 2)
     expect(view('five-pointed-star', p, { world }).targets).toMatchObject([{ kind: 'stick', ids: [23, 25, 27] }])
   })
 
-  it('skips a depth-only Chair hinge to guide a visible reach', () => {
+  it('marks the cued knee for a front-facing Chair without suggesting a lateral bend', () => {
+    const { frame, targets, points } = view('chair', fixture('mountain'))
+    expect(frame.result.primaryCueKey).toBe('Bend your left knee a little more')
+    expect(targets).toMatchObject([{ kind: 'ring', ids: [23, 25, 27], to: points[25] }])
+  })
+
+  it.each([
+    [0, 'Lean forward slightly from your hips'],
+    [-0.3, 'Lift your chest a little'],
+  ] as const)('marks the torso for Chair with shoulder depth %s even when the arms also fail', (z, cue) => {
     const p = lowered('chair')
-    const { frame, targets } = view('chair', p, { world: p.map(q => ({ ...q, z: 0 })) })
-    expect(frame.result.primaryCueKey).toBe('Lean forward slightly from your hips')
-    expect(targets).toMatchObject([
-      { kind: 'stick', ids: [23, 11, 13] },
-      { kind: 'stick', ids: [24, 12, 14] },
-    ])
+    const world = p.map(q => ({ ...q, z: 0 }))
+    world[11].z = world[12].z = z
+    const { frame, targets, points } = view('chair', p, { world })
+    expect(frame.result.primaryCueKey).toBe(cue)
+    expect(frame.checks.some(r => r.kind === 'arm' && r.ok === false)).toBe(true)
+    expect(targets).toMatchObject([{ kind: 'ring', ids: [11, 12, 23, 24], to: { x: 360 } }])
+    expect(targets[0].to.y).toBeGreaterThanOrEqual(points[11].y)
+    expect(targets[0].to.y).toBeLessThanOrEqual(points[23].y)
   })
 
   it('switches from overhead to level to a lower limit with the scored variation', () => {
@@ -184,6 +231,15 @@ describe('joint targets in the unmirrored camera plane', () => {
     expect(targets).toHaveLength(1)
     expect(targets[0]).toMatchObject({ kind: 'stick', from: points[13] })
     expect(targets[0].to.y).toBeLessThan(points[13].y)
+  })
+
+  it('marks only the bent elbow when the arm looks straight in projection', () => {
+    const p = fixture('raised-arms')
+    const world = p.map(q => ({ ...q, z: 0 }))
+    world[16].z = 0.15
+    const { frame, targets, points } = view('raised-arms', p, { world })
+    expect(frame.result.primaryCueKey).toBe('Straighten your elbows')
+    expect(targets).toMatchObject([{ kind: 'ring', ids: [12, 14, 16], to: points[14] }])
   })
 
   it.each(['RIGHT', 'LEFT'] as const)('uses the %s front hip and reduces the suggested bend with knee comfort', side => {
@@ -269,8 +325,13 @@ describe('joint targets in the unmirrored camera plane', () => {
     const { points, targets } = view('raised-arms', p, { framing: 'upper', w: 960 })
     expect(targets).toHaveLength(1)
     expect(targets[0]).toMatchObject({ kind: 'stick', from: points[11], ids: [11, 13] })
+    p[14] = fixture('mountain')[14]
     p[15].visibility = 0
-    expect(view('seated-namaste', p, { framing: 'upper' }).targets).toEqual([])
+    const namaste = view('seated-namaste', p, { framing: 'upper' })
+    const palms = 'Bring your palms together at your chest'
+    expect(namaste.frame.checks.some(r => r.cue === palms && r.ok === false)).toBe(true)
+    expect(namaste.targets).toEqual([])
+    expect(guideTargets(namaste.frame, namaste.points, 720, 720, palms)).toEqual([])
     expect(view('raised-arms', p, { framing: 'none' }).targets).toEqual([])
   })
 
@@ -286,26 +347,52 @@ describe('joint targets in the unmirrored camera plane', () => {
     expect(cropped.targets[0].to.y).toBeGreaterThan(cropped.points[12].y)
   })
 
-  it('skips a forward hinge and a depth-only Triangle correction', () => {
-    const chair = fixture('chair')
-    const check = view('chair', chair, { world: chair.map(q => ({ ...q, z: 0 })) })
-    expect(check.frame.result.primaryCueKey).toBe('Lean forward slightly from your hips')
-    expect(check.targets).toEqual([])
+  it('marks both Triangle wrists for depth-only spread and guides just the low wrist for a height error', () => {
     const triangle = fixture('triangle')
     const world = triangle.map(q => ({ ...q, z: 0 }))
     world[15].z = world[16].z = 0.5
     const spread = view('triangle', triangle, { world })
     expect(spread.frame.result.primaryCueKey).toBe('Reach one hand down and the other up')
-    expect(spread.targets).toEqual([])
+    expect(spread.targets).toMatchObject([
+      { kind: 'ring', to: spread.points[15] },
+      { kind: 'ring', to: spread.points[16] },
+    ])
+    triangle[15].y = triangle[16].y
+    const height = view('triangle', triangle, { world })
+    expect(height.targets).toMatchObject([{ kind: 'stick', from: height.points[11] }])
+    expect(height.targets[0].to.y).toBeLessThan(height.points[11].y)
   })
 
-  it('does not infer a squat direction from a missing hip when one knee is visibly over-bent', () => {
+  it('marks the visible over-bent Chair knee without inferring a direction from a missing opposite hip', () => {
     const p = fixture('chair')
     delete p[23]
     p[28] = position(-1, 3)
-    const { frame, targets } = view('chair', p, { framing: 'upper' })
+    const { frame, targets, points } = view('chair', p, { framing: 'upper' })
     expect(frame.result.primaryCueKey).toBe('Straighten your right knee slightly')
-    expect(targets).toEqual([])
+    expect(targets).toMatchObject([{ kind: 'ring', ids: [24, 26, 28], to: points[26] }])
+  })
+
+  it('never switches to another failing cue when cover cropping hides the primary or preferred joints', () => {
+    const { frame, points } = view('warrior-ii', fixture('mountain'))
+    const arms = 'Reach out at shoulder height'
+    const track = guideTracker()
+    const at = (now: number, preferredCue?: string) => track(frame, points, 720, 720, now, 'warrior', preferredCue)
+    expect(frame.result.primaryCueKey).toBe('Bend your front knee a little more')
+    expect(at(0, arms)).toEqual([])
+    expect(at(270, arms)).toHaveLength(2)
+    // The full source frame was scored, but the camera card crops out the ankle.
+    points[28].y = 721
+    expect(guideTargets(frame, points, 720, 720)).toEqual([])
+    expect(at(320)).toEqual([])
+    expect(at(590)).toEqual([])
+    points[28].y = points[27].y
+    expect(at(640)).toEqual([])
+    expect(at(910)).toMatchObject([{ ids: [24, 26, 28] }])
+    points[13].x = 721
+    points[14].x = -1
+    expect(guideTargets(frame, points, 720, 720, arms)).toEqual([])
+    expect(at(960, arms)).toEqual([])
+    expect(at(1230, arms)).toEqual([])
   })
 })
 
