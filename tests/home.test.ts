@@ -49,7 +49,11 @@ it('keeps the beginner trial, Vision and all single poses accessible on Home', (
   expect(supported.match(/<bdi lang=/g)).toHaveLength(23)
   expect(supported).toContain('sat-IN')
   expect(supported).toContain('mni-IN')
-  expect(markup).toContain(voiceExample['en-IN'])
+  expect(markup).toContain('<q lang="en-IN">How can I relax my shoulders?</q>')
+  expect(markup).toContain('<q lang="te-IN">భుజాలను ఎలా సడలించాలి?</q>')
+  expect(markup).not.toContain('Auto-detect')
+  expect(markup).not.toContain('<select')
+  expect(markup).toContain('<details class="note-languages">')
   const quick = markup.split('Quick practice')[1]
   for (const pose of poses) {
     expect(quick).toContain(pose.name)
@@ -57,17 +61,17 @@ it('keeps the beginner trial, Vision and all single poses accessible on Home', (
   }
 })
 
-it('shows a working time question in every active coaching language without adding a selector', () => {
+it('shows one contextual coaching question in the active voice language', () => {
   expect(Object.keys(voiceExample).sort()).toEqual(Object.keys(languages).filter(c => c !== 'unknown').sort())
   for (const language of Object.keys(voiceExample) as (keyof typeof voiceExample)[]) {
     const html = renderToStaticMarkup(createElement(Home, { start: () => {}, language }))
     const question = voiceExample[language]
     expect(html).toContain(`<q lang="${language}">${question}</q>`)
+    expect(html.match(/<q lang=/g)).toHaveLength(1)
     expect(html).not.toContain('<select')
     const s = initial(trial)
     const live = { cue: null, score: 100, guardrails: [], framing: 'upper', language, steadyCue: null, cueKey: null }
-    expect(localIntent(question, snapshot(s, beat(s, live), live), language))
-      .toMatchObject({ kind: 'answer', text: expect.stringContaining('20') })
+    expect(localIntent(question, snapshot(s, beat(s, live), live), language)).toBeNull()
   }
 })
 

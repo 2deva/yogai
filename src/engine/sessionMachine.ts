@@ -43,12 +43,15 @@ function arrival(): Lifecycle {
   return { phase: 'settling', entry: 0, since: null, playingUntil: null, frozenAt: null }
 }
 const unaligned = { entered: null as number | null, locked: false, alignedAt: -Infinity }
-export type PoseMetrics = Partial<Record<Slug, {
+export type MovementMetrics = {
   points: number
   samples: number
   upperSamples: number
   practiceMs: number
   alignedMs: number
+}
+export type PoseMetrics = Partial<Record<Slug, MovementMetrics & {
+  sides?: Partial<Record<Side, MovementMetrics>>
   recoveredCue?: string
   correctionsFixed?: number
 }>>
@@ -211,7 +214,7 @@ export function tick(s: State, now: number, score: number | null, partial = fals
   // Drop the baseline as well, so returning to frame cannot credit the gap.
   if (score === null) return { ...s, ...resetTracking(s) }
   // Even when the camera sees the legs, seated poses only check the upper body.
-  const slug = poses[s.ids[s.index]].slug
+  const { slug, activeScreenSide } = poses[s.ids[s.index]]
   const upperOnly = partial || slug.startsWith('seated-')
   const previous = upperOnly ? s.upper : s
   const aligned = score === 100
@@ -237,24 +240,26 @@ export function tick(s: State, now: number, score: number | null, partial = fals
   // A framing change requires fresh stable entry. Upper-body holds never
   // unlock the whole-pose milestone or add to the per-side full hold.
   const next = progress(s, now, continuous ? dt : 0)
-  const pose = s.poseMetrics[slug] ?? { samples: 0, points: 0, upperSamples: 0, practiceMs: 0, alignedMs: 0 }
+  const pose = s.poseMetrics[slug]
+  const accumulate = (p?: MovementMetrics): MovementMetrics => ({
+    samples: (p?.samples ?? 0) + 1,
+    points: (p?.points ?? 0) + score,
+    upperSamples: (p?.upperSamples ?? 0) + Number(upperOnly),
+    practiceMs: (p?.practiceMs ?? 0) + (next.elapsed - s.elapsed),
+    alignedMs: (p?.alignedMs ?? 0) + credit,
+  })
+  // Highlights use totals across repeats. For bilateral poses, progression
+  // also needs evidence from each side independently.
+  const metric = { ...pose, ...accumulate(pose) }
+  if (activeScreenSide)
+    metric.sides = { ...pose?.sides, [s.side]: accumulate(pose?.sides?.[s.side]) }
   return {
     ...next,
     ...(upperOnly ? unaligned : measured),
     upper: upperOnly ? measured : { ...s.upper, ...unaligned },
     held: upperOnly ? s.held : { ...s.held, [s.side]: s.held[s.side] + credit },
     upperHeld: upperOnly ? { ...s.upperHeld, [s.side]: s.upperHeld[s.side] + credit } : s.upperHeld,
-    poseMetrics: {
-      ...s.poseMetrics,
-      [slug]: {
-        ...pose,
-        samples: pose.samples + 1,
-        points: pose.points + score,
-        upperSamples: pose.upperSamples + Number(upperOnly),
-        practiceMs: pose.practiceMs + (next.elapsed - s.elapsed),
-        alignedMs: pose.alignedMs + credit,
-      },
-    },
+    poseMetrics: { ...s.poseMetrics, [slug]: metric },
   }
 }
 

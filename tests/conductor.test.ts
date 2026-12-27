@@ -2,7 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createStore } from 'zustand/vanilla'
 import manifest from '../public/audio/cues/manifest.json'
 import { poses, type Language } from '../src/catalog'
-import { beat, guidedLines } from '../src/engine/coaching'
+import { beat, freshDrift, guidedLines, trackDrift } from '../src/engine/coaching'
+import { evaluatePose } from '../src/engine/poseEvaluator'
 import { coachLanguage } from '../src/engine/coachLanguage'
 import {
   activeLine, blockClock, boundaryLine, control, fitsHold, pulse,
@@ -16,6 +17,7 @@ import { Reinforcement, type RuleFeedback } from '../src/engine/reinforcement'
 import { Playback } from '../src/voice/playback'
 import { connectGuide, guideCaption, voicePresentation } from '../src/voice/sessionGuide'
 import { practicing } from './sessionFixture'
+import { fixture } from './poseFixtures'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -174,6 +176,27 @@ it('speaks at most one midpoint breath and keeps the final three seconds quiet',
   expect(h.heard).toHaveLength(1)
   expect(guideCaption(h.state(), h.view()).text).not.toBe(poses[1].release)
   expect(remainingMs(h.state())).toBe(1000)
+})
+
+it.each([2, 9])('speaks the easier instruction for pose %i once on click and leaves voice requests to the reply', async id => {
+  const h = studio(practicing([id], true), 'te-IN')
+  h.command('easier')
+  const text = guidedLines(poses[id].slug, 'te-IN', [], 'RIGHT', true).modification
+  await h.step()
+  expect(h.heard).toEqual([text])
+  expect(guideCaption(h.state(), h.view()).text).toBe(text)
+  h.end()
+  await h.step(1000)
+  expect(h.heard).toEqual([text])
+  h.guide.close()
+
+  const voice = studio(practicing([id], true), 'te-IN')
+  const ticket = voice.guide.listen()!
+  voice.store.setState(s => control(s, 'easier', performance.now()))
+  voice.player.finish(ticket, true)
+  await voice.step(9000)
+  expect(voice.heard).toEqual([])
+  voice.guide.close()
 })
 
 it.each([0, 3])('stops an overrun at zero and waits for release, silence and the next intro (pose %i)', async id => {
@@ -596,11 +619,26 @@ function observeFrame(h: ReturnType<typeof studio>, ok: boolean | null, ms: numb
   h.store.setState({ last: performance.now() })
 }
 
+function sustainedIssue(h: ReturnType<typeof studio>, delay = 0) {
+  observeFrame(h, false, delay)
+  for (let i = 0; i < 7; i++) observeFrame(h, false, 200)
+  observeFrame(h, true, 100)
+}
+
+it('discards a failed observation after a camera gap even with fresh recovery frames', async () => {
+  const h = studio({ ...practicing([10]), last: 0 })
+  observeFrame(h, false, 0)
+  for (const ms of [10000, 250, 250]) observeFrame(h, true, ms)
+  await h.step()
+  expect(h.state().correctionsFixed).toBe(0)
+  expect(h.heard).toEqual([])
+  h.guide.close()
+})
+
 it('counts stable recoveries once per fix even between spoken affirmations', async () => {
   const h = studio({ ...practicing([10]), last: 0 })
   const observe = (ok: boolean | null, ms: number) => observeFrame(h, ok, ms)
-  observe(false, 0)
-  observe(true, 1500)
+  sustainedIssue(h)
   observe(true, 250)
   observe(true, 249)
   await h.step()
@@ -610,8 +648,7 @@ it('counts stable recoveries once per fix even between spoken affirmations', asy
   expect(h.state().correctionsFixed).toBe(1)
   h.end()
   observe(true, 500)
-  observe(false, 500)
-  observe(true, 1600)
+  sustainedIssue(h, 500)
   observe(true, 250)
   observe(true, 250)
   await h.step()
@@ -629,8 +666,7 @@ it('counts stable recoveries once per fix even between spoken affirmations', asy
 
 it('cannot convert a single successful camera frame into a recovery on later clock ticks or renders', async () => {
   const h = studio({ ...practicing([10]), last: 0 })
-  observeFrame(h, false, 0)
-  observeFrame(h, true, 1600)
+  sustainedIssue(h)
   for (let i = 0; i < 10; i++) {
     await h.step(100)
     h.guide.sync()
@@ -644,7 +680,7 @@ it('cannot convert a single successful camera frame into a recovery on later clo
 
 it.each([false, null, undefined])('discards a broken series of successful frames (%s)', gap => {
   const gate = new Reinforcement()
-  gate.observe(check(false), 0)
+  for (let t = 0; t < 1600; t += 200) gate.observe(check(false), t)
   gate.observe(check(true), 1600)
   gate.observe(gap === undefined ? undefined : check(gap), 1850)
   gate.observe(check(true), 2100)
@@ -661,7 +697,7 @@ it('only affirms a persistent visible issue after stable recovery and enforces b
   gate.observe(check(null), 4500)
   gate.observe(check(true), 5000)
   expect(gate.ready(6000, Infinity)).toBe(false)
-  gate.observe(check(false), 6500)
+  for (let t = 6500; t < 8000; t += 250) gate.observe(check(false), t)
   gate.observe(check(true), 8000)
   gate.observe(check(true), 8250)
   expect(gate.ready(8499, Infinity)).toBe(false)
@@ -670,7 +706,7 @@ it('only affirms a persistent visible issue after stable recovery and enforces b
   expect(gate.ready(8500, 4000)).toBe(true)
   gate.spoken(8500)
   expect(gate.ready(8600, Infinity)).toBe(false)
-  gate.observe(check(false), 18000)
+  for (let t = 18000; t < 20000; t += 250) gate.observe(check(false), t)
   for (let t = 20000; t < 22500; t += 250) gate.observe(check(true), t)
   expect(gate.ready(22499, Infinity)).toBe(false)
   expect(gate.ready(22500, Infinity)).toBe(true)
@@ -680,8 +716,7 @@ it('only affirms a persistent visible issue after stable recovery and enforces b
 
 it('plays one gentle affirmation through the normal voice channel after a real improvement', async () => {
   const h = studio(practicing([12]), 'bn-IN')
-  observeFrame(h, false, 0)
-  observeFrame(h, true, 1600)
+  sustainedIssue(h)
   observeFrame(h, true, 250)
   observeFrame(h, true, 249)
   await h.step()
@@ -699,8 +734,7 @@ it('plays one gentle affirmation through the normal voice channel after a real i
 
 it.each(['paused', 'inTurn', 'empty', 'short', 'overrun', 'drift'])('suppresses pending praise on %s', async reason => {
   const h = studio(practicing([10]))
-  observeFrame(h, false, 0)
-  observeFrame(h, true, 1600)
+  sustainedIssue(h)
   observeFrame(h, true, 250)
   observeFrame(h, true, 250)
   if (reason === 'paused' || reason === 'inTurn') h.store.setState({ [reason]: true })
@@ -807,7 +841,10 @@ it('remembers the failing cue when the same visible check recovers', async () =>
   const cue = 'Straighten your right knee slightly'
   h.options.rules = [{ ids: [24, 26, 28], ok: false, cue }]
   h.guide.sync()
-  await h.step(1800)
+  for (let i = 0; i < 9; i++) {
+    vi.advanceTimersByTime(200)
+    h.store.setState({ last: performance.now() })
+  }
   h.options.rules = [{ ids: [24, 26, 28], ok: true, cue: 'Bend your right knee a little more' }]
   for (const ms of [0, 250, 250]) {
     vi.advanceTimersByTime(ms)
@@ -826,6 +863,54 @@ const dialogue = {
   state: 'Listening', listening: true, transcript: 'A question', guidanceText: 'Breathe',
   reply: { speech_text: 'Finished answer', caption_text: '' },
 }
+
+it.each(languages.flatMap(language => sides.map(side => [language, side] as const)))(
+  'finishes the %s warning on the %s through one safe frame and requires visible wrist recovery',
+  async (language, side) => {
+    const state = practicing([11], false, ['shoulder-gentle'])
+    state.side = side
+    state.last = state.practice[side] = 1900
+    const h = studio(state, language)
+    vi.advanceTimersByTime(1900)
+    let drift = freshDrift()
+    const wrist = side === 'RIGHT' ? 15 : 16
+    const observe = (position: 'high' | 'low' | 'hidden', frames: number) => {
+      const points = fixture('mountain').slice(0, 23)
+      if (position === 'high') points[wrist].y = points[wrist - 4].y - 0.05
+      if (position === 'hidden') points[wrist].visibility = 0
+      for (let i = 0; i < frames; ++i) {
+        vi.advanceTimersByTime(100)
+        const now = performance.now()
+        const feedback = evaluatePose('seated-side-stretch', points, side, undefined, state.comfort, 'upper')
+        drift = trackDrift(drift, feedback.primaryCueKey, now)
+        h.options.issue = feedback.primaryCueKey
+        h.options.steady = !!drift.steady
+        h.options.rules = feedback.jointFeedback
+        h.store.setState(s => tick(s, now, feedback.score, true))
+      }
+    }
+    const clip = mediaLabel(manifest[language].limit_shoulders)
+    observe('high', 16) // Violation at 2 s, confirmed at 3.5 s.
+    await h.step()
+    expect(h.heard).toEqual([clip])
+    observe('low', 1)
+    observe('high', 52)
+    expect(h.player.playing).toBe(true)
+    h.end()
+    observe('hidden', 10)
+    expect(h.options.rules).toContainEqual(expect.objectContaining({
+      cue: shoulderLimit, ids: expect.arrayContaining([wrist]), ok: null,
+    }))
+    observe('high', 16)
+    await h.step()
+    expect(h.heard).toEqual([clip])
+    observe('low', 6)
+    observe('high', 16)
+    await h.step()
+    expect(h.heard).toEqual([clip, clip])
+    h.guide.close()
+  },
+)
 
 it.each(languages.flatMap(language => sides.map(side => [language, side] as const)))(
   'replaces a retained answer immediately and speaks a sustained limit in %s on the %s',
@@ -935,6 +1020,14 @@ it.each(languages)('only invites speech once microphone capture is ready in %s',
     .toEqual({ inDialogue: true, line: cueText('listening', language) })
   expect(voicePresentation(true, { ...input, state: 'Thinking' }, caption, language).line)
     .toBe(coachLanguage(language).thinking)
+  const paused = control(practicing([11]), 'pause', 0)
+  const guide = { language, guardrails: [], beat: beat(paused, { ...clear, language }) }
+  const copy = coachLanguage(language)
+  expect(guide.beat.text).toBe(copy.resumeButton)
+  expect(guideCaption(paused, guide).text).toBe(copy.resumeButton)
+  expect(guideCaption(paused, guide, false).text).toBe(copy.resumeButton)
+  expect(guideCaption(paused, guide, true).text).toBe(copy.resume)
+  expect(copy.resumeButton).not.toBe(copy.resume)
 })
 
 it('debounces a visible shoulder violation independently of a preceding unscored framing gap', async () => {
@@ -974,5 +1067,19 @@ it('reissues an interrupted warning after the user finishes when the same limit 
   h.store.setState({ last: performance.now() })
   await h.step()
   expect(h.heard).toEqual(Array(2).fill(mediaLabel(manifest['ta-IN'].limit_shoulders)))
+  h.guide.close()
+})
+
+it('retries a warning that could not start without requesting it on every tick', async () => {
+  const h = studio({ ...practicing([11]), last: 0 })
+  h.options.issue = shoulderLimit
+  Object.assign(h.context, { state: 'interrupted' })
+  await h.step()
+  expect(h.heard).toEqual([])
+  Object.assign(h.context, { state: 'running' })
+  await h.step(100)
+  expect(h.heard).toEqual([])
+  await h.step(1400)
+  expect(h.heard).toEqual([mediaLabel(manifest['en-IN'].limit_shoulders)])
   h.guide.close()
 })

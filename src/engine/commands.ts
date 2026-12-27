@@ -119,10 +119,15 @@ for (const [action, aliases] of Object.entries(phrases))
   for (const alias of aliases) commands.set(normalizeSpeech(alias), action)
 
 export function localCommand(transcript: string) {
-  if (/[?？؟]/u.test(transcript) || negatedCommand(transcript)) return null
-  const bare = normalizeSpeech(transcript)
-    .replace(/^(please |can you |could you |ok |okay |yogai |कृपया |ज़रा |जरा |प्लीज़ |प्लीज |దయచేసి |ప్లీజ్ |தயவுசெய்து |ದಯವಿಟ್ಟು |ദയവായി |দয়া করে |કૃપા કરીને |ਕਿਰਪਾ ਕਰਕੇ |ଦୟାକରି )+/, '')
+  if (negatedCommand(transcript)) return null
+  const words = normalizeSpeech(transcript).replace(/^(ok |okay |yogai )+/, '')
+  const request = words
+    .replace(/^(please |can you |could you |कृपया |ज़रा |जरा |प्लीज़ |प्लीज |దయచేసి |ప్లీజ్ |தயவுசெய்து |ದಯವಿಟ್ಟು |ദയവായി |দয়া করে |કૃપા કરીને |ਕਿਰਪਾ ਕਰਕੇ |ଦୟାକରି )+/, '')
     .replace(/ (please|प्लीज़|प्लीज|ప్లీజ్)$/, '')
+  // “Next?” is ambiguous. A polite request must still match a whole
+  // command after removing its courtesy words and final punctuation.
+  if (/[?？؟]/u.test(transcript) && (request === words || /[?？؟].*[\p{L}\p{N}]/su.test(transcript))) return null
+  const bare = request
     .replace(/ now$/, '')
     .replace(/^(stop|end) (the|my|this) (session|practice|workout)$/, 'stop')
     .replace(/^(skip|repeat) ((this|that)( one| pose| asana)?|the (pose|asana))$/, '$1')

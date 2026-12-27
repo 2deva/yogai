@@ -1,6 +1,6 @@
 import { poses, type Language, type Slug } from '../catalog'
 import type { Side } from './mirrorMath'
-import { comfortMode, modifiesArms, type ComfortMode } from './comfort'
+import { armVariation, comfortMode, type ComfortMode } from './comfort'
 import { bn } from './scripts/bn'
 import { gu } from './scripts/gu'
 import { hi } from './scripts/hi'
@@ -97,19 +97,23 @@ export function guidedLines(
   easier = false,
 ): Lines {
   const code = language === 'unknown' ? 'en-IN' : language
-  const gentle = modifiesArms(slug, comfortMode(guardrails), easier)
+  const variation = armVariation(slug, comfortMode(guardrails), easier)
   const pose = script(slug, code)
   const resolve = (line: Setup) => typeof line === 'string' ? line : line(side === 'RIGHT')
   const lowArms = resolve(pose.gentle ?? pose.modification)
-  const setup = inlineSideSwitch(code, side) + (gentle ? lowArms : resolve(pose.setup))
+  const instruction = variation === 'hips' && easier ? pose.modification
+    : variation ? lowArms : resolve(pose.setup)
+  const setup = inlineSideSwitch(code, side) + instruction
+  const relaxedArms = (variation && slug === 'raised-arms') ||
+    (variation === 'hips' && slug === 'five-pointed-star')
   return {
     setup,
     transition: `${introduce[code](pose.name)} ${setup}`,
-    breath: gentle && slug === 'raised-arms' ? script('mountain', code).breath : pose.breath,
+    breath: relaxedArms ? script('mountain', code).breath : pose.breath,
     release: pose.release,
     // The command reply is prepared from the snapshot before "easier" takes
     // effect. Include the correct lean direction even on that first reply.
-    modification: slug.startsWith('seated-') || (gentle && (slug === 'raised-arms' || slug === 'five-pointed-star'))
+    modification: slug.startsWith('seated-') || (variation && slug === 'raised-arms')
       ? lowArms : pose.modification,
   }
 }

@@ -7,6 +7,12 @@ import type { Side } from '../src/engine/mirrorMath'
 export function position(x: number, y: number): Point {
   return { x: 0.5 + x / 24, y: (y + 10) / 24, visibility: 1 }
 }
+export function handsOnHips(points: Point[]) {
+  for (const i of [0, 1]) {
+    points[13 + i] = position(i ? -2 : 2, -2)
+    points[15 + i] = { ...points[23 + i] }
+  }
+}
 // Reverse both camera x and anatomical left/right landmark indices.
 export function reflectBody(p: Point[]) {
   return p.map((q, i) => {

@@ -1,14 +1,34 @@
 import { expect, it } from 'vitest'
-import { flows, languages, type Language } from '../src/catalog'
+import { flows, languages, poses, type Language } from '../src/catalog'
 import { recommendedFlow } from '../src/engine/comfort'
 import { poseName } from '../src/engine/guidedLines'
-import { recordRecovery, tick } from '../src/engine/sessionMachine'
+import { extendHold, recordRecovery, tick } from '../src/engine/sessionMachine'
 import { practiceHighlight, sessionFlow } from '../src/practiceHistory'
 import { cueText } from '../src/voice/cues'
 import { finishHold, practicing } from './sessionFixture'
 
 const palms = 'Bring your palms together at your chest'
 const codes = Object.keys(languages).filter(code => code !== 'unknown') as Exclude<Language, 'unknown'>[]
+
+it.each(['LEFT', 'RIGHT'] as const)('cannot offset an unaligned %s bend by extending the other side', weak => {
+  const [desk, beginner] = flows
+  let s = practicing(beginner.ids)
+  let now = 0
+  while (s.lifecycle.phase === 'active') {
+    const bend = poses[s.ids[s.index]].slug === 'standing-side-bend'
+    if (bend && s.side !== weak) s = extendHold(s)
+    for (; s.lifecycle.phase === 'active'; now += 100)
+      s = tick(s, now, bend && s.side === weak ? 50 : 100)
+    s = finishHold(s, now)
+    now += 4000
+  }
+  expect(s.completed).toBe(5)
+  const bend = s.poseMetrics['standing-side-bend']!
+  expect(bend).toMatchObject({ practiceMs: 50000, alignedMs: 29400 })
+  expect(bend.points / bend.samples).toBeGreaterThan(75)
+  expect(bend.sides?.[weak]).toMatchObject({ practiceMs: 20000, alignedMs: 0 })
+  expect(recommendedFlow(sessionFlow(s), [], s.poseMetrics, s.completed)).toBe(desk)
+})
 
 function seatedRoutine(errors: number) {
   let s = practicing(flows[0].ids)

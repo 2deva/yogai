@@ -41,10 +41,11 @@ function boundaryContent(s: SessionState, g: Guide, kind: BoundaryLine): Line {
   return { text: cueText(kind, language)!, clip: kind }
 }
 
-export function guideCaption(s: SessionState, g: Guide) {
+export function guideCaption(s: SessionState, g: Guide, listening = false) {
   const { beat, language } = g
   const copy = coachLanguage(language)
-  if (s.paused || s.lifecycle.phase === 'done') return beat
+  if (s.paused) return listening ? { ...beat, text: copy.resume } : beat
+  if (s.lifecycle.phase === 'done') return beat
   switch (s.lifecycle.phase) {
     case 'settling': return { pill: copy.settle, text: copy.arrival }
     case 'intro': return {
@@ -127,7 +128,11 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
   let entry = ''
   let request: { ticket: Ticket; id: string; language: Language; plan: string; priority: string | null; framing: boolean } | undefined
   const spoken = new Set<string>()
-  const safeFrames = new Map<string, { first: number; last: number }>()
+  // A warning is eligible until it starts. Only a natural end confirms delivery.
+  const warnings = new Map<string,
+    | { status: 'playing' | 'completed'; safe?: { first: number; last: number } }
+    | { status: 'retry'; after: number }
+  >()
   let lastCueEnd = -Infinity
   let missingSince: number | undefined
   let closed = false
@@ -225,23 +230,18 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
   function rearmWarnings(s: SessionState, view: View) {
     // A missing frame, a pause or a render of the same frame cannot recover.
     const frame = s.last
-    if (!view.enabled || !canPractice(s) || s.simulated || frame === null || view.beat.speak === 'framing') {
-      safeFrames.clear()
-      return
-    }
-    for (const id of spoken) {
-      if (!isLimitCue(id)) continue
-      if (view.beat.cueKey === id || view.rules?.some(r => r.ok !== true && r.cue && cueKeyFor(r.cue, 50) === id)) {
-        safeFrames.delete(id)
+    for (const [id, warning] of warnings) {
+      if (warning.status === 'retry') continue
+      if (!view.enabled || !canPractice(s) || s.simulated || frame === null || view.beat.speak === 'framing' ||
+          view.beat.cueKey === id || view.rules?.some(r => r.ok !== true && r.cue && cueKeyFor(r.cue, 50) === id)) {
+        warning.safe = undefined
         continue
       }
-      const safe = safeFrames.get(id)
+      const safe = warning.safe
       if (!safe || frame < safe.last || frame - safe.last > MAX_FRAME_GAP_MS)
-        safeFrames.set(id, { first: frame, last: frame })
-      else if (frame - safe.first >= RECOVERY_MS) {
-        spoken.delete(id)
-        safeFrames.delete(id)
-      } else safe.last = frame
+        warning.safe = { first: frame, last: frame }
+      else if (frame - safe.first >= RECOVERY_MS) warnings.delete(id)
+      else safe.last = frame
     }
   }
 
@@ -253,10 +253,13 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
     if (poseKey !== entry) {
       entry = poseKey
       spoken.clear()
-      safeFrames.clear()
+      warnings.clear()
       lastCueEnd = -Infinity
       missingSince = undefined
     }
+    // A voice request gets its instruction in the reply. A button press
+    // needs the same line once during the current hold.
+    if (s.easier && (s.inTurn || s.lifecycle.phase === 'intro')) spoken.add('modification')
     const view = callbacks.view()
     // The practice clock is frozen while key landmarks are missing. Use
     // wall time for this hint and discard it as soon as tracking returns.
@@ -295,7 +298,11 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
       (!player.playing && candidate(s, view, performance.now()) !== request.id))
     // Do not truncate a budgeted line in the last three seconds or interrupt
     // a completion because the student is stepping away from the camera.
-    const changed = (active || s.lifecycle.phase === 'intro') &&
+    // Allow the current warning to finish through a transient safe or
+    // occluded frame. Another limit still takes priority immediately.
+    const confirmingRecovery = priority === null && request.priority &&
+      warnings.get(request.priority)?.status === 'playing'
+    const changed = !confirmingRecovery && (active || s.lifecycle.phase === 'intro') &&
       priority !== 'release' && priority !== request.priority
     if (!view.enabled || s.paused || s.inTurn || unsafe || changed ||
         view.language !== request.language || view.guardrails.join('|') !== request.plan) {
@@ -309,12 +316,16 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
   async function speak(ticket: Ticket, context: AudioContext, language: Language, id: string, line: Line) {
     const signal = foregroundSignal(ticket, language, line)
     const boundary = ticket.kind === 'event'
+    const warningId = line.clip && isLimitCue(line.clip) ? line.clip : undefined
     const output = async (buffer: AudioBuffer, text: string) => {
       const started = await player.play(ticket, context, buffer, text, completed => {
         if (closed) return
-        if (!boundary || isLimitCue(line.clip)) lastCueEnd = performance.now()
-        if (!completed && line.clip && isLimitCue(line.clip) && callbacks.view().beat.cueKey === line.clip)
-          spoken.delete(line.clip)
+        if (!boundary || warningId) lastCueEnd = performance.now()
+        if (warningId) {
+          const warning = warnings.get(warningId)
+          if (completed && warning?.status === 'playing') warning.status = 'completed'
+          else warnings.delete(warningId)
+        }
         callbacks.ended()
         if (completed && boundary) store.setState(s => lineEnded(s, performance.now()))
       }, () => {
@@ -327,8 +338,8 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
           candidate(s, latest, now) === id
       })
       if (!started || !player.owns(ticket)) return
+      if (warningId) warnings.set(warningId, { status: 'playing' })
       if (boundary) store.setState(s => lineStarted(s, performance.now(), buffer.duration))
-      if (line.clip && isLimitCue(line.clip)) spoken.add(line.clip)
       callbacks.unavailable(false)
       if (id === 'affirmation') praise.spoken(performance.now())
       callbacks.started(text)
@@ -340,8 +351,9 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
       if (player.owns(ticket)) callbacks.unavailable(true)
     } finally {
       if (player.owns(ticket)) {
-        // Also remember failed lines instead of hammering an offline endpoint.
-        spoken.add(id)
+        // Rate-limit unavailable clips without treating a failed warning as delivered.
+        if (!isLimitCue(id)) spoken.add(id)
+        else if (!player.playing) warnings.set(id, { status: 'retry', after: performance.now() + DRIFT_MS })
         if (!player.playing) player.finish(ticket)
       }
     }
@@ -363,12 +375,14 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
     const boundary = boundaryLine(s, now)
     if (boundary === 'intro' && isLimitCue(beat.cueKey) && !beat.speak) return
     const id = boundary ?? candidate(s, view, now)
-    if (!id || spoken.has(id) || (!boundary && !s.simulated && s.last === null &&
+    const warning = id && warnings.get(id)
+    if (!id || spoken.has(id) || (warning && (warning.status !== 'retry' || now < warning.after)) ||
+        (!boundary && !s.simulated && s.last === null &&
         beat.speak !== 'framing' && !isLimitCue(id))) {
       warm(s, view)
       return
     }
-    const ticket = player.automatic(!!boundary, !!boundary || isLimitCue(id))
+    const ticket = player.automatic(!!boundary, !!boundary || isLimitCue(id) || id === 'modification')
     if (!ticket) {
       warm(s, view)
       return
@@ -381,7 +395,7 @@ export function connectGuide(store: typeof session, player: Playback, callbacks:
       : id === 'affirmation' ? { text: cueText(id, language)!, clip: id }
       : id === 'breath'
         ? { text: guidedLines(poses[s.ids[s.index]].slug, language, guardrails, s.side, s.easier).breath }
-        : { text: beat.text, clip: id.startsWith('frame_') ? undefined : id }
+        : { text: beat.text, clip: id.startsWith('frame_') || id === 'modification' ? undefined : id }
     void speak(ticket, view.context, language, id, line)
   }
 

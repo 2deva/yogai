@@ -39,11 +39,15 @@ export class EchoDefense {
       epoch === this.playbackEpoch && !this.playing && now - this.ended >= ECHO_TAIL_MS
     )
   }
-  accept(text: string, epoch: number, now: number) {
+  capture(at: number) {
+    const epoch = this.playbackEpoch
+    return this.open(epoch, at) ? { epoch, at } : undefined
+  }
+  accept(text: string, epoch: number, capturedAt: number) {
     const words = tokens(text)
-    if (!words.length || !this.open(epoch, now))
+    if (!words.length || !this.open(epoch, capturedAt))
       return false
-    if (now - this.ended > 4000) return true
+    if (capturedAt - this.ended > 4000) return true
     // Even a command can be the exact line we just played. After the tail
     // guard, a distinct short control like "next" may share every word.
     if (words.join(' ') === this.phrase) return false

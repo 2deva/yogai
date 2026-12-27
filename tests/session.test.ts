@@ -167,6 +167,7 @@ it.each([
   expect(echo.accept(command, epoch, 900)).toBe(false)
   echo.finish(epoch, 1000)
   expect(echo.accept(command, epoch, 1449)).toBe(false)
+  expect(echo.accept(command, epoch, 1450)).toBe(true)
   expect(echo.accept(command, epoch, 2500)).toBe(true)
   expect(echo.accept(line, epoch, 2500)).toBe(false)
   expect(echo.accept(command + '?', epoch, 2500)).toBe(false)

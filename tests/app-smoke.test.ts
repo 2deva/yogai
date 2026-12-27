@@ -59,6 +59,7 @@ it.each(['/#session', '/?demo=1'])('renders a camera-free seated preview at %s w
 
 it('shows the full framing requirement during calibration', async () => {
   const html = await renderRoute('/?screen=calibration')
+  expect(html).toContain('Sit tall, with your back comfortably straight.')
   expect(html).toContain('Show your head and both shoulders, plus your elbows, hands or hips.')
   expect(html).toContain('Guided preview')
 })
@@ -87,7 +88,8 @@ it.each([
   const html = await renderRoute('/#recap', {
     flow: 'Beginner Standing Surya', date: '26 December', stats: [], simulated, completed,
     poseMetrics: completed ? {
-      mountain: strong(40), 'raised-arms': strong(20), 'standing-side-bend': strong(40), chair: strong(15),
+      mountain: strong(40), 'raised-arms': strong(20), chair: strong(15),
+      'standing-side-bend': { ...strong(40), sides: { LEFT: strong(20), RIGHT: strong(20) } },
     } : { mountain: strong(5) },
   })
   expect(html.includes('Strength &amp; Mobility')).toBe(advance)
@@ -181,6 +183,24 @@ it('shows the easier seated guide and cue immediately without a saved shoulder n
   expect(html.match(/Keep your hands on your thighs and lean gently to your right\./g)).toHaveLength(2)
 })
 
+it.each([2, 9])('offers a manual easier option and displays the matching hands-on-hips guide for pose %i', async id => {
+  await renderRoute('/?demo=1')
+  const { session, initial } = await import('../src/engine/sessionMachine')
+  const { control } = await import('../src/engine/conductor')
+  const { poses } = await import('../src/catalog')
+  const state = initial([id], true)
+  state.lifecycle.phase = 'active'
+  session.setState(state)
+  const render = () => renderToStaticMarkup(root.render.mock.calls[0][0])
+  expect(render()).toMatch(/<button aria-label="Make it easier" aria-pressed="false">/)
+  session.setState(control(state, 'easier', 5000))
+  const html = render()
+  expect(html).toContain('aria-label="Make it easier" aria-pressed="true" disabled=""')
+  expect(html.match(/data-arms="hips"/g)).toHaveLength(2)
+  expect(html).toContain(poses[id].modification)
+  expect(html).not.toContain('<video')
+})
+
 it.each([false, true])('gates both the orb and interruption prompt on mic readiness (%s)', async listening => {
   vi.doMock('../src/voice/useVoice', () => ({ useVoice: () => ({
     state: 'Listening', listening, micOn: listening, transcript: '', dialogue: true,
@@ -193,6 +213,24 @@ it.each([false, true])('gates both the orb and interruption prompt on mic readin
     expect(html.includes('Listening…')).toBe(listening)
     expect(html.includes('listening. Go ahead.')).toBe(listening)
     expect(html.includes('data-mode="dialogue"')).toBe(listening)
+  } finally {
+    vi.doUnmock('../src/voice/useVoice')
+  }
+})
+
+it.each([
+  [false, false], [true, false], [true, true],
+] as const)('offers spoken resume only with ready capture (mic on %s, listening %s)', async (micOn, listening) => {
+  vi.doMock('../src/voice/useVoice', () => ({ useVoice: () => ({
+    state: micOn ? 'Listening' : 'Idle', micOn, listening, transcript: '',
+  }) }))
+  try {
+    await renderRoute('/?demo=1')
+    const { session } = await import('../src/engine/sessionMachine')
+    session.setState({ paused: true })
+    const html = renderToStaticMarkup(root.render.mock.calls[0][0])
+    expect(html.includes('Say resume')).toBe(listening)
+    expect(html.includes('Tap Resume')).toBe(!listening)
   } finally {
     vi.doUnmock('../src/voice/useVoice')
   }

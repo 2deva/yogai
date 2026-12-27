@@ -8,7 +8,7 @@ import { instructorModification, type InstructorState } from '../src/engine/inst
 import { guidedLines } from '../src/engine/guidedLines'
 import { evaluatePose } from '../src/engine/poseEvaluator'
 import { flip, hasNextSide, initial, updatePlan } from '../src/engine/sessionMachine'
-import { fixture, gentleLean, observedSeatedPose } from './poseFixtures'
+import { fixture, gentleLean, handsOnHips, observedSeatedPose } from './poseFixtures'
 
 const both = ['shoulder-gentle', 'balance-support']
 
@@ -76,6 +76,7 @@ it.each(raised)('replaces the $slug recording with its spoken shoulder variation
     p[15 + i] = { ...p[11 + i], y: p[11 + i].y + 0.1 }
     if (pose.slug === 'seated-cactus') p[15 + i].x += (i ? -1 : 1) * 0.04
   }
+  if (pose.slug === 'warrior-i') handsOnHips(p)
   const check = () => observedSeatedPose(pose.slug, p, 'RIGHT', s.comfort.guardrails, 'full')
   expect(check().isAligned).toBe(true)
   p[15].y = p[11].y - 0.08
@@ -120,13 +121,16 @@ it('checks the weakest movement, both sides and the repeated Mountain before pro
     points: 950, samples: 10, upperSamples: 0, alignedMs: 800 * seconds, practiceMs: 1000 * seconds,
   })
   const strong = {
-    mountain: stable(40), 'raised-arms': stable(20), 'standing-side-bend': stable(40), chair: stable(15),
+    mountain: stable(40), 'raised-arms': stable(20), chair: stable(15),
+    'standing-side-bend': { ...stable(40), sides: { RIGHT: stable(20), LEFT: stable(20) } },
   }
   expect(recommendedFlow(beginner.name, [], strong, 5)).toBe(flows[4])
   expect(recommendedFlow(beginner.name, [], strong, 4)).toBe(desk)
   expect(recommendedFlow(beginner.name, [], { ...strong, mountain: stable(20) }, 5)).toBe(desk)
-  for (const weaker of [{ points: 520 }, { alignedMs: 2000 }, stable(20)]) {
-    const partial = { ...strong, 'standing-side-bend': { ...stable(40), ...weaker } }
+  expect(recommendedFlow(beginner.name, [], { ...strong, 'standing-side-bend': stable(40) }, 5)).toBe(desk)
+  for (const weaker of [{ points: 520 }, { alignedMs: 2000 }, stable(10)]) {
+    const sides = { RIGHT: stable(30), LEFT: { ...stable(20), ...weaker } }
+    const partial = { ...strong, 'standing-side-bend': { ...stable(40), sides } }
     expect(recommendedFlow(beginner.name, [], partial, 5)).toBe(desk)
   }
   for (const upperSamples of [1, 10]) {

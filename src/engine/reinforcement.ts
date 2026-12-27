@@ -3,7 +3,7 @@ import { DRIFT_MS } from './coaching'
 export type RuleFeedback = { ids: number[]; ok: boolean | null; cue?: string }
 export const RECOVERY_MS = 500
 // The camera normally samples at 12–18 fps. Allow occasional dropped frames,
-// while requiring observations between the start and end of a recovery.
+// while requiring observations throughout both the issue and its recovery.
 export const MAX_FRAME_GAP_MS = 300
 
 // Follow the same visible check through a correction. In particular, a knee
@@ -11,36 +11,38 @@ export const MAX_FRAME_GAP_MS = 300
 // the end of a hold and clock locks all discard a pending affirmation.
 export class Reinforcement {
   private amber = new Map<string, { since: number; cue?: string }>()
-  private resolved?: { key: string; at: number; last: number; counted: boolean; cue?: string }
+  private resolved?: { key: string; at: number; counted: boolean; cue?: string }
   private lastSpoken = -Infinity
+  private lastFrame = -Infinity
 
   reset() {
+    this.lastFrame = -Infinity
     this.amber.clear()
     this.resolved = undefined
   }
 
   observe(rules: readonly RuleFeedback[] | undefined, now: number) {
     if (!rules?.length) return this.reset()
+    if (now < this.lastFrame || now - this.lastFrame > MAX_FRAME_GAP_MS) this.reset()
+    this.lastFrame = now
     const checks = new Map(rules.map((r, index) => [index + ':' + r.ids.join(','), r]))
     for (const [key, { since, cue }] of this.amber) {
       if (checks.get(key)?.ok === false) continue
       if (checks.get(key)?.ok === true && now - since >= DRIFT_MS)
-        this.resolved = { key, at: now, last: now, counted: false, cue }
+        this.resolved = { key, at: now, counted: false, cue }
       this.amber.delete(key)
     }
     for (const [key, { ok, cue }] of checks)
       if (ok === false) this.amber.set(key, { since: this.amber.get(key)?.since ?? now, cue })
     const pending = this.resolved
     if (!pending) return
-    if (this.amber.size || checks.get(pending.key)?.ok !== true ||
-        now < pending.last || now - pending.last > MAX_FRAME_GAP_MS)
+    if (this.amber.size || checks.get(pending.key)?.ok !== true)
       this.resolved = undefined
-    else pending.last = now
   }
 
   private stable(now: number) {
     const fix = this.resolved
-    return fix && fix.last - fix.at >= RECOVERY_MS && now - fix.last <= MAX_FRAME_GAP_MS
+    return fix && this.lastFrame - fix.at >= RECOVERY_MS && now - this.lastFrame <= MAX_FRAME_GAP_MS
   }
 
   // A single movement can fix several checks. Count its stable recovery

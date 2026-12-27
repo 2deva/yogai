@@ -2,7 +2,7 @@ import type { Language } from '../catalog'
 
 type Copy = {
   settle: string; arrival: string; intro: string; enter: string; align: string
-  hold: string; release: string; done: string; paused: string; resume: string
+  hold: string; release: string; done: string; paused: string; resume: string; resumeButton: string
   coach: string; thinking: string; listening: string
   retry: string; textOnly: string
   camera: string; legs: string; view: string; seated: string
@@ -21,6 +21,7 @@ const copy: Record<Exclude<Language, 'unknown'>, Copy> = {
     settle: 'Settle in', arrival: 'Take a breath — starting in a moment…',
     intro: 'Get ready', enter: 'Enter', align: 'Align', hold: 'Hold', release: 'Release', done: 'Done',
     paused: 'Paused', resume: 'Practice paused. Say resume when you are ready.',
+    resumeButton: 'Tap Resume when you’re ready.',
     coach: 'Coach', thinking: 'Thinking…', listening: 'Listening…',
     retry: 'Sorry, I couldn’t answer. Please ask again.', textOnly: 'Here’s my reply in text.',
     camera: 'Find your frame', legs: 'Step back so your legs are in view.', view: 'Move into view so I can see your pose.',
@@ -38,6 +39,7 @@ const copy: Record<Exclude<Language, 'unknown'>, Copy> = {
     settle: 'तैयारी', arrival: 'एक गहरी साँस लीजिए। बस शुरू करने वाले हैं।',
     intro: 'तैयारी', enter: 'तैयारी', align: 'सुधार', hold: 'ठहरिए', release: 'विश्राम', done: 'पूरा हुआ',
     paused: 'विराम', resume: 'अभ्यास रुका है। तैयार हों तो कहिए “जारी रखो”।',
+    resumeButton: 'तैयार हों तो अभ्यास जारी रखने का बटन दबाएँ।',
     coach: 'योग शिक्षक', thinking: 'सोच रहे हैं…', listening: 'सुन रहे हैं…',
     retry: 'माफ़ कीजिए, अभी जवाब नहीं मिल सका। फिर से पूछिए।', textOnly: 'जवाब यहाँ पढ़िए।',
     camera: 'कैमरा', legs: 'थोड़ा पीछे जाइए ताकि पैर भी दिखें।', view: 'कैमरे के सामने आइए ताकि आपका आसन दिखे।',
@@ -55,6 +57,7 @@ const copy: Record<Exclude<Language, 'unknown'>, Copy> = {
     settle: 'సిద్ధం', arrival: 'నెమ్మదిగా శ్వాస తీసుకోండి. కాసేపట్లో మొదలుపెడదాం.',
     intro: 'సిద్ధం', enter: 'సిద్ధం', align: 'సవరణ', hold: 'ఇలాగే ఉండండి', release: 'విశ్రాంతి', done: 'పూర్తయింది',
     paused: 'విరామం', resume: 'సాధన ఆగింది. సిద్ధంగా ఉన్నప్పుడు “కొనసాగించండి” అనండి.',
+    resumeButton: 'సిద్ధంగా ఉన్నప్పుడు కొనసాగించడానికి బటన్ నొక్కండి.',
     coach: 'గురువు', thinking: 'ఆలోచిస్తున్నాను…', listening: 'వింటున్నాను…',
     retry: 'క్షమించండి, జవాబు ఇవ్వలేకపోయాను. మళ్లీ అడగండి.', textOnly: 'జవాబు ఇక్కడ చదవండి.',
     camera: 'కెమెరా', legs: 'కాళ్లు కూడా కనిపించేలా కొంచెం వెనక్కి వెళ్లండి.', view: 'మీ ఆసనం కనిపించేలా కెమెరా ముందుకు రండి.',
@@ -72,6 +75,7 @@ const copy: Record<Exclude<Language, 'unknown'>, Copy> = {
     settle: 'தயாராகுங்கள்', arrival: 'மெதுவாக மூச்சு விடுங்கள். இன்னும் சிறிது நேரத்தில் தொடங்கலாம்.',
     intro: 'தயாராகுங்கள்', enter: 'தொடங்கலாம்', align: 'சரிசெய்யுங்கள்', hold: 'அப்படியே இருங்கள்', release: 'தளர்த்துங்கள்', done: 'முடிந்தது',
     paused: 'இடைவேளை', resume: 'பயிற்சியை நிறுத்தி வைத்துள்ளோம். தயாரானதும் “தொடருங்கள்” என்று சொல்லுங்கள்.',
+    resumeButton: 'தயாரானதும் பயிற்சியைத் தொடர பொத்தானை அழுத்துங்கள்.',
     coach: 'பயிற்சியாளர்', thinking: 'யோசிக்கிறேன்…', listening: 'கேட்கிறேன்…',
     retry: 'மன்னிக்கவும், பதில் சொல்ல முடியவில்லை. மீண்டும் கேளுங்கள்.', textOnly: 'பதிலை இங்கே படியுங்கள்.',
     camera: 'கேமரா', legs: 'கால்கள் தெரியும்படி சற்றுப் பின்னால் செல்லுங்கள்.', view: 'உங்கள் உடல் தெரியும்படி கேமரா முன் வாருங்கள்.',
@@ -89,6 +93,7 @@ const copy: Record<Exclude<Language, 'unknown'>, Copy> = {
     settle: 'ಸಿದ್ಧರಾಗಿ', arrival: 'ನಿಧಾನವಾಗಿ ಉಸಿರಾಡಿ. ಇನ್ನೇನು ಶುರು ಮಾಡೋಣ.',
     intro: 'ಸಿದ್ಧರಾಗಿ', enter: 'ಆರಂಭ', align: 'ಸರಿಪಡಿಸಿ', hold: 'ಹೀಗೆಯೇ ಇರಿ', release: 'ಸಡಿಲಿಸಿ', done: 'ಮುಗಿದಿದೆ',
     paused: 'ವಿರಾಮ', resume: 'ಅಭ್ಯಾಸ ನಿಂತಿದೆ. ಸಿದ್ಧರಾದಾಗ “ಮುಂದುವರಿಸಿ” ಎಂದು ಹೇಳಿ.',
+    resumeButton: 'ಸಿದ್ಧರಾದಾಗ ಅಭ್ಯಾಸ ಮುಂದುವರಿಸಲು ಬಟನ್ ಒತ್ತಿ.',
     coach: 'ತರಬೇತುದಾರ', thinking: 'ಯೋಚಿಸುತ್ತಿದ್ದೇನೆ…', listening: 'ಕೇಳುತ್ತಿದ್ದೇನೆ…',
     retry: 'ಕ್ಷಮಿಸಿ, ಉತ್ತರಿಸಲು ಆಗಲಿಲ್ಲ. ಮತ್ತೊಮ್ಮೆ ಕೇಳಿ.', textOnly: 'ಉತ್ತರವನ್ನು ಇಲ್ಲಿ ಓದಿ.',
     camera: 'ಕ್ಯಾಮೆರಾ', legs: 'ಕಾಲುಗಳೂ ಕಾಣುವಂತೆ ಸ್ವಲ್ಪ ಹಿಂದೆ ಹೋಗಿ.', view: 'ನಿಮ್ಮ ಭಂಗಿ ಕಾಣುವಂತೆ ಕ್ಯಾಮೆರಾ ಮುಂದೆ ಬನ್ನಿ.',
@@ -106,6 +111,7 @@ const copy: Record<Exclude<Language, 'unknown'>, Copy> = {
     settle: 'തയ്യാറാകൂ', arrival: 'പതുക്കെ ശ്വാസമെടുക്കൂ. അൽപ്പസമയത്തിനകം തുടങ്ങാം.',
     intro: 'തയ്യാറാകൂ', enter: 'തുടങ്ങാം', align: 'ക്രമീകരിക്കൂ', hold: 'ഇങ്ങനെ തുടരൂ', release: 'അയയ്ക്കൂ', done: 'പൂർത്തിയായി',
     paused: 'ഇടവേള', resume: 'പരിശീലനം നിർത്തിവച്ചിരിക്കുന്നു. തയ്യാറാകുമ്പോൾ “തുടരൂ” എന്ന് പറയൂ.',
+    resumeButton: 'തയ്യാറാകുമ്പോൾ പരിശീലനം തുടരാൻ ബട്ടൺ അമർത്തൂ.',
     coach: 'പരിശീലകൻ', thinking: 'ആലോചിക്കുന്നു…', listening: 'കേൾക്കുന്നുണ്ട്…',
     retry: 'ക്ഷമിക്കണം, മറുപടി നൽകാനായില്ല. വീണ്ടും ചോദിക്കൂ.', textOnly: 'മറുപടി ഇവിടെ വായിക്കൂ.',
     camera: 'ക്യാമറ', legs: 'കാലുകളും കാണാൻ അല്പം പിന്നിലേക്ക് നീങ്ങൂ.', view: 'നിങ്ങളുടെ നില കാണാൻ ക്യാമറയ്ക്കു മുന്നിലേക്ക് വരൂ.',
@@ -123,6 +129,7 @@ const copy: Record<Exclude<Language, 'unknown'>, Copy> = {
     settle: 'প্রস্তুতি', arrival: 'ধীরে শ্বাস নিন। একটু পরেই শুরু করব।',
     intro: 'প্রস্তুত হন', enter: 'শুরু করুন', align: 'ঠিক করে নিন', hold: 'এভাবে থাকুন', release: 'ছেড়ে দিন', done: 'শেষ',
     paused: 'বিরতি', resume: 'অনুশীলন থেমে আছে। তৈরি হলে বলুন “চালিয়ে যান”।',
+    resumeButton: 'তৈরি হলে অনুশীলন চালিয়ে যেতে বোতাম চাপুন।',
     coach: 'প্রশিক্ষক', thinking: 'ভাবছি…', listening: 'শুনছি…',
     retry: 'দুঃখিত, উত্তর দিতে পারিনি। আবার জিজ্ঞেস করুন।', textOnly: 'উত্তরটা এখানে পড়ুন।',
     camera: 'ক্যামেরা', legs: 'পা দুটো যাতে দেখা যায়, একটু পিছিয়ে যান।', view: 'আপনার ভঙ্গি দেখতে ক্যামেরার সামনে আসুন।',
@@ -140,6 +147,7 @@ const copy: Record<Exclude<Language, 'unknown'>, Copy> = {
     settle: 'तयारी', arrival: 'हळूच श्वास घ्या. थोड्याच वेळात सुरुवात करूया.',
     intro: 'तयार व्हा', enter: 'सुरुवात', align: 'सुधारणा', hold: 'असेच थांबा', release: 'सैल सोडा', done: 'पूर्ण झाले',
     paused: 'विराम', resume: 'सराव थांबला आहे. तयार झाल्यावर “पुढे सुरू ठेवा” म्हणा.',
+    resumeButton: 'तयार झाल्यावर सराव पुढे सुरू ठेवण्यासाठी बटण दाबा.',
     coach: 'प्रशिक्षक', thinking: 'विचार करत आहे…', listening: 'ऐकत आहे…',
     retry: 'माफ करा, उत्तर देता आलं नाही. पुन्हा विचारा.', textOnly: 'उत्तर इथे वाचा.',
     camera: 'कॅमेरा', legs: 'पाय दिसतील असे थोडे मागे जा.', view: 'तुमचे आसन दिसेल असे कॅमेऱ्यासमोर या.',
@@ -157,6 +165,7 @@ const copy: Record<Exclude<Language, 'unknown'>, Copy> = {
     settle: 'તૈયારી', arrival: 'હળવેથી શ્વાસ લો. થોડી વારમાં શરૂ કરીએ.',
     intro: 'તૈયાર થાઓ', enter: 'શરૂઆત', align: 'સુધારો', hold: 'આમ જ રહો', release: 'ઢીલા છોડો', done: 'પૂરું થયું',
     paused: 'વિરામ', resume: 'અભ્યાસ થોભ્યો છે. તૈયાર હો ત્યારે “ચાલુ રાખો” કહો.',
+    resumeButton: 'તૈયાર હો ત્યારે અભ્યાસ ચાલુ રાખવા બટન દબાવો.',
     coach: 'યોગ શિક્ષક', thinking: 'વિચારું છું…', listening: 'સાંભળું છું…',
     retry: 'માફ કરશો, જવાબ આપી શક્યો નહીં. ફરી પૂછો.', textOnly: 'જવાબ અહીં વાંચો.',
     camera: 'કેમેરા', legs: 'પગ દેખાય એ રીતે થોડા પાછળ જાઓ.', view: 'તમારું આસન દેખાય એ રીતે કેમેરા સામે આવો.',
@@ -174,6 +183,7 @@ const copy: Record<Exclude<Language, 'unknown'>, Copy> = {
     settle: 'ਤਿਆਰੀ', arrival: 'ਹੌਲੀ ਜਿਹਾ ਸਾਹ ਲਓ। ਥੋੜ੍ਹੀ ਦੇਰ ਵਿੱਚ ਸ਼ੁਰੂ ਕਰਾਂਗੇ।',
     intro: 'ਤਿਆਰ ਹੋਵੋ', enter: 'ਸ਼ੁਰੂ ਕਰੋ', align: 'ਸੁਧਾਰ ਕਰੋ', hold: 'ਇੰਝ ਹੀ ਰਹੋ', release: 'ਢਿੱਲੇ ਛੱਡੋ', done: 'ਪੂਰਾ ਹੋਇਆ',
     paused: 'ਵਿਰਾਮ', resume: 'ਅਭਿਆਸ ਰੁਕਿਆ ਹੈ। ਤਿਆਰ ਹੋ ਕੇ “ਜਾਰੀ ਰੱਖੋ” ਕਹੋ।',
+    resumeButton: 'ਤਿਆਰ ਹੋ ਕੇ ਅਭਿਆਸ ਜਾਰੀ ਰੱਖਣ ਲਈ ਬਟਨ ਦਬਾਓ।',
     coach: 'ਯੋਗ ਅਧਿਆਪਕ', thinking: 'ਸੋਚ ਰਹੇ ਹਾਂ…', listening: 'ਸੁਣ ਰਹੇ ਹਾਂ…',
     retry: 'ਮਾਫ਼ ਕਰਨਾ, ਜਵਾਬ ਨਹੀਂ ਦੇ ਸਕਿਆ। ਦੁਬਾਰਾ ਪੁੱਛੋ।', textOnly: 'ਜਵਾਬ ਇੱਥੇ ਪੜ੍ਹੋ।',
     camera: 'ਕੈਮਰਾ', legs: 'ਥੋੜ੍ਹਾ ਪਿੱਛੇ ਜਾਓ ਤਾਂ ਜੋ ਲੱਤਾਂ ਵੀ ਦਿਸਣ।', view: 'ਕੈਮਰੇ ਅੱਗੇ ਆਓ ਤਾਂ ਜੋ ਤੁਹਾਡਾ ਆਸਣ ਦਿਸੇ।',
@@ -191,6 +201,7 @@ const copy: Record<Exclude<Language, 'unknown'>, Copy> = {
     settle: 'ପ୍ରସ୍ତୁତି', arrival: 'ଧୀରେ ଶ୍ୱାସ ନିଅନ୍ତୁ। ଆଉ ଟିକେ ପରେ ଆରମ୍ଭ କରିବା।',
     intro: 'ପ୍ରସ୍ତୁତ ହୁଅନ୍ତୁ', enter: 'ଆରମ୍ଭ', align: 'ସୁଧାରନ୍ତୁ', hold: 'ଏମିତି ରୁହନ୍ତୁ', release: 'ଢିଲା ଛାଡ଼ନ୍ତୁ', done: 'ଶେଷ ହେଲା',
     paused: 'ବିରତି', resume: 'ଅଭ୍ୟାସ ଅଟକିଛି। ପ୍ରସ୍ତୁତ ହେଲେ “ଚାଲୁ ରଖନ୍ତୁ” କୁହନ୍ତୁ।',
+    resumeButton: 'ପ୍ରସ୍ତୁତ ହେଲେ ଅଭ୍ୟାସ ଜାରି ରଖିବାକୁ ବଟନ୍ ଦବାନ୍ତୁ।',
     coach: 'ପ୍ରଶିକ୍ଷକ', thinking: 'ଭାବୁଛି…', listening: 'ଶୁଣୁଛି…',
     retry: 'କ୍ଷମା କରନ୍ତୁ, ଉତ୍ତର ଦେଇପାରିଲି ନାହିଁ। ଆଉ ଥରେ ପଚାରନ୍ତୁ।', textOnly: 'ଉତ୍ତର ଏଠାରେ ପଢ଼ନ୍ତୁ।',
     camera: 'କ୍ୟାମେରା', legs: 'ଗୋଡ଼ ଦେଖାଯିବା ପାଇଁ ଟିକେ ପଛକୁ ଯାଆନ୍ତୁ।', view: 'ଆପଣଙ୍କ ଆସନ ଦେଖିବା ପାଇଁ କ୍ୟାମେରା ଆଗକୁ ଆସନ୍ତୁ।',

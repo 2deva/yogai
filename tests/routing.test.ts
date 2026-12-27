@@ -232,3 +232,21 @@ it('keeps recap usable with damaged or blocked device history', () => {
   expect(recentSessions()).toEqual([])
   expect(() => saveSession({ ...initial([0]), elapsed: 1000 })).not.toThrow()
 })
+
+it('restores independent side measurements and discards corrupt side records', () => {
+  let value = '[]'
+  vi.stubGlobal('localStorage', {
+    getItem: () => value, setItem: (_key: string, data: string) => { value = data },
+  })
+  let s = practicing([5])
+  for (let t = 0; t <= 2000; t += 100) s = tick(s, t, 100)
+  saveSession(s)
+  const [entry] = recentSessions()
+  expect(entry.poseMetrics?.['standing-side-bend']?.sides).toEqual({
+    RIGHT: { samples: 21, points: 2100, practiceMs: 2000, alignedMs: 1400, upperSamples: 0 },
+  })
+  const metric = entry.poseMetrics!['standing-side-bend']!
+  metric.sides!.RIGHT!.alignedMs = 3000
+  value = JSON.stringify([entry])
+  expect(recentSessions()).toEqual([])
+})

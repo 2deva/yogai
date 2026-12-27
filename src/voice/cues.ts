@@ -14,6 +14,7 @@ const keys: Record<string, string> = {
   'Straighten your leg': 'straighten_one_leg',
   'Keep your arms at or below shoulder height': 'limit_shoulders',
   'Open your arms gently to the sides': 'open_arms',
+  'Rest your hands on your hips': 'hands_on_hips',
   'Relax your arms': 'relax_arms',
   'Reach out at shoulder height': 'shoulder_height',
   'Reach higher': 'reach_higher',

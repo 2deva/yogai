@@ -1481,6 +1481,13 @@ header:has(+ main .studio) nav {
     padding: 6px;
     min-width: 64px;
   }
+  .studio .controls:has([aria-pressed]) {
+    flex-wrap: nowrap;
+  }
+  .studio .controls:has([aria-pressed]) button {
+    min-width: 44px;
+    padding-inline: 3px;
+  }
   .studio.cal .stage {
     display: block;
   }

@@ -97,7 +97,7 @@ export function beat(
     return {
       phase: phaseOf(s, live.steadyCue, false),
       pill: copy.paused,
-      text: copy.resume,
+      text: copy.resumeButton,
       speak: null,
       cueKey: null,
       remainingSeconds,

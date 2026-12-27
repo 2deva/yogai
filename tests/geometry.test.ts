@@ -11,7 +11,7 @@ import { poses, type Language } from '../src/catalog'
 import { guidedLines } from '../src/engine/guidedLines'
 import { mirror } from '../src/engine/instructorPlayer'
 import { flip, initial } from '../src/engine/sessionMachine'
-import { fixture, position, reflectBody } from './poseFixtures'
+import { fixture, handsOnHips, position, reflectBody } from './poseFixtures'
 import { cueKeyFor } from '../src/voice/cues'
 it('centers a tall video in a wide box before reflection', () => {
   expect(containRect(100, 200, 500, 200)).toEqual({
@@ -180,6 +180,7 @@ it.each(['warrior-i', 'warrior-ii'] as const)(
     const shallow = evaluatePose(slug, p)
     expect(shallow.primaryCueKey).toBe('Bend your front knee a little more')
     expect(cueKeyFor(shallow.primaryCueKey, shallow.score)).toBe('adjust_knee')
+    if (slug === 'warrior-i') handsOnHips(p)
     expect(evaluatePose(slug, p, 'RIGHT', undefined, [], 'full', { easier: true }).isAligned).toBe(true)
   },
 )
@@ -208,10 +209,7 @@ it('uses the shoulder limit for Star and never calls for overhead arms', () => {
 it('accepts hands on hips for easier Star and Warrior I', () => {
   for (const slug of ['five-pointed-star', 'warrior-i'] as const) {
     const p = fixture(slug)
-    for (const i of [0, 1]) {
-      p[13 + i] = position(i ? -2 : 2, -2)
-      p[15 + i] = p[23 + i]
-    }
+    handsOnHips(p)
     expect(evaluatePose(slug, p).isAligned).toBe(false)
     expect(evaluatePose(slug, p, 'RIGHT', undefined, [], 'full', { easier: true }).isAligned).toBe(true)
   }

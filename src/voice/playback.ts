@@ -1,5 +1,5 @@
 import { EchoDefense } from './echoDefense'
-import type { PlayingStream } from './mp3Stream'
+import { plausibleSpeech, type PlayingStream } from './mp3Stream'
 
 export const CONVERSATION_QUIET_MS = 8000
 export const BREATH_GAP_MS = 650
@@ -13,6 +13,7 @@ export type Ticket = Readonly<{
   kind: 'guidance' | 'event' | 'user'
   token: AudioToken
   signal: AbortSignal
+  capture?: Readonly<{ epoch: number; at: number }>
 }>
 type Owner = Ticket & {
   controller: AbortController
@@ -54,14 +55,14 @@ export class Playback {
     return !!this.current && this.current.kind !== 'user'
   }
   owns(ticket: Ticket) {
-    return ticket === this.current
+    return !!this.current && ticket === this.current
   }
   canListen() {
     return this.echo.open(this.echo.playbackEpoch, performance.now())
   }
-  private claim(kind: Ticket['kind']): Ticket {
+  private claim(kind: Ticket['kind'], capture?: Ticket['capture']): Ticket {
     const controller = new AbortController()
-    this.current = { kind, controller, signal: controller.signal, token: this.token }
+    this.current = { kind, controller, signal: controller.signal, token: this.token, capture }
     return this.current
   }
   // Boundaries and safety warnings can follow a reply before the caption
@@ -75,13 +76,16 @@ export class Playback {
   }
   listen(): Ticket | undefined {
     if (this.inTurn) return
-    // A VAD onset already in flight can arrive just as a clip starts.
-    if (!this.playing && !this.canListen()) return
+    // Only an eligible onset can preempt a pending decode. Once playback
+    // starts, a late VAD event may be the coach's own voice.
+    const capture = this.echo.capture(performance.now())
+    if (!capture) return
     this.cancelAutomatic()
-    if (!this.current) return this.claim('user')
+    if (!this.current) return this.claim('user', capture)
   }
   accept(ticket: Ticket, text: string) {
-    return this.owns(ticket) && this.echo.accept(text, this.echo.playbackEpoch, performance.now())
+    return this.owns(ticket) && !!ticket.capture &&
+      this.echo.accept(text, ticket.capture.epoch, ticket.capture.at)
   }
   // Decoding and AudioContext.resume() may never settle on a blocked device.
   // A lost onended must not leave a dialogue holding the practice clock.
@@ -174,7 +178,7 @@ export class Playback {
     this.expireReply(ticket, 30000)
     void stream.done.then(async ({ completed, position }) => {
       if (!this.owns(ticket)) return
-      if (completed) return this.release(ticket, true, true)
+      if (completed && plausibleSpeech(text, position)) return this.release(ticket, true, true)
       this.expireReply(ticket, 5000)
       try {
         const buffer = await recover()
@@ -182,8 +186,11 @@ export class Playback {
         if (context.state === 'suspended') await context.resume()
         if (!this.owns(ticket)) return
         if (context.state !== 'running') throw Error('Audio unavailable')
-        if (position >= buffer.duration) return this.release(ticket, true, true)
-        this.startBuffer(owner, context, buffer, text, onEnd, position)
+        if (!Number.isFinite(buffer.duration) || buffer.duration <= 0) throw Error('Empty repair')
+        // A new synthesis can be shorter. Replay it if seeking would leave
+        // only silence or clip the last syllable.
+        const offset = position > 0 && position < buffer.duration - 0.2 ? position : 0
+        this.startBuffer(owner, context, buffer, text, onEnd, offset)
       } catch {
         this.finish(ticket, true)
       }

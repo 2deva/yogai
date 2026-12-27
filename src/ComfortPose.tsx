@@ -1,5 +1,5 @@
 import { type Slug, type poses } from './catalog'
-import { modifiesArms, type ComfortMode } from './engine/comfort'
+import { armVariation, type ComfortMode } from './engine/comfort'
 import { mirror } from './engine/instructorPlayer'
 import type { Side } from './engine/mirrorMath'
 
@@ -63,26 +63,34 @@ function Arm({ elbow, hand }: { elbow: Point; hand: Point }) {
 
 // The drawings face screen right. Reflect the artwork independently of
 // the recording, whose original screen side varies from pose to pose.
-export function ComfortPose({ slug, side = 'RIGHT' }: { slug: Slug; side?: Side }) {
+function ComfortPose({ slug, side = 'RIGHT', variation }: {
+  slug: Slug; side?: Side; variation: NonNullable<ReturnType<typeof armVariation>>
+}) {
   const seated = slug.startsWith('seated-')
   const stretch = slug === 'seated-side-stretch'
   const triangle = slug === 'triangle'
   const warrior = slug === 'warrior-i' || slug === 'warrior-ii'
   const wide = triangle || slug === 'five-pointed-star'
+  const shorter = variation === 'hips'
   const chair = slug === 'chair'
   const squat = slug === 'goddess'
   const lean = triangle ? 40 : stretch || slug === 'standing-side-bend' ? 17 : chair ? 25 : 0
-  const depth = seated ? 96 : squat || chair ? 117 : warrior ? 122 : wide ? 135 : 150
+  const depth = seated ? 96 : squat || chair ? 117 : warrior ? (shorter ? 132 : 122) : wide && !shorter ? 135 : 150
 
   function leg(left: boolean) {
     if (seated) return <Leg knee={[34, 22]} ankle={[34, depth]} far={left} />
     if (squat) return <Leg knee={[82, 44]} ankle={[85, depth]} far={left} />
     if (chair) return <Leg knee={[left ? -31 : 65, 46]} ankle={[left ? -16 : 48, depth]} far={left} reverseFoot={left} />
+    if (shorter && warrior) return left
+      ? <Leg knee={[46, depth / 2]} ankle={[78, depth]} far reverseFoot />
+      : <Leg knee={[68, 52]} ankle={[68, depth]} />
     if (warrior && !left) return <Leg knee={[81, 48]} ankle={[81, depth]} />
+    if (shorter) return <Leg knee={[36, depth / 2]} ankle={[58, depth]} far={left} />
     if (warrior || wide) return <Leg knee={[55, depth / 2]} ankle={[96, depth]} far={left} reverseFoot={slug === 'warrior-i'} />
     return <Leg knee={[15, 74]} ankle={[15, depth]} far={left} />
   }
   function arm(left: boolean) {
+    if (variation === 'hips') return <Arm elbow={[51, -46]} hand={[30, -16]} />
     if (stretch || slug === 'seated-namaste') return left
       ? <Arm elbow={[37, -42]} hand={[31, 0]} />
       : <Arm elbow={[44, -45]} hand={[35, -10]} />
@@ -93,7 +101,7 @@ export function ComfortPose({ slug, side = 'RIGHT' }: { slug: Slug; side?: Side 
     return <Arm elbow={[51, -46]} hand={[30, -16]} />
   }
   return (
-    <svg className="comfort-pose" data-pose={slug} aria-hidden="true" viewBox="0 -8 340 340"
+    <svg className="comfort-pose" data-pose={slug} data-arms={variation} aria-hidden="true" viewBox="0 -8 340 340"
       style={{ transform: mirror({ activeScreenSide: 'RIGHT' }, side) }}>
       <circle cx="170" cy="164" r="131" fill="#f4ddc3" />
       <circle cx="170" cy="164" r="137" fill="none" stroke="#e5c8a9" />
@@ -122,6 +130,7 @@ export function ComfortPose({ slug, side = 'RIGHT' }: { slug: Slug; side?: Side 
 export function PosePoster({ pose, comfort, side, easier }: {
   pose: Pose; comfort: ComfortMode; side?: Side; easier?: boolean
 }) {
-  if (modifiesArms(pose.slug, comfort, easier)) return <ComfortPose slug={pose.slug} side={side} />
+  const variation = armVariation(pose.slug, comfort, easier)
+  if (variation) return <ComfortPose slug={pose.slug} side={side} variation={variation} />
   return <img alt="" src={'/poses/' + pose.slug + '.jpg'} style={{ transform: mirror(pose, side) }} />
 }

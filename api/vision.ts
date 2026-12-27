@@ -1,7 +1,7 @@
 import { endpoint, sarvam, chat } from '../server/sarvam.js'
 import { markdown } from '../server/markdown.js'
 import { documentCodes, documentLanguage, noteLanguage } from '../server/noteLanguage.js'
-import { contradicted } from '../server/noteEvidence.js'
+import { noteEvidence } from '../server/noteEvidence.js'
 import { legacyTags, type ScanOutcome, type NoteScanResult } from '../src/engine/noteTypes.js'
 export { documentLanguage }
 
@@ -21,7 +21,7 @@ const extractionPrompt = [
   '- "shoulder-gentle": shoulder pain, shoulder injury, or advice to avoid raising arms overhead',
   '- "back-gentle": back, waist, spine, or neck pain/injury, or advice to avoid deep bends or twists',
   '- "balance-support": balance issues, dizziness, vertigo, fall risk, or advice to use support',
-  'Only include affirmative findings or actual movement limits. Exclude symptoms or restrictions the document denies, including negation suffixes and transliterations. A prohibition on movement is a restriction. Clearance for normal practice is not.',
+  'Check each finding against its own source clause. Only include affirmative findings or actual movement limits. Exclude symptoms or restrictions the document denies, including negation suffixes and transliterations. A prohibition on movement is a restriction. Clearance for normal practice is not.',
   'Use outcome "restrictions" only for clear restrictions. Use "none" only if the note clearly establishes there are no restrictions. If it is incomplete, unclear or inconclusive use "uncertain".',
   `Use a language_code from ${documentCodes.join(', ')} if identifiable. Otherwise omit it. Never diagnose or include personal details.`,
   'Write "summary" as one short plain sentence strictly in the original language and script of the document. Follow the dominant language of mixed notes and keep Latin transliterations in Latin script. Never put a guardrail ID in "summary".',
@@ -37,7 +37,7 @@ const indicMedical = [
   /दर्द|कंध[ाेो]|कन्ध[ाेो]|घुटन|पीठ|कमर|गर्दन|चक्कर|संतुलन|चोट|फ़?िज़?ियो|डॉक्टर|बचें|रीढ़|मोच|दुखण|वेदना|खांद|गुडघ|पाठदुखी|पीडा|दुःख|शूल|चिकित्स|सावस्रि|बेराम|दुखाइ|घुँडा|घुट्ट|दरद|डाक्टर/,
   /నొప్పి|(?<![\p{L}\p{M}])భుజ|మోకా|వెన్ను|నడుము|మెడ|కళ్ళు తిరగ|గాయం|వైద్య|ఫిజియో|డాక్టర్|బెణుకు/u,
   /வலி|தோள்பட்டை|தோள்|முழங்கால்|முதுகு|கழுத்து|தலைச்சுற்ற|காயம்|மருத்துவர்|பிசியோ/,
-  /ನೋವು|ಭುಜ|ಮೊಣಕಾಲು|ಬೆನ್ನು|ಸೊಂಟ|ಕುತ್ತಿಗೆ|ತಲೆಸುತ್ತು|ಸಮತೋಲನ|ಗಾಯ|ವೈದ್ಯ|ಫಿಸಿಯೋ/,
+  /ನೋವ|ಭುಜ|ಮೊಣಕಾಲ|ಬೆನ್ನು|ಸೊಂಟ|ಕುತ್ತಿಗೆ|ತಲೆಸುತ್ತು|ಸಮತೋಲನ|ಗಾಯ|ವೈದ್ಯ|ಫಿಸಿಯೋ/,
   /വേദന|തോൾ|തോളിൽ|കാൽമുട്ട്|മുതുക്|കഴുത്ത്|തലകറക്ക|പരിക്ക്|ഡോക്ടർ|ഫിസിയോ/,
   /ব্যথা|বিষ|কাঁধ|হাঁটু|আঁঠু|পিঠ|কোমর|কঁকাল|ঘাড়|মাথা ঘোর|আঘাত|ডাক্তার|ফিজিও/,
   /દુખાવ|ખભા|ઘૂંટણ|પીઠ|કમર|ગરદન|ચક્કર|ઈજા|ડૉક્ટર|ફિઝિયો/,
@@ -62,9 +62,13 @@ type Validation = {
   retry: 'format' | 'summary' | null
 }
 
+function isOutcome(value: unknown): value is ScanOutcome {
+  return value === 'none' || value === 'unrelated' || value === 'uncertain' || value === 'restrictions'
+}
+
 // Record the proposed set even when metadata or a list needs repairing.
 // A repair cannot silently swap one protection for another.
-function proposal({ guardrails, tags, summary, outcome }: Record<string, unknown>) {
+function proposal({ guardrails, tags, summary, outcome, is_medical_note }: Record<string, unknown>) {
   const found = new Set<string>()
   let malformed = false
   for (const list of [guardrails, tags]) {
@@ -88,7 +92,12 @@ function proposal({ guardrails, tags, summary, outcome }: Record<string, unknown
   const ids = allowedGuardrails.filter(id => found.has(id))
   const known = ids.length > 0 || misplaced.length > 0 || Array.isArray(guardrails) ||
     Array.isArray(tags) || outcome === 'none' || outcome === 'unrelated'
-  return { raw, ids, malformed, known, hasIdentifier: !!misplaced.length }
+  // Retain semantic evidence even when a malformed list or metadata field
+  // prevents validation. A formatting retry may not reverse a denial.
+  const evidence = noteEvidence(raw)
+  const denied = allowedGuardrails.filter(id => evidence.contradicts(id, 'summary'))
+  const stated = is_medical_note === false ? 'unrelated' : isOutcome(outcome) ? outcome : undefined
+  return { raw, ids, malformed, known, hasIdentifier: !!misplaced.length, denied, stated }
 }
 
 function validate(note: string, source: Source, result: Record<string, unknown>, proposed = proposal(result)): Validation {
@@ -98,8 +107,7 @@ function validate(note: string, source: Source, result: Record<string, unknown>,
       (medical !== undefined && typeof medical !== 'boolean') ||
       (language_code !== undefined && documentLanguage(language_code) === 'auto') ||
       (summary !== undefined && typeof summary !== 'string') ||
-      (outcome !== undefined && (typeof outcome !== 'string' ||
-        !['restrictions', 'none', 'unrelated', 'uncertain'].includes(outcome))))
+      (outcome !== undefined && !isOutcome(outcome)))
     return malformed
 
   const { raw, hasIdentifier } = proposed
@@ -115,9 +123,9 @@ function validate(note: string, source: Source, result: Record<string, unknown>,
   if (outcome === 'unrelated') return malformed
 
   if (proposed.malformed) return malformed
-  const deniedByNote = contradicted(note, 'note')
-  const deniedBySummary = contradicted(raw, 'summary')
-  const ids = proposed.ids.filter(id => !deniedByNote(id) && !deniedBySummary(id))
+  const evidence = noteEvidence(note)
+  if (evidence.onlyDenials) return { scan: fallback(source, 'none', language_code), retry: null }
+  const ids = proposed.ids.filter(id => !evidence.contradicts(id, 'note') && !proposed.denied.includes(id))
   const conflict = ids.length !== proposed.ids.length
   if (!ids.length) {
     if (conflict) return { scan: malformed.scan, retry: null }
@@ -143,7 +151,7 @@ export function extractComfortResult(note: string, result: Record<string, unknow
 async function extract(note: string, hint: unknown, signal: AbortSignal) {
   const source = noteLanguage(note, hint)
   let previous: Validation | undefined
-  let firstIds: string | undefined
+  let first: ReturnType<typeof proposal> | undefined
   if (!note.trim()) return fallback(source, 'uncertain')
   for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
     const prompt = attempt === 0 ? extractionPrompt : extractionPrompt +
@@ -152,12 +160,14 @@ async function extract(note: string, hint: unknown, signal: AbortSignal) {
       const result = await chat(prompt, { note }, signal)
       const proposed = proposal(result)
       const checked = validate(note, source, result, proposed)
-      if ((firstIds !== undefined && firstIds !== proposed.ids.join()) ||
+      if ((first?.known && first.ids.join() !== proposed.ids.join()) ||
+          (first?.stated && first.stated !== (proposed.stated ?? checked.scan.outcome)) ||
+          first?.denied.some(id => proposed.ids.includes(id) && !proposed.denied.includes(id)) ||
           (previous?.retry === 'summary' && (previous.scan.outcome !== checked.scan.outcome ||
             previous.scan.guardrails.join() !== checked.scan.guardrails.join()))) {
         return fallback(source, 'uncertain', result.language_code)
       }
-      if (proposed.known) firstIds = proposed.ids.join()
+      first = proposed
       previous = checked
       if (!checked.retry) break
     } catch {

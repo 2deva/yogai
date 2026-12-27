@@ -125,7 +125,7 @@ export function activeLine(s: SessionState, beat: Beat, sinceLastCue: number) {
   if (!fitsHold(s)) return null
   if (beat.speak === 'correction' && beat.cueKey)
     return sinceLastCue >= 6000 ? beat.cueKey : null
-  // The easier command already speaks the modification in the user's turn.
+  if (beat.speak === 'modification') return 'modification'
   if (beat.speak !== 'breath' || sinceLastCue < 4000) return null
   const offset = s.practice[s.side] - targetMs(s) / 2
   return offset >= 0 && offset <= 2000 ? 'breath' : null

@@ -1,22 +1,26 @@
 import type { Side } from './mirrorMath'
 
-// Positive angles and offsets point to the student's right. Head offsets
-// use shoulder widths so a laptop crop and a full view share thresholds.
+// Positive angles and offsets point to the student's right. All horizontal
+// distances use camera widths, independent of the size of the visible card.
 type LeanSample = {
+  nose: number
+  span: number
   slope: number
-  head: number
-  hips?: { tilt: number; head: number }
+  overShoulders: number
+  hips?: { tilt: number; overHips: number }
 }
 
 function average(frames: LeanSample[]): LeanSample {
   const mean = (value: (sample: LeanSample) => number) =>
     frames.reduce((sum, sample) => sum + value(sample), 0) / frames.length
   return {
+    nose: mean(s => s.nose),
+    span: mean(s => s.span),
     slope: mean(s => s.slope),
-    head: mean(s => s.head),
+    overShoulders: mean(s => s.overShoulders),
     hips: frames.every(s => s.hips) ? {
       tilt: mean(s => s.hips!.tilt),
-      head: mean(s => s.hips!.head),
+      overHips: mean(s => s.hips!.overHips),
     } : undefined,
   }
 }
@@ -51,7 +55,7 @@ export function seatedLeanTracker() {
       // resting shoulder line must never become evidence of a side stretch.
       const first = neutral[0]
       if (!first || Math.abs(frame.slope - first.slope) > 2 ||
-          Math.abs(frame.head - first.head) > 0.04 ||
+          Math.abs(frame.nose - first.nose) > 0.04 * first.span ||
           Math.abs((frame.hips?.tilt ?? 0) - (first.hips?.tilt ?? 0)) > 2) {
         neutral.length = 0
         since = now
@@ -66,18 +70,20 @@ export function seatedLeanTracker() {
     }
 
     const sign = side === 'RIGHT' ? 1 : -1
-    // With hips, follow the head and torso together relative to the pelvis.
-    // At a desk, the head must travel beyond the shoulder midpoint as the
-    // shoulders tilt. A shrug or sliding the whole body sideways fails.
+    // A single moving shoulder cannot move the nose or change its scale.
+    const minTravel = 0.03 * reference.span
+    const travel = sign * (frame.nose - reference.nose)
+    // Head travel relative to the body rules out sliding sideways. With
+    // cropped hips, the head must also finish on the requested side of the
+    // shoulders. Their resting slope alone is not a reliable vertical.
     const change = sign * (frame.hips && reference.hips
       ? frame.hips.tilt - reference.hips.tilt : frame.slope - reference.slope)
-    const travel = sign * (frame.hips && reference.hips
-      ? frame.hips.head - reference.hips.head : frame.head - reference.head)
-    // Hips can come back into view after a cropped calibration. Keep their
-    // absolute direction and maximum authoritative even without a baseline.
+    const relativeTravel = sign * (frame.hips && reference.hips
+      ? frame.hips.overHips - reference.hips.overHips : frame.overShoulders - reference.overShoulders)
     const angle = sign * (frame.hips?.tilt ?? frame.slope)
-    if (!minimum || change < minimum || travel < 0.03 ||
-        (frame.hips && !reference.hips && angle < minimum) || angle > 32 || change > 32) {
+    const towardSide = frame.hips ? angle >= minimum : sign * frame.overShoulders >= minTravel
+    if (!minimum || !towardSide || change < minimum || travel < minTravel ||
+        relativeTravel < minTravel || angle > 32 || change > 32) {
       count = 0
       return angle > 32 || change > 32 ? Math.max(angle, change) : 0
     }

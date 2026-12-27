@@ -86,44 +86,64 @@ const fallbackLanguage = {
 
 type Script = keyof typeof scripts
 
-// Use distinctive vocabulary in shared scripts. Hints disambiguate short
-// documents that provide few clues of their own.
-const languageMarkers: Partial<Record<Script, Partial<Record<DocumentLanguage, RegExp>>>> = {
+// A complete word or phrase carries more weight than an inflected root or a
+// distinctive letter. Count each clue once so repeated headings cannot dominate.
+function vocabulary(words: RegExp, roots?: RegExp) {
+  const whole = new RegExp('(?<![\\p{L}\\p{M}])(?:' + words.source + ')(?![\\p{L}\\p{M}])', 'giu')
+  const partial = roots && new RegExp(roots.source, 'giu')
+  return (text: string) =>
+    2 * new Set(text.match(whole)).size + (partial ? new Set(text.match(partial)).size : 0)
+}
+
+const languageMarkers: Partial<Record<Script, Partial<Record<DocumentLanguage, (text: string) => number>>>> = {
   Devanagari: {
-    'brx-IN': /सावस्रि|मोनाखै|गैया|खौ|नङा|बेराम/,
-    'doi-IN': /गोडे च|गोड्ड|नेईं|गेआ ऐ|मिलेआ|बदलेआ/,
-    'kok-IN': /गुडघ्यांत|गुडघ्यांक|आसा|आसता|करचें|टाळचें|मेळूंक|भलायके|सरावाचेर/,
-    'mai-IN': /ठेहुन|अछि|छैक|नहि|कोनो|भेटल|बदलल/,
-    'ne-IN': /घुँड|घुंडा|दुखाइ|दुखाई|छैन|गर्नु|नगर्न|भेटिएन|टिपोट|कुनै/,
-    'sa-IN': /जानु|शूलम्|अस्ति|नास्ति|निषेध|वर्जयेत्|अभ्यासः/,
-    'mr-IN': /गुडघ|खांद|दुखण|दुखत|पाठदुखी|आहे|नाही|नका|नोंद|बदलला|सराव/,
-    'hi-IN': /घुटन|कंध|दर्द है|नहीं|मिला है|अनुसार अभ्यास बदला/,
+    'brx-IN': vocabulary(/मोनाखै|गैया|नङा|बेराम/, /सावस्रि|खौ/),
+    'doi-IN': vocabulary(/गोडे च|नेईं|गेआ ऐ|मिलेआ|बदलेआ/, /गोड्ड/),
+    'kok-IN': vocabulary(/गुडघ्यांत|गुडघ्यांक|आसा|आसता|करचें|टाळचें|मेळूंक|सरावाचेर/, /भलायके/),
+    'mai-IN': vocabulary(/अछि|छैक|नहि|कोनो|भेटल|बदलल/, /ठेहुन/),
+    'ne-IN': vocabulary(/दुखाइ|दुखाई|छैन|गर्नु|नगर्न|भेटिएन|टिपोट|कुनै/, /घुँड|घुंडा/),
+    'sa-IN': vocabulary(/अस्ति|नास्ति|वर्जयेत्|अभ्यासः/, /जानु|शूलम्|निषेध/),
+    'mr-IN': vocabulary(/आहे|नाही|नका|नोंद|बदलला|सराव/, /गुडघ|खांद|दुखण|दुखत|पाठदुखी/),
+    'hi-IN': vocabulary(/दर्द है|नहीं|मिला है|अनुसार अभ्यास बदला|करें/, /घुटन|कंध/),
   },
   Bengali: {
-    'as-IN': /[ৰৱ]|আঁঠু|কঁকাল|বিষ আছে|বিষ নাই|অনুশীলনত|নহয়/,
-    'bn-IN': /হাঁটু|ব্যথা|পাওয়া|হয়েছে/,
+    'as-IN': vocabulary(/বিষ আছে|বিষ নাই|অনুশীলনত|নহয়/, /[ৰৱ]|আঁঠু|কঁকাল/),
+    'bn-IN': vocabulary(/ব্যথা|পাওয়া|হয়েছে/, /হাঁটু/),
   },
   Arabic: {
-    'ks-IN': /[ٲٮۍۄ]|چھُ|چھِ|نہٕ|کانٛہہ|مشقس/,
-    'sd-IN': /[ٻڄڃڊڏڦڻڳ۾ٽ]|ناهي|گوڏي|صحت جو|سور آهي/,
-    'ur-IN': /گھٹنے|نہیں|کے مطابق|ہے|ہاتھ/,
+    'ks-IN': vocabulary(/چھُ|چھِ|نہٕ|کانٛہہ|مشقس/, /[ٲٮۍۄ]/),
+    'sd-IN': vocabulary(/ناهي|گوڏي|صحت جو|سور آهي/, /[ٻڄڃڊڏڦڻڳ۾ٽ]/),
+    'ur-IN': vocabulary(/گھٹنے|نہیں|کے مطابق|ہے|ہاتھ/),
   },
   Latin: {
-    'te-IN': /\b(?:noppi|mokali|bhujam|nadumu)\b/i,
-    'ta-IN': /\b(?:vali illai|muzhang\w*|tholpattai)\b/i,
-    'mr-IN': /\b(?:gudgh\w*|dukhat|aahe)\b/i,
-    'ne-IN': /\b(?:dukhai|chhaina)\b/i,
-    'gu-IN': /\b(?:ghuntan|dukhavo)\b/i,
-    'kn-IN': /\b(?:novu|monakalu)\b/i,
-    'ml-IN': /\b(?:vedana illa|kaalmuttu)\b/i,
-    'pa-IN': /\bgode vich\b/i,
-    'hi-IN': /\b(?:ghutn\w*|kandh\w*|dard hai)\b/i,
+    'en-IN': vocabulary(/your|should|avoid|keep|knees?|shoulders?|practice|pain/),
+    'te-IN': vocabulary(/noppi|mokali|bhujam|nadumu/),
+    'ta-IN': vocabulary(/vali illai|muzhang\w*|tholpattai/),
+    'mr-IN': vocabulary(/gudgh\w*|dukhat|aahe/),
+    'ne-IN': vocabulary(/dukhai|chhaina/),
+    'gu-IN': vocabulary(/ghuntan|dukhavo/),
+    'kn-IN': vocabulary(/novu|monakalu/),
+    'ml-IN': vocabulary(/vedana illa|kaalmuttu/),
+    'pa-IN': vocabulary(/gode vich/),
+    'hi-IN': vocabulary(/ghutn\w*|kandh\w*|dard hai/),
   },
 }
 
 function identify(script: Script, text: string) {
   const markers = languageMarkers[script] ?? {}
-  return (Object.keys(markers) as DocumentLanguage[]).find(code => markers[code]!.test(text))
+  let best = 0
+  let language: DocumentLanguage | undefined
+  for (const code of Object.keys(markers) as DocumentLanguage[]) {
+    const score = markers[code]!(text)
+    if (score > best) {
+      best = score
+      language = code
+    } else if (score === best) {
+      // Tied evidence is ambiguous. Defer to compatible document metadata.
+      language = undefined
+    }
+  }
+  return language
 }
 
 export function noteLanguage(note: string, hint: unknown) {

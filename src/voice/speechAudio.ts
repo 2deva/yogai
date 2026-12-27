@@ -1,7 +1,7 @@
 import type { Language } from '../catalog'
 import { tts } from './sarvamClient'
 import type { Playback, Ticket } from './playback'
-import { startMp3, supportsMp3Stream } from './mp3Stream'
+import { plausibleSpeech, startMp3, supportsMp3Stream } from './mp3Stream'
 
 async function speech(
   context: AudioContext,
@@ -29,7 +29,10 @@ async function speech(
   }
   async function complete() {
     try {
-      return await decode(result)
+      const buffer = await decode(result)
+      if (live && result.audio && !plausibleSpeech(text, buffer.duration))
+        throw Error('Incomplete speech')
+      return buffer
     } catch (error) {
       if (!result.audio) throw error
       return recover()

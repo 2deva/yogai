@@ -25,7 +25,7 @@ const absence = [
 const condition = /pain|hurt|injur|ache|strain|soreness|discomfort|restrict|limit|protection|precaution|adjustment|modification|guardrail|contraindication|problem|issue|trouble|symptom|dizz|vertigo|fall risk|imbalance|dard|darad|noppi|vali|novu|vedana|byatha|dukh|दर्द|दरद|पीडा|शूल|दुख|वेदना|पीड़ा|चोट|चक्कर|रोक|प्रतिबंध|निर्बंध|बंदी|निषेध|ব্যথা|বিষ|আঘাত|বাধা|দুখ|દુખ|ઈજા|પ્રતિબંધ|ನೋವ|ಗಾಯ|ನಿರ್ಬಂಧ|വേദന|പരിക്ക്|നിയന്ത്രണ|ଯନ୍ତ୍ରଣା|ବ୍ୟଥା|କଟକଣା|ਦਰਦ|ਸੱਟ|ਰੋਕ|வலி|காயம்|தடை|నొప్పి|గాయం|ఆంక్ష|درد|سور|چوٹ|پابندی|ᱦᱟᱹ?ᱥᱩ|ꯅꯥꯕ/
 const withoutSymptom = /बिना|रहित|বিহীন|ছাড়া|વિના|વગર|ರಹಿತ|ல்லாத|ல்லாமல்/
 const negative = /\b(?:no|not|without|never|denies|denied|doesn['’]t|don['’]t|hasn['’]t|free of|free from|absent|none|resolved|nil|negative for|na)\b|(?:^|\s)(?:न|ना|নাই|না|ન|ના|نہ|نه)(?=\s|$)/
-const clearance = /\b(?:cleared|unrestricted|asymptomatic|pain[- ]free|no contraindications?)\b/
+const clearance = /\b(?:cleared|unrestricted|asymptomatic|pain[- ]free|no contraindications?|ruled out)\b/
 const identifier = new RegExp(Object.entries(legacyTags).flat().join('|'))
 const movement = /\b(?:squat\w*|kneel\w*|rais\w*|lift\w*|reach\w*|overhead|bend\w*|twist\w*|stand\w*|avoid|use support)\b|उठा|उचल|डाल|झुक|मोड़|चढा|वाकव|बचें|स्क्वाट|तोल्नु|তুল|স্কোয়াট|স্কুৱাট|ઊંચ|નમવ|ಎತ್ತ|ತಪ್ಪಿಸ|ഉയർത്ത|ଉଠା|ਚੁੱਕ|உயர்த்த|வளைக்க|తీయ|ఎత్త|వంచ|اٹھا/
 
@@ -36,7 +36,7 @@ const limit = /\b(?:avoid|limit|restrict|refrain|stop|skip|use support)\b|बच
 function denies(clause: string) {
   if (identifier.test(clause) && (negative.test(clause) || /\b(?:avoid|remove|exclude)\b/.test(clause))) return true
   if (noRestriction.test(clause)) return true
-  if (clearance.test(clause) && !/\bnot cleared\b/.test(clause)) return true
+  if (clearance.test(clause) && !/\bnot (?:cleared|ruled out)\b/.test(clause)) return true
   if (/\b(?:no need to|not required to|no longer (?:needs?|requires?))\b/.test(clause)) return true
   if (negativeImperative.test(clause) ||
       movement.test(clause) && /\bnot (?:recommended|allowed|cleared|advised)\b/.test(clause)) return false
@@ -45,29 +45,53 @@ function denies(clause: string) {
   return absence.some(pattern => pattern.test(clause)) && (condition.test(clause) || !movement.test(clause))
 }
 
-// A prohibition on a movement is positive evidence, even if a different
-// clause says the patient currently feels no pain. A summary cannot override
-// the original document. A conflict with either is left unconfirmed.
-export function contradicted(text: string, source: 'note' | 'summary') {
+const boundary = /[.,;!?\n।॥،؛۔꯫᱾]|\b(?:but|however|although|though)\b|\s(?:लेकिन|परंतु|मगर|मात्र|पण|किंतु|কিন্তু|কিন্ত|ஆனால்|కానీ|ಆದರೆ|പക്ഷേ|لیکن)\s/
+const conjunction = /\s+(?:and|और|आणि|आनी|आनि|ते|आ|औरि|र|च|এবং|আর|আৰু|અને|ಮತ್ತು|കൂടാതെ|ഒപ്പം|ଏବଂ|ਅਤੇ|மற்றும்|మరియు|اور|۽|تہٕ|ꯑꯃꯁꯨꯡ|ᱟᱨ)\s+/
+
+function* clauses(text: string) {
+  const normalized = text.normalize('NFKC').toLowerCase().replace(/[\u200b-\u200d]/g, '').replace(/[^\S\n]+/g, ' ')
+  for (const sentence of normalized.split(boundary)) {
+    // Keep coordinated subjects together ("knee and shoulder pain ruled out"),
+    // but separate completed findings with their own predicates.
+    let clause = ''
+    for (const part of sentence.split(conjunction)) {
+      if (condition.test(clause) || identifier.test(clause) || movement.test(clause)) {
+        yield clause
+        clause = ''
+      }
+      clause = clause ? clause + ' ' + part : part
+    }
+    if (clause.trim()) yield clause
+  }
+}
+
+export function noteEvidence(text: string) {
   const rejected = new Set<Protection>()
   const mentioned = new Set<Protection>()
   const explicitLimits = new Set<Protection>()
-  let blanket = false
-  const clauses = text.normalize('NFKC').toLowerCase().replace(/[\u200b-\u200d]/g, '')
-    .split(/[.,;!?\n।॥،؛۔꯫᱾]|\b(?:but|however|although|though|and (?=(?:has|reports|avoid|do |no |without)))\b|\s(?:लेकिन|परंतु|मगर|मात्र|पण|কিন্তু|কিন্ত|ஆனால்|కానీ|ಆದರೆ|പക്ഷേ|لیکن)\s/)
-  for (const clause of clauses) {
-    if (!clause.trim()) continue
+  let unscoped = false
+  let onlyDenials = true
+  for (const clause of clauses(text)) {
     const targets = (Object.keys(regions) as Protection[]).filter(id => regions[id].test(clause))
     if (denies(clause)) {
-      if (!targets.length) blanket = true
+      if (!targets.length) unscoped = true
       for (const id of targets) rejected.add(id)
     } else {
+      onlyDenials = false
       for (const id of targets) {
         mentioned.add(id)
         if (negativeImperative.test(clause) || limit.test(clause)) explicitLimits.add(id)
       }
     }
   }
-  return (id: Protection) => !explicitLimits.has(id) &&
-    (blanket || rejected.has(id) || (source === 'note' && rejected.size > 0 && !mentioned.has(id)))
+  const hasDenial = unscoped || rejected.size > 0
+  return {
+    onlyDenials: hasDenial && onlyDenials,
+    // A movement prohibition still applies in the absence of pain. An unrelated
+    // denial cannot negate a separate finding, e.g. "No injury. Knee pain."
+    contradicts(id: Protection, source: 'note' | 'summary') {
+      if (explicitLimits.has(id)) return false
+      return rejected.has(id) || (!mentioned.has(id) && (unscoped || source === 'note' && hasDenial))
+    },
+  }
 }

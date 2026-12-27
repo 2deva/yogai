@@ -8,11 +8,11 @@ import { beat, commandReply, guidedLines, snapshot } from '../src/engine/coachin
 import { control } from '../src/engine/conductor'
 import { instructorModification } from '../src/engine/instructorPlayer'
 import type { Side } from '../src/engine/mirrorMath'
-import { evaluatePose, type Point } from '../src/engine/poseEvaluator'
+import { evaluatePose, maskOutsideFrame, smooth, type Point } from '../src/engine/poseEvaluator'
 import { seatedLeanTracker } from '../src/engine/seatedLean'
 import { flip, initial, tick } from '../src/engine/sessionMachine'
 import { cueKeyFor, cueText } from '../src/voice/cues'
-import { fixture, gentleLean } from './poseFixtures'
+import { fixture, gentleLean, position, reflectBody } from './poseFixtures'
 import { practicing } from './sessionFixture'
 
 const shoulder = ['shoulder-gentle']
@@ -26,27 +26,68 @@ function camera(cropped: boolean, tags: string[], easier = false) {
       tags, cropped ? 'upper' : 'full', { easier, aspectRatio, observation: { lean, now, entry } })
 }
 
-describe.each([[1, 0.005], [16 / 9, 0.009]])('seated camera at aspect ratio %f', (ratio, noise) => {
+// Calibrate for half a second and score the next 3.4 seconds at 10 Hz.
+function replay(start: Point[], hold: Point[], ratio: number, side: Side, cropped: boolean, tags = shoulder) {
+  const check = camera(cropped, tags, !tags.length)
+  let state = practicing([11], false, tags)
+  state.side = side
+  let points: Point[] = []
+  const scores = []
+  for (let now = 0; now <= 4000; now += 100) {
+    points = smooth(points, maskOutsideFrame(now <= 500 ? start : hold))
+    const result = check(points, now, side, ratio)
+    if (now <= 500) continue
+    scores.push(result.score)
+    state = tick(state, now, result.score, result.partial)
+  }
+  const metric = state.poseMetrics[stretch]!
+  expect(metric.practiceMs).toBe(3400)
+  expect(metric.alignedMs).toBe(state.upperHeld[side])
+  return { aligned: metric.alignedMs, scores }
+}
+
+describe.each([1, 16 / 9])('seated camera at aspect ratio %f', ratio => {
   it.each([shoulder, ['back-gentle', ...shoulder], []].map(tags => ({ tags })))(
     'rejects a single shoulder drop and a persistent resting asymmetry with $tags', ({ tags }) => {
-      for (const asymmetric of [false, true]) {
-        const check = camera(true, tags, !tags.length)
-        const still = fixture('mountain')
-        still[15].visibility = still[16].visibility = 0
-        if (asymmetric) still[12].y += 0.017
-        let state = practicing([11], false, tags)
-        for (let now = 0; now <= 4000; now += 100) {
-          if (now === 500 && !asymmetric) still[12].y += noise
-          const result = check(still, now, 'RIGHT', ratio)
-          expect(result.primaryCueKey).toBe('Lean toward your right')
-          expect(result.score).toBeLessThan(100)
-          if (now >= 500) state = tick(state, now, result.score, result.partial)
+      for (const visibility of [0, 1]) {
+        for (const [dx, dy] of [[0, 0.005], [0, 0.009], [0.005, 0.005], [0.005, 0.009]]) {
+          const neutral = fixture('mountain'), moved = fixture('mountain')
+          for (const frame of [neutral, moved]) frame[15].visibility = frame[16].visibility = visibility
+          moved[12].y += dy
+          moved[12].x += dx
+          const result = replay(neutral, moved, ratio, 'RIGHT', true, tags)
+          expect(result.scores).not.toContain(100)
+          expect(result.aligned).toBe(0)
         }
-        expect(state.upperHeld.RIGHT).toBe(0)
-        expect(state.upper.locked).toBe(false)
+        const resting = fixture('mountain')
+        resting[15].visibility = resting[16].visibility = visibility
+        resting[12].y += 0.017
+        const result = replay(resting, resting, ratio, 'RIGHT', true, tags)
+        expect(result.scores).not.toContain(100)
+        expect(result.aligned).toBe(0)
       }
     },
   )
+
+  it.each(['LEFT', 'RIGHT'] as const)('requires actual movement past upright toward the %s', side => {
+    for (const cropped of [true, false]) {
+      for (const angle of [4, 8]) {
+        const tilted = gentleLean(side === 'RIGHT' ? 'LEFT' : 'RIGHT', angle, ratio)
+        const result = replay(tilted, fixture('mountain'), ratio, side, cropped)
+        expect(result.scores).not.toContain(100)
+        expect(result.aligned).toBe(0)
+      }
+      for (const degrees of [5, 6]) {
+        for (const asymmetry of [0, 0.017]) {
+          const neutral = fixture('mountain'), lean = gentleLean(side, degrees, ratio)
+          for (const frame of [neutral, lean]) frame[12].y += asymmetry
+          const result = replay(neutral, lean, ratio, side, cropped)
+          expect(result.scores.at(-1)).toBe(100)
+          expect(result.aligned).toBeGreaterThan(0)
+        }
+      }
+    }
+  })
 
   it.each(['LEFT', 'RIGHT'] as const)('requires sustained movement to the %s with and without hips', side => {
     for (const cropped of [true, false]) {
@@ -154,8 +195,34 @@ it('requires both arms to open out from the shoulders in an adapted Star', () =>
   expect(check().primaryCueKey).toBe('Keep your arms at or below shoulder height')
 })
 
-it.each(codes)('switches the live %s seated instruction, illustration and poster together on request', language => {
-  for (const id of [10, 11, 12]) {
+it.each(['warrior-i', 'five-pointed-star'] as const)('requires visible bent elbows and hands at the hips for easier %s', slug => {
+  for (const tags of [[], shoulder]) {
+    for (const side of ['RIGHT', 'LEFT'] as const) {
+      const body = side === 'RIGHT' ? fixture(slug) : reflectBody(fixture(slug))
+      const check = () => evaluatePose(slug, body, side, undefined, tags, 'full', { easier: true })
+      const idle = fixture('mountain')
+      for (const i of [13, 14, 15, 16]) body[i] = idle[i]
+      expect(check().score).toBeLessThan(100)
+      const key = cueKeyFor(check().primaryCueKey, check().score)
+      expect(key).toBe('hands_on_hips')
+      for (const language of codes) {
+        expect(cueText(key, language)).toBeTruthy()
+        if (language !== 'en-IN') expect(cueText(key, language)).not.toMatch(/[a-z]/i)
+      }
+      body[13] = position(2, -2)
+      expect(check().score).toBeLessThan(100)
+      body[14] = position(-2, -2)
+      expect(check().score).toBe(100)
+      body[15] = position(4, -2)
+      expect(check().score).toBeLessThan(100)
+      body[15].visibility = 0
+      expect(check().score).toBeNull()
+    }
+  }
+})
+
+it.each(codes)('switches the live %s instruction, illustration and poster together on request', language => {
+  for (const id of [2, 9, 10, 11, 12]) {
     const pose = poses[id]
     const first = initial([id])
     for (const state of [first, ...(pose.activeScreenSide ? [flip(first)] : [])]) {
@@ -174,6 +241,7 @@ it.each(codes)('switches the live %s seated instruction, illustration and poster
       const html = renderToStaticMarkup(createElement(InstructorVideo, guide))
       expect(html).toContain(instruction)
       expect(html).toContain('data-pose="' + pose.slug + '"')
+      if (id === 2 || id === 9) expect(html).toContain('data-arms="hips"')
       expect(html).not.toContain('<video')
       const poster = renderToStaticMarkup(createElement(PosePoster, guide))
       expect(poster).toContain('data-pose="' + pose.slug + '"')

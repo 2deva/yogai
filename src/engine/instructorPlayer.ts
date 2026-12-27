@@ -24,7 +24,7 @@ export type InstructorState = {
 export function instructorModification({ pose, side, comfort = comfortMode([]), language = 'unknown', easier }: InstructorState) {
   if (!modifiesArms(pose.slug, comfort, easier)) return
   const lines = guidedLines(pose.slug, language, comfort, side, easier)
-  return easier && pose.slug.startsWith('seated-') ? lines.modification : lines.setup
+  return easier ? lines.modification : lines.setup
 }
 export const clipUrl = (slug: Slug) => '/poses/' + slug + '.mp4'
 export const mirror = (pose?: Pick<Pose, 'activeScreenSide'>, side: Side = 'RIGHT') =>

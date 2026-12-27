@@ -1,5 +1,5 @@
 import { flows, poses, type Slug } from '../catalog'
-import type { PoseMetrics } from './sessionMachine'
+import type { MovementMetrics, PoseMetrics } from './sessionMachine'
 
 type Swap = { from: Slug; to: Slug; reason: string }
 export type ComfortMode = {
@@ -32,11 +32,22 @@ export function comfortMode(input: readonly string[] | ComfortMode): ComfortMode
   }
 }
 
+// A request lasts only for this side. Keep the same arm placement in the
+// illustration, spoken instructions and camera checks.
+export function easierArms(slug: Slug) {
+  if (slug === 'warrior-i' || slug === 'five-pointed-star') return 'hips'
+  if (slug.startsWith('seated-')) return 'low'
+}
+
+export function armVariation(slug: Slug, mode: ComfortMode, easier = false) {
+  const request = easier && easierArms(slug)
+  if (request) return request
+  if (mode.shoulders && slug !== 'mountain' && slug !== 'tree' && slug !== 'seated-namaste')
+    return slug === 'warrior-i' ? 'hips' : 'low'
+}
+
 export function modifiesArms(slug: Slug, mode: ComfortMode, easier = false) {
-  // A requested seated modification lasts only for this side. It must not
-  // change the saved plan or the demonstration queued for the next entry.
-  if (easier && slug.startsWith('seated-')) return true
-  return mode.shoulders && slug !== 'mountain' && slug !== 'tree' && slug !== 'seated-namaste'
+  return !!armVariation(slug, mode, easier)
 }
 
 export function swapLabel({ from, to }: Swap) {
@@ -46,6 +57,11 @@ export function swapLabel({ from, to }: Swap) {
 export function adaptedSeatedIds(mode: ComfortMode) {
   const [breath, stretch, opener] = flows[0].ids
   return mode.shoulders || mode.back ? [stretch, opener, breath] : flows[0].ids
+}
+
+function sufficientPractice(p: MovementMetrics | undefined, ms: number) {
+  return !!p?.samples && p.practiceMs >= ms - 1 && p.points / p.samples >= 75 &&
+    p.alignedMs >= p.practiceMs / 2
 }
 
 export function recommendedFlow(
@@ -62,14 +78,16 @@ export function recommendedFlow(
   for (const id of routine.ids) {
     const pose = poses[id]
     const slug = mode.swaps.find(swap => swap.from === pose.slug)?.to ?? pose.slug
-    const duration = pose.holdSeconds * (pose.activeScreenSide ? 2 : 1) * 1000
-    target.set(slug, (target.get(slug) ?? 0) + duration)
+    target.set(slug, (target.get(slug) ?? 0) + pose.holdSeconds * 1000)
   }
   let repeat = false
   for (const [slug, ms] of target) {
     const p = metrics[slug]
-    if (!p?.samples || p.practiceMs < ms - 1 || p.points / p.samples < 75 ||
-        p.alignedMs < p.practiceMs / 2) return desk
+    const bilateral = poses.find(pose => pose.slug === slug)?.activeScreenSide
+    if (!p) return desk
+    if (bilateral) {
+      if (!sufficientPractice(p.sides?.RIGHT, ms) || !sufficientPractice(p.sides?.LEFT, ms)) return desk
+    } else if (!sufficientPractice(p, ms)) return desk
     if ((p.correctionsFixed ?? 0) >= 2) repeat = true
   }
   if (repeat) return routine

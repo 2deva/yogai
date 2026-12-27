@@ -22,7 +22,7 @@ function output() {
   } as unknown as AudioContext
   return { source, context }
 }
-const buffer = {} as AudioBuffer
+const buffer = { duration: 2 } as AudioBuffer
 
 it('a late automatic decode cannot invalidate a question or stop a spoken answer', async () => {
   const audio = new Playback()
@@ -128,16 +128,28 @@ it('interrupts a playing bend cue when either knee gets too bent or release begi
   expect(audio.playing).toBe(false)
 })
 
-it('preempts a just-started automatic cue if a speech onset was already in flight', async () => {
+it('rejects a delayed next fragment captured during playback and accepts a fresh follow-up', async () => {
+  vi.useFakeTimers()
   const audio = new Playback()
   const { context, source } = output()
-  await audio.play(audio.automatic()!, context, buffer, 'Breathe', vi.fn())
-  const staleEnd = source.onended!
+  const line = 'Next, Five-Pointed Star. Step wide. Open your arms no higher than your shoulders.'
+  await audio.play(audio.automatic()!, context, buffer, line, vi.fn())
+  vi.advanceTimersByTime(10)
+  const stale = audio.listen()
+  expect(stale).toBeUndefined()
+  expect(source.stop).not.toHaveBeenCalled()
+  source.onended!()
+  vi.advanceTimersByTime(449)
+  expect(audio.listen()).toBeUndefined()
+  vi.advanceTimersByTime(1)
   const user = audio.listen()!
-  expect(source.stop).toHaveBeenCalledOnce()
-  staleEnd()
-  expect(audio.owns(user)).toBe(true)
-  expect(audio.automatic(true)).toBeUndefined()
+  vi.advanceTimersByTime(330)
+  expect(audio.accept(stale!, 'next')).toBe(false)
+  expect(audio.accept(user, 'next')).toBe(true)
+  // A slow transcription cannot age a captured echo out of the overlap guard.
+  vi.advanceTimersByTime(4000)
+  expect(audio.accept(user, line)).toBe(false)
+  expect(audio.accept(user, 'next')).toBe(true)
 })
 
 it('shares pending and decoded Pro guidance by language and text and retries failures', async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import type { Language } from '../catalog'
 import { releaseOnExit } from '../practiceHistory'
 import { session } from '../engine/sessionMachine'
@@ -218,11 +218,14 @@ export function useVoice(
         stream,
         () => {
           if (audio.closed || mic !== audio.mic || !latest.current.live.enabled) return
+          // Keep the ticket from this onset through STT. Never acquire a
+          // fresh ticket for a delayed blob after playback has ended.
           const ticket = audio.guide?.listen()
           if (!ticket) return
           capture = ticket
           clearDialogue()
           ticket.signal.addEventListener('abort', () => {
+            if (capture === ticket) capture = undefined
             if (audio.closed) return
             setState(audio.mic?.vad?.listening && player.canListen() ? 'Listening' : 'Idle')
           }, { once: true })
@@ -267,6 +270,21 @@ export function useVoice(
   useEffect(() => {
     if (microphone) void enableMic(microphone)
   }, [])
+
+  // A paused practice may have no camera renders to pick up a hardware
+  // mute or a suspended audio context. Refresh the shared listening gate.
+  const [, refreshInput] = useReducer(n => n + 1, 0)
+  useEffect(() => {
+    if (!micOn) return
+    const controller = new AbortController()
+    const { signal } = controller
+    audio.context?.addEventListener('statechange', refreshInput, { signal })
+    for (const track of audio.mic?.stream?.getAudioTracks() ?? []) {
+      track.addEventListener('mute', refreshInput, { signal })
+      track.addEventListener('unmute', refreshInput, { signal })
+    }
+    return () => controller.abort()
+  }, [audio, micOn])
 
   function manual(action: string) {
     audio.guide?.interrupt()

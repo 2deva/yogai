@@ -112,6 +112,7 @@ it('tracks the seated hold on each side and keeps measured history across repeat
   expect(next.upperHeld.RIGHT).toBe(0)
   expect(next.poseMetrics['seated-side-stretch']).toEqual({
     samples: 5, points: 500, upperSamples: 5, alignedMs: 1000, practiceMs: 2000, recoveredCue: cue,
+    sides: { RIGHT: { samples: 5, points: 500, upperSamples: 5, alignedMs: 1000, practiceMs: 2000 } },
     correctionsFixed: 1,
   })
 })

@@ -106,6 +106,15 @@ it.each([
 })
 
 it.each([
+  ['en-IN', 'Please pause?'], ['hi-IN', 'कृपया रुकिए?'], ['te-IN', 'దయచేసి ఆగండి?'],
+  ['ta-IN', 'தயவுசெய்து நிறுத்துங்கள்?'], ['kn-IN', 'ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ನಿಲ್ಲಿಸಿ?'],
+  ['ml-IN', 'ദയവായി നിർത്തൂ?'], ['bn-IN', 'দয়া করে থামুন?'], ['mr-IN', 'कृपया थांबा?'],
+  ['gu-IN', 'કૃપા કરીને થોભો?'], ['pa-IN', 'ਕਿਰਪਾ ਕਰਕੇ ਰੁਕੋ?'], ['od-IN', 'ଦୟାକରି ଟିକେ ରୁହନ୍ତୁ?'],
+] as const)('recognizes a polite pause request with question punctuation in %s', (language, text) => {
+  expect(localIntent(text, snap, language)).toEqual({ kind: 'command', action: 'pause' })
+})
+
+it.each([
   ['pause', ['रुक जाओ', 'रुको।', 'ఆపు', 'ఆపండి', 'ruk jao', 'aapu', 'pause करो']],
   ['stop', ['अभ्यास बंद करो', 'ముగించండి', 'band karo', 'stop చేయండి']],
   ['next', ['आगे', 'अगला', 'తర్వాత', 'ముందుకు', 'aage', 'agla', 'munduku']],

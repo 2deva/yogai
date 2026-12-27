@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
-import { ComfortPose } from './ComfortPose'
-import { modifiesArms } from './engine/comfort'
+import { PosePoster } from './ComfortPose'
+import { comfortMode, modifiesArms } from './engine/comfort'
 import { clipUrl, instructorModification, InstructorPlayer, mirror, type InstructorState } from './engine/instructorPlayer'
 
 // One outstanding callback, even when a seek completes in the middle of a
@@ -50,7 +50,7 @@ export function InstructorVideo(props: InstructorState) {
   const { comfort, language, nextPose, pose, side } = props
   if (modification) return (
     <div className="modified-guide">
-      <ComfortPose slug={pose.slug} side={side} />
+      <PosePoster pose={pose} side={side} comfort={comfort ?? comfortMode([])} easier={props.easier} />
       <div className="comfort-modification" role="status">
         <strong>Comfort modification</strong>
         <span lang={language === 'unknown' ? 'en-IN' : language}>{modification}</span>

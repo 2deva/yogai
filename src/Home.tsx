@@ -32,10 +32,12 @@ const artwork = {
 }
 
 export const voiceExample: Record<Exclude<Language, 'unknown'>, string> = {
-  'en-IN': 'How much time is left?', 'hi-IN': 'कितना समय बचा है?', 'bn-IN': 'আর কত সময়?',
-  'gu-IN': 'કેટલો સમય બાકી છે?', 'kn-IN': 'ಎಷ್ಟು ಸಮಯ ಉಳಿದಿದೆ?', 'ml-IN': 'എത്ര സമയം ബാക്കി?',
-  'mr-IN': 'किती वेळ बाकी आहे?', 'od-IN': 'କେତେ ସମୟ ବାକି ଅଛି?', 'pa-IN': 'ਕਿੰਨਾ ਸਮਾਂ ਬਾਕੀ ਹੈ?',
-  'ta-IN': 'எவ்வளவு நேரம் உள்ளது?', 'te-IN': 'ఇంకా ఎంత సమయం?',
+  'en-IN': 'How can I relax my shoulders?', 'hi-IN': 'कंधों को कैसे ढीला छोड़ूँ?',
+  'bn-IN': 'কাঁধ কীভাবে শিথিল করব?', 'gu-IN': 'ખભા કેવી રીતે ઢીલા મૂકું?',
+  'kn-IN': 'ಭುಜಗಳನ್ನು ಹೇಗೆ ಸಡಿಲಗೊಳಿಸಲಿ?', 'ml-IN': 'തോളുകൾ എങ്ങനെ അയയ്ക്കാം?',
+  'mr-IN': 'खांदे सैल कसे सोडू?', 'od-IN': 'କାନ୍ଧ କେମିତି ଢିଲା କରିବି?',
+  'pa-IN': 'ਮੋਢੇ ਢਿੱਲੇ ਕਿਵੇਂ ਛੱਡਾਂ?', 'ta-IN': 'தோள்களை எப்படித் தளர்த்துவது?',
+  'te-IN': 'భుజాలను ఎలా సడలించాలి?',
 }
 const changeQuestion: Record<Exclude<Language, 'unknown'>, [string, string]> = {
   'en-IN': ['Why did the pose change?', 'Why are we staying seated?'],
@@ -66,10 +68,7 @@ export function Home({ start, language = 'unknown' }: { start: (ids: number[]) =
   const { reading, status } = useStore(noteScan)
   const comfort = comfortMode(saved.guardrails)
   const { swaps } = comfort
-  const code = language === 'unknown' ? 'en-IN' : language
-  const question = saved.guardrails.length
-    ? adaptationQuestion(code, !comfort.shoulders && !comfort.back)
-    : voiceExample[code]
+  const examples = language === 'unknown' ? ['en-IN', 'te-IN'] as const : [language]
   const recent = recentSessions().slice(0, 3)
   return (
     <>
@@ -82,7 +81,11 @@ export function Home({ start, language = 'unknown' }: { start: (ids: number[]) =
           <p>Follow gentle voice cues in 11 languages.</p>
           <div className="voice-example">
             <Mic size={15} aria-hidden="true" /> In practice, ask
-            <q lang={code}>{question}</q>
+            {examples.map(code => (
+              <q key={code} lang={code}>{saved.guardrails.length
+                ? adaptationQuestion(code, !comfort.shoulders && !comfort.back)
+                : voiceExample[code]}</q>
+            ))}
           </div>
           <div className="start-row">
             <button className="pill primary" onClick={() => start(trial)}>

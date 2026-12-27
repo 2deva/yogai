@@ -1,5 +1,5 @@
 import { preferences } from './engine/guardrails'
-import { recommendedFlow, swapLabel } from './engine/comfort'
+import { easierArms, recommendedFlow, swapLabel } from './engine/comfort'
 import { noteScan } from './engine/healthNote'
 import { spaceAction, spaceFocus } from './voice/shortcut'
 import { Badges } from './Badges'
@@ -12,6 +12,7 @@ import {
   ChevronDown,
   Play,
   Pause,
+  Feather,
   FlipHorizontal2,
   SkipForward,
   Square,
@@ -50,7 +51,7 @@ import {
   snapshot,
   trackDrift,
 } from './engine/coaching'
-import { cueKeyFor } from './voice/cues'
+import { cueKeyFor, cueText } from './voice/cues'
 import { recapStats, shareCard } from './shareCard'
 import './style.css'
 const recapLink = new URLSearchParams(location.search).get('screen') === 'recap'
@@ -205,7 +206,7 @@ function Practice({
     context,
     microphone,
   )
-  const caption = guideCaption(s, guide)
+  const caption = guideCaption(s, guide, voice.listening)
   useEffect(() => {
     if (s.lifecycle.phase === 'done') finish()
   }, [s.lifecycle.phase])
@@ -267,6 +268,7 @@ function Practice({
             Step into <em>view.</em>
           </h1>
           <p>
+            {pose.slug.startsWith('seated-') && <span lang={guide.language}>{cueText('sit_tall', guide.language)} </span>}
             Show your head and both shoulders, plus your elbows, hands or hips.
           </p>
         </>
@@ -504,6 +506,17 @@ function Practice({
               {s.paused ? <Play /> : <Pause />}
               {s.paused ? 'Resume' : 'Pause'}
             </button>
+            {easierArms(pose.slug) && (
+              <button
+                aria-label="Make it easier"
+                aria-pressed={s.easier}
+                disabled={s.easier || s.paused || s.lifecycle.phase !== 'active'}
+                onClick={() => voice.manual('easier')}
+              >
+                <Feather />
+                Easier
+              </button>
+            )}
             <button
               disabled={!hasNextSide(s)}
               onClick={() => voice.manual('flip')}

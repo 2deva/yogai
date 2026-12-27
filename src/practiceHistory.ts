@@ -1,7 +1,7 @@
 import { flows, poses, type Language } from './catalog'
 import { poseName } from './engine/guidedLines'
 import { recapLanguage } from './engine/recapLanguage'
-import { observedAlignment, type PoseMetrics, type SessionState } from './engine/sessionMachine'
+import { observedAlignment, type MovementMetrics, type PoseMetrics, type SessionState } from './engine/sessionMachine'
 import { cueKeyFor, cueText } from './voice/cues'
 
 type Screen = 'home' | 'calibration' | 'session' | 'recap'
@@ -78,14 +78,20 @@ function validRecord(item: SessionRecord) {
       Number.isInteger(item.alignment) && item.alignment >= 0 && item.alignment <= 100)
 }
 
+function validMovement(p: MovementMetrics) {
+  return p && Number.isInteger(p.samples) && p.samples > 0 &&
+    Number.isInteger(p.upperSamples) && p.upperSamples >= 0 && p.upperSamples <= p.samples &&
+    Number.isFinite(p.points) && p.points >= 0 && p.points <= p.samples * 100 &&
+    Number.isFinite(p.practiceMs) && p.practiceMs >= 0 &&
+    Number.isFinite(p.alignedMs) && p.alignedMs >= 0 && p.alignedMs <= p.practiceMs
+}
+
 function validMetrics(metrics: PoseMetrics) {
   return metrics && typeof metrics === 'object' && !Array.isArray(metrics) &&
     Object.entries(metrics).every(([slug, p]) =>
-      poses.some(pose => pose.slug === slug) && p && Number.isInteger(p.samples) && p.samples > 0 &&
-      Number.isInteger(p.upperSamples) && p.upperSamples >= 0 && p.upperSamples <= p.samples &&
-      Number.isFinite(p.points) && p.points >= 0 && p.points <= p.samples * 100 &&
-      Number.isFinite(p.practiceMs) && p.practiceMs >= 0 &&
-      Number.isFinite(p.alignedMs) && p.alignedMs >= 0 && p.alignedMs <= p.practiceMs &&
+      poses.some(pose => pose.slug === slug) && validMovement(p) &&
+      (p.sides === undefined || p.sides && typeof p.sides === 'object' && !Array.isArray(p.sides) &&
+        Object.entries(p.sides).every(([side, m]) => (side === 'LEFT' || side === 'RIGHT') && validMovement(m))) &&
       (p.correctionsFixed === undefined || Number.isInteger(p.correctionsFixed) && p.correctionsFixed >= 0) &&
       (p.recoveredCue === undefined || typeof p.recoveredCue === 'string' && !!cueKeyFor(p.recoveredCue, 50)))
 }

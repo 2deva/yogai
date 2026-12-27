@@ -412,3 +412,17 @@ it.each([
   expect(fetch).toHaveBeenCalledTimes(6)
   expect(result).toMatchObject({ outcome: 'uncertain', guardrails: [], tags: [] })
 })
+
+it.each([
+  { guardrails: 'shoulder-gentle', summary: 'no shoulder-gentle.' },
+  { guardrails: ['shoulder-gentle'], outcome: 'none' },
+  { tags: 'gentle_shoulders', summary: 'Shoulder pain ruled out.' },
+  { guardrails: ['shoulder-gentle'], language_code: 12, summary: 'No shoulder protection needed.' },
+])('keeps a contradictory same-ID format repair unconfirmed %j', async first => {
+  const result = await scan('Current knee pain.', { is_medical_note: true, ...first }, {
+    is_medical_note: true, outcome: 'restrictions', guardrails: ['shoulder-gentle'],
+    summary: 'Keep your arms low.',
+  })
+  expect(fetch).toHaveBeenCalledTimes(6)
+  expect(result).toMatchObject({ outcome: 'uncertain', guardrails: [], tags: [] })
+})

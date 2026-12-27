@@ -77,6 +77,30 @@ it('keeps a conversational reply from an older server from ending the practice',
   expect(h.turn.reply).toHaveBeenCalledWith(answer, question.transcript)
 })
 
+it.each([
+  ['Can you make it easier?', 'easier'],
+  ['Could you skip this?', 'skip'],
+  ['Please pause?', 'pause'],
+])('acts locally on the whole polite request “%s”', async (transcript, action) => {
+  const h = conversation('en-IN')
+  h.fetcher.mockResolvedValueOnce(Response.json({ transcript, language_code: 'en-IN' }))
+    .mockResolvedValueOnce(Response.json(audio))
+  await h.run()
+  expect(h.turn.command).toHaveBeenCalledExactlyOnceWith(action)
+  expect(h.fetcher.mock.calls.map(([url]) => url)).not.toContain('/api/coach')
+})
+
+it('keeps a question about stopping conversational even if the coach suggests stop', async () => {
+  const h = conversation('en-IN')
+  const transcript = 'Should I stop if my knee hurts slightly during Chair pose?'
+  h.fetcher.mockResolvedValueOnce(Response.json({ transcript, language_code: 'en-IN' }))
+    .mockResolvedValueOnce(Response.json({ ...answer, action: 'stop' }))
+    .mockResolvedValueOnce(Response.json(audio))
+  await h.run()
+  expect(h.turn.command).not.toHaveBeenCalled()
+  expect(h.turn.reply).toHaveBeenCalledWith(answer, transcript)
+})
+
 it('executes a quick pause and resume without a hidden cooldown or a coach round trip', async () => {
   const h = conversation('en-IN')
   for (const transcript of ['pause', 'resume']) {
@@ -245,7 +269,11 @@ it('starts a conversational MP3 before EOF, appends under backpressure and owns 
   expect(h.sourceBuffer.appendBuffer).toHaveBeenLastCalledWith(Uint8Array.of(3, 4))
   h.network.close()
   h.sourceBuffer.onupdateend!()
-  await vi.advanceTimersByTimeAsync(REPLY_DEADLINE_MS + 1)
+  // Slow but advancing playback should outlive the startup deadline.
+  for (let i = 0; i < 5; i++) {
+    h.element.currentTime += 2
+    await vi.advanceTimersByTimeAsync(2000)
+  }
   expect(h.media.endOfStream).toHaveBeenCalledOnce()
   expect(h.player.inTurn).toBe(true)
   h.element.onended!()
@@ -254,6 +282,80 @@ it('starts a conversational MP3 before EOF, appends under backpressure and owns 
   expect(h.turn.ended).toHaveBeenCalledOnce()
   expect(h.player.inTurn).toBe(false)
   expect(h.fetcher).toHaveBeenCalledTimes(3)
+})
+
+it('repairs a decodable prefix after clean EOF even when the element reports ended', async () => {
+  const h = streamingTurn()
+  h.fetcher.mockResolvedValueOnce(Response.json(audio))
+  await h.firstChunk()
+  h.network.close()
+  h.sourceBuffer.onupdateend!()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(h.media.endOfStream).toHaveBeenCalledOnce()
+  h.element.onended!()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(h.source.start).toHaveBeenCalledExactlyOnceWith(0, 0.75)
+  expect(h.player.inTurn).toBe(true)
+  h.source.onended!()
+  expect(h.turn.ended).toHaveBeenCalledOnce()
+  expect(h.fetcher).toHaveBeenCalledTimes(4)
+})
+
+it('also repairs short clean EOF when the browser decodes the response as a buffer', async () => {
+  const h = streamingTurn(false)
+  h.fetcher.mockResolvedValueOnce(Response.json(audio))
+  vi.mocked(h.context.decodeAudioData).mockResolvedValueOnce({ duration: 0.2 } as AudioBuffer)
+  h.network.enqueue(Uint8Array.of(1, 2))
+  h.network.close()
+  await h.run()
+  expect(h.context.decodeAudioData).toHaveBeenCalledTimes(2)
+  expect(h.source.start).toHaveBeenCalledExactlyOnceWith(0, 0)
+  expect(h.fetcher).toHaveBeenCalledTimes(4)
+})
+
+it('replays a shorter repair instead of seeking past its end', async () => {
+  const h = streamingTurn()
+  h.fetcher.mockResolvedValueOnce(Response.json(audio))
+  vi.mocked(h.context.decodeAudioData).mockResolvedValueOnce({ duration: 0.65 } as AudioBuffer)
+  await h.firstChunk()
+  h.element.onerror!()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(h.source.start).toHaveBeenCalledExactlyOnceWith(0, 0)
+  expect(h.turn.ended).not.toHaveBeenCalled()
+  h.source.onended!()
+  expect(h.turn.ended).toHaveBeenCalledOnce()
+  expect(h.player.inTurn).toBe(false)
+})
+
+it.each([true, false])('repairs a stalled playhead after a few seconds (started=%s)', async started => {
+  const h = streamingTurn()
+  h.fetcher.mockResolvedValueOnce(Response.json(audio))
+  if (started) await h.firstChunk()
+  else {
+    h.element.currentTime = 0
+    void h.run()
+  }
+  await vi.advanceTimersByTimeAsync(3500)
+  expect(h.element.pause).toHaveBeenCalledOnce()
+  expect(h.cancel).toHaveBeenCalledOnce()
+  expect(h.fetcher).toHaveBeenCalledTimes(4)
+  expect(h.source.start).toHaveBeenCalledExactlyOnceWith(0, started ? 0.75 : 0)
+  expect(h.player.activeAudioCount).toBe(1)
+  h.source.onended!()
+  expect(h.player.inTurn).toBe(false)
+  expect(h.turn.ended).toHaveBeenCalledOnce()
+})
+
+it('releases the practice clock even if both playback and the repair stall', async () => {
+  const h = streamingTurn()
+  h.fetcher.mockReturnValueOnce(new Promise(() => {}))
+  await h.firstChunk()
+  await vi.advanceTimersByTimeAsync(8500)
+  expect(h.fetcher).toHaveBeenCalledTimes(4)
+  expect(h.fetcher.mock.calls[3][1].signal?.aborted).toBe(true)
+  expect(h.player.inTurn).toBe(false)
+  expect(h.player.activeAudioCount).toBe(0)
+  expect(h.turn.ended).toHaveBeenCalledOnce()
 })
 
 it('recovers a broken MP3 once via REST and resumes at the last audible position', async () => {

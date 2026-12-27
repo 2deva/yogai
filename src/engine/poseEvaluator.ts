@@ -1,5 +1,5 @@
 import type { Slug } from '../catalog'
-import { comfortMode, modifiesArms, type ComfortMode } from './comfort'
+import { armVariation, comfortMode, type ComfortMode } from './comfort'
 import type { Side } from './mirrorMath'
 import type { seatedLeanTracker } from './seatedLean'
 export type Point = { x: number; y: number; z?: number; visibility?: number }
@@ -145,7 +145,8 @@ export function evaluatePose(
   }
   const comfort = comfortMode(guardrails)
   const gentleKnee = easier || comfort.knees
-  const gentleShoulder = modifiesArms(slug, comfort, easier)
+  const variation = armVariation(slug, comfort, easier)
+  const gentleShoulder = !!variation
   const balance = easier || comfort.balance
   const shallower = easier || comfort.back ? 8 : 0
   let missingMovement = false
@@ -187,15 +188,15 @@ export function evaluatePose(
   const hingeLimit = 'Lift your chest a little'
   function limitArms() {
     both.forEach(i => {
-      // A wrist above a laptop frame must not hide a raised elbow.
-      const arm = [13 + i, 15 + i].filter(j => visible(p[j]))
-      if (!arm.length || (framing !== 'upper' && arm.length < 2)) missingMovement = true
-      if (!arm.length) return
-      rule(
-        shoulderLimit,
-        [11 + i, ...arm],
-        () => arm.every(j => p[j].y >= p[11 + i].y - 0.02),
-      )
+      const shoulder = 11 + i, arm = [13 + i, 15 + i]
+      const seen = arm.filter(j => visible(p[j]))
+      if (!seen.length || (framing !== 'upper' && seen.length < 2)) missingMovement = true
+      // Any visible joint can violate the limit. Only a fully observed
+      // arm can confirm recovery, even when scoring the visible upper body.
+      const ok = !visible(p[shoulder]) ? null
+        : seen.some(j => p[j].y < p[shoulder].y - 0.02) ? false
+        : seen.length === arm.length ? true : null
+      rules.push({ cue: shoulderLimit, ids: [shoulder, ...arm], ok })
     })
   }
   function arm(i: number, min: number, max = 180) {
@@ -220,6 +221,16 @@ export function evaluatePose(
   const dx = () => (p[11].x + p[12].x - p[23].x - p[24].x) / 2
   const dy = () => (p[23].y + p[24].y - p[11].y - p[12].y) / 2
   const length = () => Math.hypot(dx(), dy())
+  function handsOnHips(i: number) {
+    const shoulder = 11 + i, elbow = 13 + i, wrist = 15 + i, hip = 23 + i
+    const placement = rule('Rest your hands on your hips', [...torso, elbow, wrist], () => {
+      // A hanging wrist can project onto the hip. Look for a bent elbow
+      // as well as a hand near the waist on the same side.
+      const distance = Math.hypot(p[wrist].x - p[hip].x, p[wrist].y - p[hip].y)
+      return length() > 0 && distance <= 0.4 * length() && jointAngle(shoulder, elbow, wrist) <= 155
+    })
+    if (placement.ok === null) missingMovement = true
+  }
   const torsoTilt = (directed: boolean) =>
     length() ? Math.atan2(directed ? dx() * (a ? -1 : 1) : Math.abs(dx()), dy()) * 180 / Math.PI : NaN
   function tilt(min: number, max: number, directed = false) {
@@ -244,15 +255,20 @@ export function evaluatePose(
     // Capture neutral even during Namaste and before a temporary request to
     // lower the arms. Only use image landmarks visible in the camera card.
     const headVisible = [0, 11, 12].every(i => visible(p[i])) && span() > 0
+    // object-fit: cover centres the feed and may crop it horizontally.
+    const cameraAspect = observation.cameraAspect ?? aspectRatio
+    const width = Math.max(cameraAspect, aspectRatio)
     const sample = headVisible ? {
+      nose: (aspectRatio / 2 - p[0].x) / width,
+      span: span() / width,
       slope: Math.atan2(p[12].y - p[11].y, span()) * 180 / Math.PI,
-      head: ((p[11].x + p[12].x) / 2 - p[0].x) / span(),
+      overShoulders: ((p[11].x + p[12].x) / 2 - p[0].x) / width,
       hips: torso.every(i => visible(p[i])) ? {
         tilt: Math.atan2(-dx(), dy()) * 180 / Math.PI,
-        head: ((p[23].x + p[24].x) / 2 - p[0].x) / span(),
+        overHips: ((p[23].x + p[24].x) / 2 - p[0].x) / width,
       } : undefined,
     } : undefined
-    movement = observation.lean(sample, observation.now, observation.cameraAspect ?? aspectRatio, observation.entry, side,
+    movement = observation.lean(sample, observation.now, cameraAspect, observation.entry, side,
       lowStretch ? minimumLean : 0)
   }
   function chairHinge() {
@@ -316,7 +332,8 @@ export function evaluatePose(
       break
     case 'five-pointed-star': {
       both.forEach((i) => {
-        if (gentleShoulder) {
+        if (variation === 'hips') handsOnHips(i)
+        else if (gentleShoulder) {
           const shoulder = 11 + i, elbow = 13 + i, wrist = 15 + i
           const opening = rule('Open your arms gently to the sides', [11, 12, elbow, wrist], () => {
             const outward = i ? -1 : 1
@@ -325,12 +342,12 @@ export function evaluatePose(
               (p[wrist].x - p[elbow].x) * outward >= 0.15 * span()
           })
           if (opening.ok === null) missingMovement = true
-        } else arm(i, easier ? 0 : 75, 105)
+        } else arm(i, 75, 105)
         knee(i, 150)
       })
       // Both the stance and the arm placement define a modified Star.
       const stance = wide()
-      if ((gentleShoulder || easier) && stance.ok === null) missingMovement = true
+      if (gentleShoulder && stance.ok === null) missingMovement = true
       break
     }
     case 'warrior-ii':
@@ -385,7 +402,8 @@ export function evaluatePose(
     case 'warrior-i':
       knee(a, 90, 135)
       knee(b, 140)
-      if (!easier) both.forEach((i) => arm(i, 135))
+      if (variation === 'hips') both.forEach(handsOnHips)
+      else both.forEach((i) => arm(i, 135))
       break
     case 'seated-namaste': {
       sitTall()
