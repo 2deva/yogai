@@ -1,5 +1,5 @@
 import type { Language, poses, Slug } from '../catalog'
-import { comfortMode, modifiesArms, type ComfortMode } from './comfort'
+import { armVariation, comfortMode, type ComfortMode } from './comfort'
 import { guidedLines } from './guidedLines'
 import { poseTiming } from '../poseTimings'
 import type { LifecyclePhase } from './conductor'
@@ -11,6 +11,7 @@ export type InstructorState = {
   side: Side
   phase: LifecyclePhase
   paused: boolean
+  focusHold?: boolean
   entry: number
   nextPose?: Pose
   reuseClip: boolean
@@ -20,9 +21,18 @@ export type InstructorState = {
   easier?: boolean
 }
 
-// The drawing and spoken setup share the evaluator's variation decision.
+// Some easier ranges are scored directly (wrist height, torso tilt or foot
+// placement). Their illustrations don't imply a shoulder restriction.
+export function instructorVariation(slug: Slug, comfort: ComfortMode, easier = false) {
+  const variation = armVariation(slug, comfort, easier)
+  if (variation || !easier) return variation
+  if (slug === 'raised-arms') return 'level'
+  if (slug === 'standing-side-bend') return 'one-hip'
+  if (slug === 'tree') return 'hips'
+}
+
 export function instructorModification({ pose, side, comfort = comfortMode([]), language = 'unknown', easier }: InstructorState) {
-  if (!modifiesArms(pose.slug, comfort, easier)) return
+  if (!instructorVariation(pose.slug, comfort, easier)) return
   const lines = guidedLines(pose.slug, language, comfort, side, easier)
   return easier ? lines.modification : lines.setup
 }
@@ -166,6 +176,13 @@ export class InstructorPlayer {
     }
     if (phase === 'active' && time >= timing.holdEnd - FRAME) {
       video.currentTime = timing.holdStart
+    }
+    // A sustained correction gets a steady example to compare against.
+    // Stay inside the existing peak loop. Release and side changes still
+    // follow their normal boundaries, even if the correction persists.
+    if (phase === 'active' && state.focusHold) {
+      video.pause()
+      return
     }
     if (phase === 'completing') {
       if (video.ended) return

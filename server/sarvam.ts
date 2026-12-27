@@ -58,29 +58,34 @@ export type Turn = { role: 'user' | 'assistant'; content: string }
 // Keep at most the last 6 messages (3 turns) of prior conversation, sanitized.
 export function sanitizeHistory(value: unknown): Turn[] {
   if (!Array.isArray(value)) return []
-  return value
-    .filter(
-      (m): m is Turn =>
-        !!m &&
-        typeof m === 'object' &&
-        ['user', 'assistant'].includes((m as Turn).role) &&
-        typeof (m as Turn).content === 'string' &&
-        !!(m as Turn).content.trim(),
-    )
-    .map((m) => ({
-      role: m.role,
-      // Earlier coach replies were JSON. If a plain-text assistant turn is sent,
-      // the model imitates it and stops returning JSON, so wrap it back up.
-      content:
-        m.role === 'assistant' && !m.content.trim().startsWith('{')
-          ? JSON.stringify({
-              speech_text: m.content.slice(0, 600),
-              caption_text: m.content.slice(0, 600),
-              action: 'none',
-            })
-          : m.content.slice(0, 900),
-    }))
-    .slice(-6)
+  const turns: Turn[] = []
+  for (let i = value.length - 1; i >= 0 && turns.length < 6; i--) {
+    const { role, content } = value[i] ?? {}
+    if (typeof content !== 'string' || !content.trim()) continue
+    if (role === 'user') {
+      turns.unshift({ role, content: content.slice(0, 900) })
+    } else if (role === 'assistant') {
+      // Keep the JSON reply format without passing through arbitrary fields,
+      // past actions or truncated JSON that the model might imitate.
+      let speech = content
+      let caption = content
+      if (content.trimStart().startsWith('{')) {
+        if (content.length > 2400) continue
+        try {
+          const reply = JSON.parse(content)
+          if (typeof reply.speech_text !== 'string' || !reply.speech_text.trim()) continue
+          speech = reply.speech_text
+          caption = typeof reply.caption_text === 'string' ? reply.caption_text : speech
+        } catch {
+          continue
+        }
+      }
+      turns.unshift({ role, content: JSON.stringify({
+        speech_text: speech.slice(0, 500), caption_text: caption.slice(0, 600), action: 'none',
+      }) })
+    }
+  }
+  return turns
 }
 export async function chat(
   system: string,

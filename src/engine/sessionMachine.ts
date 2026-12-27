@@ -1,8 +1,9 @@
 import { createStore } from 'zustand/vanilla'
-import { poses, type Slug } from '../catalog'
+import { flows, poses, type Slug } from '../catalog'
 import { comfortMode, modifiesArms } from './comfort'
 import { opposite, type Side } from './mirrorMath'
 import { visible, type Point } from './poseEvaluator'
+import { freshDrift, MAX_FRAME_GAP_MS, trackDrift } from './reinforcement'
 // Legacy default hold (kept for compatibility). Each asana now has its own
 // target hold in the catalog (holdSeconds, 15–25 s per side).
 export const HOLD = 30000
@@ -55,6 +56,12 @@ export type PoseMetrics = Partial<Record<Slug, MovementMetrics & {
   recoveredCue?: string
   correctionsFixed?: number
 }>>
+export type FormEvent = {
+  pose: string
+  side: 'left' | 'right' | null
+  cue: string
+  outcome: 'observed' | 'recovered'
+}
 
 export function initial(ids: readonly number[], simulated = false, guardrails: readonly string[] = []) {
   return {
@@ -80,6 +87,8 @@ export function initial(ids: readonly number[], simulated = false, guardrails: r
     upper: { total: 0, points: 0, samples: 0, ...unaligned },
     poseMetrics: {} as PoseMetrics,
     correctionsFixed: 0,
+    formDrift: freshDrift(),
+    recentForm: [] as FormEvent[],
     lifecycle: arrival(),
     paused: false,
     inTurn: false,
@@ -91,7 +100,7 @@ export type SessionState = ReturnType<typeof initial>
 type State = SessionState
 const zero = () => ({ LEFT: 0, RIGHT: 0 })
 function resetTracking(s: State) {
-  return { last: null, ...unaligned, upper: { ...s.upper, ...unaligned } }
+  return { last: null, formDrift: freshDrift(), ...unaligned, upper: { ...s.upper, ...unaligned } }
 }
 // Target practice time for the current pose on a given side.
 export function targetMs(s: State, side: Side = s.side): number {
@@ -158,7 +167,7 @@ export function extendHold(s: State, ms = EXTEND_MS): State {
   return { ...s, extra: { ...(s.extra ?? zero()), [s.side]: (s.extra?.[s.side] ?? 0) + ms } }
 }
 export function makeEasier(s: State): State {
-  return { ...s, easier: true }
+  return { ...s, easier: true, formDrift: freshDrift() }
 }
 // A note started on Home may finish while the camera is opening or a pose
 // is under way. Never rewrite a pose already completed or carry its hold over.
@@ -184,6 +193,17 @@ export function switchedAutomatically(before: State, after: State) {
     after.practice[before.side] >= targetMs(after, before.side)
 }
 
+export function sessionFlow(s: SessionState) {
+  const requested = s.requestedIds
+  // The adapted seated start changes the order, keeping the same exercises.
+  const desk = flows[0]
+  if (requested.length === desk.ids.length && desk.ids.every(id => requested.includes(id)))
+    return desk.name
+  const flow = flows.find(({ ids }) =>
+    ids.length === requested.length && ids.every((id, index) => id === requested[index]))
+  return flow?.name ?? (s.ids.length === 1 ? poses[s.ids[0]].name : 'Custom practice')
+}
+
 export function observedAlignment(s: State) {
   const samples = s.samples + s.upper.samples
   const scope = s.samples ? (s.upper.samples ? 'mixed' : 'full') : s.upper.samples ? 'upper' : null
@@ -193,6 +213,18 @@ export function observedAlignment(s: State) {
   } as const
 }
 
+// Keep only changes in sustained form, across holds. A disappearing cue
+// isn't evidence of improvement. Only Reinforcement can confirm a recovery.
+function rememberForm(s: State, cue: string, outcome: FormEvent['outcome']): FormEvent[] {
+  const pose = poses[s.ids[s.index]]
+  if (!pose) return s.recentForm
+  const side = pose.activeScreenSide ? s.side === 'RIGHT' ? 'right' : 'left' : null
+  const last = s.recentForm.at(-1)
+  if (outcome === 'observed' && last?.outcome === outcome && last.cue === cue &&
+      last.pose === pose.name && last.side === side) return s.recentForm
+  return [...s.recentForm.slice(-3), { pose: pose.name, side, cue, outcome }]
+}
+
 export function recordRecovery(s: State, cue?: string): State {
   const slug = poses[s.ids[s.index]]?.slug
   const metric = s.poseMetrics[slug]
@@ -200,6 +232,7 @@ export function recordRecovery(s: State, cue?: string): State {
   return {
     ...s,
     correctionsFixed: s.correctionsFixed + 1,
+    recentForm: cue ? rememberForm(s, cue, 'recovered') : s.recentForm,
     poseMetrics: metric
       ? { ...s.poseMetrics, [slug]: {
           ...metric, correctionsFixed: (metric.correctionsFixed ?? 0) + 1,
@@ -209,7 +242,7 @@ export function recordRecovery(s: State, cue?: string): State {
   }
 }
 
-export function tick(s: State, now: number, score: number | null, partial = false): State {
+export function tick(s: State, now: number, score: number | null, partial = false, cue: string | null = null): State {
   if (s.simulated || !canPractice(s)) return s
   // Drop the baseline as well, so returning to frame cannot credit the gap.
   if (score === null) return { ...s, ...resetTracking(s) }
@@ -219,6 +252,8 @@ export function tick(s: State, now: number, score: number | null, partial = fals
   const previous = upperOnly ? s.upper : s
   const aligned = score === 100
   const dt = s.last === null ? 0 : Math.max(0, now - s.last)
+  const previousDrift = s.last !== null && now >= s.last && dt <= MAX_FRAME_GAP_MS ? s.formDrift : freshDrift()
+  const formDrift = trackDrift(previousDrift, cue, now)
   // Pause credit during a wobble. After the grace window require a fresh stable entry.
   const continuous = s.last !== null && dt <= MAX_STEP
   const retained =
@@ -255,6 +290,9 @@ export function tick(s: State, now: number, score: number | null, partial = fals
     metric.sides = { ...pose?.sides, [s.side]: accumulate(pose?.sides?.[s.side]) }
   return {
     ...next,
+    formDrift,
+    recentForm: formDrift.steady && !previousDrift.steady
+      ? rememberForm(s, formDrift.steady, 'observed') : s.recentForm,
     ...(upperOnly ? unaligned : measured),
     upper: upperOnly ? measured : { ...s.upper, ...unaligned },
     held: upperOnly ? s.held : { ...s.held, [s.side]: s.held[s.side] + credit },

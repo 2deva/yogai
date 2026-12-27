@@ -64,6 +64,46 @@ it('shows the full framing requirement during calibration', async () => {
   expect(html).toContain('Guided preview')
 })
 
+it('keeps the timer, voice bar and practice controls available in preview', async () => {
+  const html = await renderRoute('/?demo=1')
+  expect(html).toContain('role="timer"')
+  expect(html).toContain('Follow the guide')
+  expect(html).toContain('Turn on your camera for alignment feedback.')
+  expect(html).toContain('<small>Now</small>Seated Calm Breath')
+  expect(html).toContain('<small>Up next · right</small>Seated Side Stretch')
+  expect(html).toContain('Use camera')
+  expect(html).not.toContain('Enlarge instructor')
+  const bar = html.slice(html.indexOf('class="caption voicebar'), html.indexOf('class="controls"'))
+  expect(bar).toContain('aria-keyshortcuts="Space"')
+  expect(bar).toContain('class="coach-line')
+  for (const control of ['Pause', 'Easier', 'Flip side', 'Next pose', 'End session'])
+    expect(html.slice(html.indexOf('class="controls"'))).toContain(control)
+})
+
+it('previews the next side before another pose or the session recap', async () => {
+  await renderRoute('/?demo=1')
+  const { session, initial, flip, targetMs } = await import('../src/engine/sessionMachine')
+  const render = () => renderToStaticMarkup(root.render.mock.calls[0][0])
+  const warrior = initial([3], true)
+  warrior.lifecycle.phase = 'intro'
+  session.setState(warrior)
+  const right = render()
+  expect(right).toContain('<small>Now · right</small>Warrior II')
+  expect(right).toContain('<small>Up next · left</small>Warrior II')
+  expect(right).toContain('<strong>25s</strong><small lang="en-IN">Get ready</small>')
+
+  warrior.practice.RIGHT = targetMs(warrior)
+  session.setState(flip(warrior))
+  const left = render()
+  expect(left).toContain('<small>Now · left</small>Warrior II')
+  expect(left).toContain('<small>Up next</small>Session recap')
+
+  const flow = initial([3, 6], true, ['balance-support'])
+  flow.practice.RIGHT = targetMs(flow)
+  session.setState(flip(flow))
+  expect(render()).toContain('<small>Up next</small>Mountain')
+})
+
 it('shows measured results, a recommendation and sharing on a restored recap', async () => {
   const summary = {
     simulated: false, flow: 'Desk & Seated Calm', date: '25 December',

@@ -93,6 +93,24 @@ it('loops only the peak for long holds and survives dialogue, pause and pending 
   expect(new Set(first.seeks)).toEqual(new Set([holdStart]))
 })
 
+it('holds a steady example during a correction without replaying entry or delaying release', () => {
+  const { first, step } = setup()
+  const timing = poseTimings.mountain
+  step('intro', 0, { focusHold: true })
+  expect(first.paused).toBe(false)
+  step('active', 4000)
+  first.time = timing.holdStart + 1.2
+  step('active', 5200, { focusHold: true })
+  expect(first.paused).toBe(true)
+  step('active', 9200)
+  expect(first.paused).toBe(false)
+  expect(first.currentTime).toBe(timing.holdStart + 1.2)
+  step('active', 11000, { focusHold: true })
+  step('completing', 12000, { focusHold: true })
+  expect(first.paused).toBe(false)
+  expect(first.seeks).toEqual([timing.holdStart, timing.releaseStart])
+})
+
 it('plays the release to its end, crossfades for 120 ms and recycles the old layer', () => {
   const { first, second, step, player } = setup()
   first.time = 5

@@ -1,5 +1,5 @@
 import { preferences } from './engine/guardrails'
-import { easierArms, recommendedFlow, swapLabel } from './engine/comfort'
+import { recommendedFlow, swapLabel } from './engine/comfort'
 import { noteScan } from './engine/healthNote'
 import { spaceAction, spaceFocus } from './voice/shortcut'
 import { Badges } from './Badges'
@@ -19,9 +19,11 @@ import {
   Mic,
   AudioLines,
   ArrowRight,
+  Camera as CameraIcon,
   CameraOff,
   Share2,
-  ArrowLeftRight,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react'
 import { isStandingPlaceholder, languages, poses, type Language } from './catalog'
 import { coachLanguage } from './engine/coachLanguage'
@@ -43,11 +45,13 @@ import {
   updatePlan,
   targetMs,
   remainingMs,
+  type SessionState,
 } from './engine/sessionMachine'
-import { alignmentLabel, legPoses, type Framing, type evaluatePose } from './engine/poseEvaluator'
+import { alignmentLabel, type Framing, type evaluatePose } from './engine/poseEvaluator'
 import {
   beat as coachingBeat,
   freshDrift,
+  nextStep,
   snapshot,
   trackDrift,
 } from './engine/coaching'
@@ -60,6 +64,34 @@ session.setState(initial(trial, navigation.current.screen === 'session', prefere
 const exampleRecap = recapLink
   ? summary({ ...initial(trial, true), completed: trial.length, elapsed: 80000 })
   : undefined
+
+function PreviewQueue({ state }: { state: SessionState }) {
+  const pose = poses[state.ids[state.index]]
+  const switching = hasNextSide(state)
+  const next = poses[state.ids[state.index + 1]]
+  const { nextPose, nextSide } = nextStep(state)
+  return (
+    <ol className="preview-queue" aria-label="Preview poses">
+      <li>
+        <PosePoster pose={pose} side={state.side} comfort={state.comfort} easier={state.easier} />
+        <div>
+          <small>Now{pose.activeScreenSide && ' · ' + state.side.toLowerCase()}</small>
+          {pose.name}
+        </div>
+      </li>
+      <li>
+        {switching ? <FlipHorizontal2 /> : next
+          ? <PosePoster pose={next} side="RIGHT" comfort={state.comfort} />
+          : <Lotus />}
+        <div>
+          <small>Up next{nextSide && ' · ' + nextSide}</small>
+          {switching || next ? nextPose : 'Session recap'}
+        </div>
+      </li>
+    </ol>
+  )
+}
+
 function Practice({
   language,
   detected,
@@ -97,8 +129,7 @@ function Practice({
   framingRef.current = framing
   const feedbackRef = useRef<ReturnType<typeof evaluatePose>>(undefined)
   feedbackRef.current = feedback
-  // Mobile: which view is big — the live camera (default) or the 3D demo.
-  const [swapped, setSwapped] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const s = useStore(session),
     pose = poses[s.ids[s.index]]
   const code = language === 'unknown' ? detected : language
@@ -109,54 +140,6 @@ function Practice({
   useLayoutEffect(() => {
     session.setState(current => updatePlan(current, saved.guardrails))
   }, [saved.guardrails])
-  const stageRef = useRef<HTMLDivElement>(null)
-  // Desktop: give the camera card and the square 3D guide one shared height so
-  // each card hugs its media edge-to-edge, with no empty band above or below.
-  useLayoutEffect(() => {
-    const stage = stageRef.current
-    if (!stage) return
-    const fit = () => {
-      const mobile = window.matchMedia(
-        '(max-width: 760px), (orientation: portrait) and (max-width: 1000px)',
-      ).matches
-      if (mobile || cal) {
-        stage.style.removeProperty('--card-h')
-        return
-      }
-      const camera = stage.querySelector<HTMLElement>('.camera')
-      const arRaw = camera
-        ? getComputedStyle(camera).getPropertyValue('--cam-ar').trim()
-        : ''
-      const camAr = Number(arRaw) || (camera?.classList.contains('placeholder') ? 1 : 4 / 3)
-      const metrics = stage.querySelector<HTMLElement>('.metrics')
-      const guide = stage.querySelector<HTMLElement>('.guide')
-      const gap = parseFloat(getComputedStyle(stage).columnGap || getComputedStyle(stage).gap) || 14
-      const metricsW = metrics ? metrics.getBoundingClientRect().width : 0
-      const pieces = (camera ? 1 : 0) + (guide ? 1 : 0) + (metrics ? 1 : 0)
-      const gaps = Math.max(0, pieces - 1) * gap
-      const availW = stage.clientWidth - metricsW - gaps
-      const availH = stage.clientHeight
-      // Shared height: both cards as tall as possible without exceeding width.
-      const widthUnits = (camera ? camAr : 0) + (guide ? 1 : 0)
-      const h = Math.max(
-        120,
-        Math.min(availH, widthUnits > 0 ? availW / widthUnits : availH),
-      )
-      stage.style.setProperty('--card-h', Math.floor(h) + 'px')
-    }
-    fit()
-    const ro = new ResizeObserver(fit)
-    ro.observe(stage)
-    const camera = stage.querySelector('.camera')
-    const mo = new MutationObserver(fit)
-    if (camera) mo.observe(camera, { attributes: true, attributeFilter: ['style', 'class'] })
-    window.addEventListener('resize', fit)
-    return () => {
-      ro.disconnect()
-      mo.disconnect()
-      window.removeEventListener('resize', fit)
-    }
-  }, [cal, demo, swapped])
   // 1.5 s steady-drift debounce: a correction only counts once the same
   // posture cue has persisted for 1.5 s.
   const drift = useRef(freshDrift())
@@ -185,6 +168,7 @@ function Practice({
   })
   const guide: Guide = {
     beat: currentBeat, guardrails, language: code === 'unknown' ? 'en-IN' : code,
+    steadyCue: s.formDrift.steady,
     rules: feedback?.score == null ? undefined : feedback.jointFeedback,
   }
   const voice = useVoice(
@@ -227,7 +211,7 @@ function Practice({
     setNeedsAudioGesture(false)
     setFeedback(undefined)
     setFraming('none')
-    setSwapped(false)
+    setExpanded(false)
     session.setState({ simulated: true, last: null, locked: false })
     setDemo(true)
     setCal(false)
@@ -236,17 +220,13 @@ function Practice({
   const running = canPractice(s) && (demo || s.last !== null)
   const timerLabel = running ? copy.hold
     : s.paused || s.inTurn || s.lifecycle.phase === 'active' ? copy.paused : caption.pill
-  const closeUp = !demo && !cal && framing === 'upper'
-  const legPose = legPoses.includes(pose.slug)
   const framingLabel = demo
     ? ''
     : framing === 'full'
       ? 'Full body'
       : framing === 'upper'
-        ? legPose
-          ? 'Close-up mode · Tilt camera down for leg tracking'
-          : 'Close-up mode'
-        : 'Looking for you'
+        ? 'Close-up mode'
+        : copy.camera
   const voiceLabel: Record<string, string> = {
     Idle: voice.micOn ? 'Mic on' : 'Tap to talk',
     Listening: 'Listening…',
@@ -262,63 +242,44 @@ function Practice({
     !currentBeat.cueKey && s.lifecycle.phase === 'active' && !s.paused && s.index === 0 && s.elapsed < 8000
   return (
     <section className={'studio ' + (cal ? 'cal' : '')} data-phase={s.lifecycle.phase}>
-      {cal ? (
-        <>
-          <h1>
-            Step into <em>view.</em>
-          </h1>
+      {cal && (
+        <div className="cal-heading">
+          <h1>Step into <em>view.</em></h1>
           <p>
             {pose.slug.startsWith('seated-') && <span lang={guide.language}>{cueText('sit_tall', guide.language)} </span>}
             Show your head and both shoulders, plus your elbows, hands or hips.
           </p>
-        </>
-      ) : (
-        <>
-          <div className="eyebrow">
-            {demo ? 'Guided preview' : 'Live practice'} · Pose {s.index + 1} of{' '}
-            {s.ids.length}
-            {language === 'unknown' && detected !== 'unknown' && (
-              <small> · Auto · {languages[detected]}</small>
-            )}
-            <Badges />
-          </div>
-          <h1>{pose.name}</h1>
-          <p>
-            {pose.sanskrit}
-            {pose.activeScreenSide
-              ? ' · ' + s.side.toLowerCase() + ' side'
-              : ''}
-          </p>
-          {isStandingPlaceholder(pose.slug) && <small lang={guide.language}>{copy.seated}</small>}
-        </>
-      )}
-      {status && <small className="scan-status" role="status">{status}</small>}
-      {s.swaps.length > 0 && (
-        <div className="swap-note" role="status">
-          {cal && <Badges />} {s.swaps.map(swapLabel).join(' · ')}
         </div>
       )}
-      <div
-        ref={stageRef}
-        className={
-          'stage' + (swapped ? ' swapped' : '') + (closeUp ? ' closeup' : '')
-        }
-      >
+      {status && <small className="scan-status" role="status">{status}</small>}
+      {(s.swaps.length > 0 || guardrails.length > 0) && (
+        <div className="swap-note" role="status">
+          <Badges /> {s.swaps.map(swapLabel).join(' · ')}
+        </div>
+      )}
+      <div className={'stage' + (demo ? ' preview' : '')}>
+        {!cal && (
+          <div className="pose-heading">
+            <div className="eyebrow">
+              {demo ? 'Guided preview' : 'Live practice'} · Pose {s.index + 1} of{' '}
+              {s.ids.length}
+              {language === 'unknown' && detected !== 'unknown' && (
+                <small> · Auto · {languages[detected]}</small>
+              )}
+            </div>
+            <h1>{pose.name}</h1>
+            <p>
+              <span>{pose.sanskrit}</span>
+              {pose.activeScreenSide && <b>{s.side.toLowerCase()} side</b>}
+            </p>
+            {isStandingPlaceholder(pose.slug) && <small lang={guide.language}>{copy.seated}</small>}
+          </div>
+        )}
         {demo ? (
-          <div className="camera placeholder">
+          <div className="placeholder">
             <div className="placeholder-card">
               <strong>Follow the guide</strong>
-              <ol className="preview-queue" aria-label="Preview poses">
-                {s.ids.slice(s.index, s.index + 2).map((id, i) => (
-                  <li key={s.index + i}>
-                    <PosePoster pose={poses[id]} side={i ? 'RIGHT' : s.side} comfort={s.comfort} easier={i === 0 && s.easier} />
-                    <div>
-                      <small>{i ? 'Up next' : 'Now'}</small>
-                      {poses[id].name}
-                    </div>
-                  </li>
-                ))}
-              </ol>
+              <PreviewQueue state={s} />
               <span>Turn on your camera for alignment feedback.</span>
               <button
                 className="pill"
@@ -332,6 +293,7 @@ function Practice({
                   setCal(true)
                 }}
               >
+                <CameraIcon />
                 Use camera
               </button>
             </div>
@@ -366,57 +328,47 @@ function Practice({
           />
         )}
         {!cal && (
-          <div className="guide">
-            <InstructorVideo
-              pose={pose}
-              comfort={s.comfort}
-              easier={s.easier}
-              language={guide.language}
-              nextPose={s.ids.slice(s.index + 1).map(id => poses[id]).find(next => next.slug !== pose.slug)}
-              reuseClip={hasNextSide(s) || s.ids[s.index + 1] === s.ids[s.index]}
-              entry={s.lifecycle.entry}
-              side={s.side}
-              phase={s.lifecycle.phase}
-              paused={s.paused || s.inTurn || (s.lifecycle.phase === 'active' && !demo && s.last === null)}
-              lineUntil={s.lifecycle.playingUntil !== null
-                ? s.lifecycle.playingUntil - AUDIO_END_GRACE_MS : undefined}
-            />
+          <div className={'guide-slot' + (expanded ? ' expanded' : '')}
+            data-side={pose.activeScreenSide ? s.side : undefined}>
+            <div className="guide">
+              <InstructorVideo
+                pose={pose}
+                comfort={s.comfort}
+                easier={s.easier}
+                language={guide.language}
+                nextPose={s.ids.slice(s.index + 1).map(id => poses[id]).find(next => next.slug !== pose.slug)}
+                reuseClip={hasNextSide(s) || s.ids[s.index + 1] === s.ids[s.index]}
+                entry={s.lifecycle.entry}
+                side={s.side}
+                phase={s.lifecycle.phase}
+                focusHold={!demo && !!s.formDrift.steady && currentBeat.phase !== 'enter'}
+                paused={s.paused || s.inTurn || (s.lifecycle.phase === 'active' && !demo && s.last === null)}
+                lineUntil={s.lifecycle.playingUntil !== null
+                  ? s.lifecycle.playingUntil - AUDIO_END_GRACE_MS : undefined}
+              />
+              {!demo && (
+                <button className="resize-guide" onClick={() => setExpanded(!expanded)}
+                  aria-label={expanded ? 'Shrink instructor' : 'Enlarge instructor'}
+                  aria-expanded={expanded}>
+                  {expanded ? <Minimize2 /> : <Maximize2 />}
+                </button>
+              )}
+            </div>
           </div>
         )}
-        {!cal && !demo && (
-          <button
-            className="swap"
-            onClick={() => setSwapped(!swapped)}
-            aria-label={
-              swapped ? 'Show my camera big' : 'Show the instructor big'
-            }
-          >
-            <ArrowLeftRight />
-          </button>
-        )}
         {!cal && (
-          <div className="metrics">
-            <div
-              className="hold-ring"
-              data-running={running}
-              style={{
-                background:
-                  'conic-gradient(var(--sage) ' +
-                  (100 * remaining) / targetMs(s) +
-                  '%,#e8ddd1 0)',
-              }}
-            >
-              <div>
-                {Math.ceil(remaining / 1000)}s
-                <small lang={guide.language}>{timerLabel}</small>
-              </div>
+          <div className="metrics" data-running={running}>
+            <div role="timer">
+              <strong>{Math.ceil(remaining / 1000)}s</strong>
+              <small lang={guide.language}>{timerLabel}</small>
             </div>
             {!demo && (
-              <div>
+              <div className="alignment">
                 <strong>{feedback?.score == null ? '–' : feedback.score + '%'}</strong>
                 <small>{alignmentLabel(!!feedback?.partial)}</small>
               </div>
             )}
+            <progress aria-hidden="true" value={remaining} max={targetMs(s)} />
           </div>
         )}
       </div>
@@ -506,17 +458,15 @@ function Practice({
               {s.paused ? <Play /> : <Pause />}
               {s.paused ? 'Resume' : 'Pause'}
             </button>
-            {easierArms(pose.slug) && (
-              <button
-                aria-label="Make it easier"
-                aria-pressed={s.easier}
-                disabled={s.easier || s.paused || s.lifecycle.phase !== 'active'}
-                onClick={() => voice.manual('easier')}
-              >
-                <Feather />
-                Easier
-              </button>
-            )}
+            <button
+              aria-label="Make it easier"
+              aria-pressed={s.easier}
+              disabled={s.easier || s.paused || s.lifecycle.phase !== 'active'}
+              onClick={() => voice.manual('easier')}
+            >
+              <Feather />
+              Easier
+            </button>
             <button
               disabled={!hasNextSide(s)}
               onClick={() => voice.manual('flip')}

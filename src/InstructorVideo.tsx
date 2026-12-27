@@ -75,10 +75,10 @@ function RecordedGuide(props: InstructorState) {
     player.current = connection
     return connection.close
   }, [initial])
-  const { pose, nextPose, phase, side, paused, entry, reuseClip, lineUntil, comfort, language } = props
+  const { pose, nextPose, phase, side, paused, focusHold, entry, reuseClip, lineUntil, comfort, language } = props
   useLayoutEffect(() => {
-    player.current?.update({ pose, nextPose, phase, side, paused, entry, reuseClip, lineUntil, comfort, language })
-  }, [pose, nextPose, phase, side, paused, entry, reuseClip, lineUntil, comfort, language])
+    player.current?.update({ pose, nextPose, phase, side, paused, focusHold, entry, reuseClip, lineUntil, comfort, language })
+  }, [pose, nextPose, phase, side, paused, focusHold, entry, reuseClip, lineUntil, comfort, language])
   return (
     <>
       <video

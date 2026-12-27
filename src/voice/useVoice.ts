@@ -49,6 +49,7 @@ export function useVoice(
   const [guideUnavailable, setGuideUnavailable] = useState(false)
   const [guidanceText, setGuidanceText] = useState<string>()
   const turns = useRef<Turn[]>([])
+  const lastGuidance = useRef<{ entry: number; simulated: boolean; text: string }>(undefined)
   const latest = useRef({ language, live, micOn })
   latest.current = { language, live, micOn }
   const [audio] = useState<{
@@ -118,6 +119,8 @@ export function useVoice(
     audio.guide = connectGuide(session, player, {
       view: () => ({ ...latest.current.live, context: audio.context, micOn: latest.current.micOn }),
       started: text => {
+        const { lifecycle, simulated } = session.getState()
+        lastGuidance.current = { entry: lifecycle.entry, simulated, text }
         setGuidanceText(text)
         clearDialogue()
         pauseMic()
@@ -167,6 +170,7 @@ export function useVoice(
   async function respond(ticket: Ticket, blob: Blob) {
     if (!player.owns(ticket) || audio.closed) return
     let answered = false
+    const { lifecycle, simulated } = session.getState()
     setState('Thinking')
     ticket.signal.addEventListener('abort', () => {
       if (audio.closed) return
@@ -177,6 +181,8 @@ export function useVoice(
       view: () => latest.current,
       context: audio.context,
       history: turns.current,
+      lastInstruction: lastGuidance.current?.entry === lifecycle.entry && lastGuidance.current.simulated === simulated
+        ? lastGuidance.current.text : undefined,
       command: runCommand,
       heard: text => {
         setMessage('')

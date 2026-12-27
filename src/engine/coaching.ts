@@ -4,29 +4,20 @@ import { cueKeyFor, cueText, isLimitCue } from '../voice/cues'
 import { guidedLines, poseName } from './guidedLines'
 import { localCommand, negatedCommand, normalizeSpeech } from './commands'
 import { opposite, type Side } from './mirrorMath'
-import { hasNextSide, remainingMs, targetMs, type SessionState } from './sessionMachine'
+import {
+  hasNextSide, observedAlignment, remainingMs, sessionFlow, targetMs, type FormEvent, type SessionState,
+} from './sessionMachine'
 
+export { DRIFT_MS, freshDrift, trackDrift, type Drift } from './reinforcement'
 export { guidedLines, isLimitCue, localCommand, negatedCommand }
 
 // Calm 4-beat coaching arc for every pose/side.
 export type Phase = 'enter' | 'align' | 'hold' | 'release'
 export const ENTER_MS = 4500
 export const RELEASE_MS = 3000
-// A correction is only surfaced once the same drift persists this long.
-export const DRIFT_MS = 1500
 // If alignment never locks, stop correcting after this long in Align and
 // switch to a supportive hold (without praising alignment).
 export const ALIGN_MAX_MS = 8000
-
-export type Drift = { key: string | null; since: number; steady: string | null }
-export const freshDrift = (): Drift => ({ key: null, since: 0, steady: null })
-// Track how long the same correction has been showing. A changed or cleared
-// correction restarts the 1.5 s debounce.
-export function trackDrift(d: Drift, cue: string | null, now: number): Drift {
-  if (!cue) return freshDrift()
-  if (cue !== d.key) return { key: cue, since: now, steady: null }
-  return now - d.since >= DRIFT_MS ? { ...d, steady: cue } : d
-}
 
 export type Beat = {
   phase: Phase
@@ -197,6 +188,13 @@ export type SessionClockContext = {
   alignedSeconds: number
   poseIndex: number
   totalPoses: number
+  completedPoses: number
+  flow: string
+  sessionElapsedSec: number
+  sessionScope: ReturnType<typeof observedAlignment>['scope']
+  sessionAlignment: number | null
+  recentForm: FormEvent[]
+  correctionsFixed: number
   nextPose: string
   nextSide: string | null
   breath: string
@@ -246,6 +244,7 @@ export function snapshot(
   const targetSec = pose ? secs(targetMs(s)) : 0
   const remainingSec = pose ? secs(remainingMs(s)) : 0
   const preview = s.simulated || live.framing === 'preview'
+  const measured = preview ? undefined : observedAlignment(s)
   const alignmentScore = preview || !pose ? null : live.score
   const topIssue = preview || !pose || cueKeyFor(live.cue, alignmentScore) === 'step_into_view'
     ? null : live.cue
@@ -271,6 +270,13 @@ export function snapshot(
     alignedSeconds: preview ? 0 : Math.floor((upper ? s.upperHeld : s.held)[s.side] / 1000),
     poseIndex: Math.min(s.index + 1, s.ids.length),
     totalPoses: s.ids.length,
+    completedPoses: s.completed,
+    flow: sessionFlow(s),
+    sessionElapsedSec: Math.floor(s.elapsed / 1000),
+    sessionScope: measured?.scope ?? null,
+    sessionAlignment: measured?.alignment ?? null,
+    recentForm: preview ? [] : s.recentForm,
+    correctionsFixed: preview ? 0 : s.correctionsFixed,
     nextPose: next.nextPose,
     nextSide: next.nextSide,
     breath: howToSteps.breath,

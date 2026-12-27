@@ -2,13 +2,14 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { loadPose, track } from './vision/mediapipePose'
 import {
   inspectFraming,
-  evaluatePose,
+  evaluatePoseFrame,
   maskOutsideFrame,
   visible,
   type Framing,
   type Point,
 } from './engine/poseEvaluator'
-import { gestureDetector, session, tick } from './engine/sessionMachine'
+import { guideTracker, type Guide } from './engine/angleGuide'
+import { canPractice, gestureDetector, session, tick } from './engine/sessionMachine'
 import { seatedLeanTracker } from './engine/seatedLean'
 import { projectCover } from './engine/mirrorMath'
 import { poses } from './catalog'
@@ -27,6 +28,44 @@ const edges = [
   [24, 26],
   [26, 28],
 ]
+// Draw over the skeleton in CSS pixels. The shared parent mirrors both layers.
+function drawGuide(ctx: CanvasRenderingContext2D, targets: Guide[], w: number, h: number) {
+  const stroke = Math.max(4, Math.min(w, h) * 0.011)
+  ctx.save()
+  ctx.lineCap = 'round'
+  for (const target of targets) {
+    const { to, opacity } = target
+    ctx.globalAlpha = opacity
+    ctx.beginPath()
+    if (target.kind === 'ring') {
+      ctx.arc(to.x, to.y, target.radius, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(255, 203, 125, .34)'
+      ctx.fill()
+    } else {
+      ctx.moveTo(target.from.x, target.from.y)
+      ctx.lineTo(to.x, to.y)
+    }
+    ctx.setLineDash([stroke * 2.2, stroke * 2])
+    ctx.strokeStyle = '#fff9eb'
+    ctx.lineWidth = stroke * 1.8
+    ctx.stroke()
+    ctx.strokeStyle = '#ca4b1b'
+    ctx.lineWidth = stroke
+    ctx.stroke()
+    ctx.setLineDash([])
+    if (target.kind !== 'reference') {
+      ctx.beginPath()
+      ctx.arc(to.x, to.y, stroke, 0, Math.PI * 2)
+      ctx.fillStyle = '#ca4b1b'
+      ctx.fill()
+      ctx.strokeStyle = '#fff9eb'
+      ctx.lineWidth = stroke * 0.45
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+}
+
 const portrait = () => window.innerHeight > window.innerWidth
 // Orientation-aware framing. Laptop webcams are usually 4:3 sensors cropped to
 // 16:9, so asking for 4:3 recovers vertical view. Phones held upright get the
@@ -94,7 +133,7 @@ export function Camera(props: {
   calibrate: boolean
   ready: () => void
   barge: () => void
-  feedback: (r: ReturnType<typeof evaluatePose> | undefined) => void
+  feedback: (r: ReturnType<typeof evaluatePoseFrame>['result'] | undefined) => void
   bypass: () => void
   framing?: (f: Framing) => void
   pill?: ReactNode
@@ -105,9 +144,8 @@ export function Camera(props: {
   latest.current = props
   const [status, setStatus] = useState('Connecting camera…'),
     [error, setError] = useState(false)
-  // Actual stream aspect (width / height). The visible camera card (.camframe)
-  // is sized to exactly this ratio, so the feed fills it edge to edge and the
-  // skeleton canvas shares the identical box.
+  // Desktop uses the stream aspect. Portrait layouts share one cover crop
+  // between the video, skeleton and guidance.
   const [aspect, setAspect] = useState<number>()
   useEffect(() => {
     let dead = false,
@@ -122,6 +160,7 @@ export function Camera(props: {
       ctx = c.getContext('2d')!,
       gesture = gestureDetector(),
       lean = seatedLeanTracker(),
+      guide = guideTracker(),
       stable = stableFraming()
     function release() {
       if (dead) return
@@ -226,7 +265,7 @@ export function Camera(props: {
           lastFraming = framing
           latest.current.framing?.(framing)
         }
-        const result = evaluatePose(
+        const frame = evaluatePoseFrame(
           pose.slug,
           framing === 'none' ? [] : raw,
           s.side,
@@ -240,6 +279,7 @@ export function Camera(props: {
             observation: { lean, now, entry: s.lifecycle.entry, cameraAspect: v.videoWidth / v.videoHeight },
           },
         )
+        const { result } = frame
         if (cal) {
           if (stable(framing, now)) {
             setStatus('')
@@ -249,12 +289,12 @@ export function Camera(props: {
             setStatus(prompt || 'Checking framing…')
           }
         } else if (!s.paused) {
-          setStatus(prompt)
+          // During practice the voice bar handles framing in the selected language.
           if (gesture(framing === 'none' ? [] : points, now, pose.slug.startsWith('seated-')))
             latest.current.barge()
           latest.current.feedback(result)
           // A barge-in may have locked the clock during this very frame.
-          session.setState(current => tick(current, now, result.score, result.partial))
+          session.setState(current => tick(current, now, result.score, result.partial, result.primaryCueKey))
         }
         ctx.clearRect(0, 0, W, H)
         ctx.lineWidth = 3
@@ -276,6 +316,10 @@ export function Camera(props: {
           ctx.arc(points[j].x, points[j].y, 4, 0, Math.PI * 2)
           ctx.fill()
         }
+        const active = !cal && canPractice(session.getState())
+        const entry = [s.lifecycle.entry, s.easier, ...s.comfort.guardrails].join('/')
+        const targets = guide(active ? frame : undefined, points, W, H, now, entry)
+        if (targets.length) drawGuide(ctx, targets, W, H)
       }, visibleFrame)
       // From here the track cleanup owns and closes the model.
       model = undefined
@@ -299,15 +343,7 @@ export function Camera(props: {
         } as CSSProperties
       }
     >
-      <div
-        hidden={error}
-        className="camframe"
-        style={
-          {
-            '--cam-ar': aspect ?? (portrait() ? 9 / 16 : 4 / 3),
-          } as CSSProperties
-        }
-      >
+      <div hidden={error} className="camframe">
         <div className="cammirror">
           <video
             ref={video}

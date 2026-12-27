@@ -1,5 +1,5 @@
 import type { Language } from '../catalog'
-import { tts } from './sarvamClient'
+import { tts, type SpeechMode } from './sarvamClient'
 import type { Playback, Ticket } from './playback'
 import { plausibleSpeech, startMp3, supportsMp3Stream } from './mp3Stream'
 
@@ -7,11 +7,11 @@ async function speech(
   context: AudioContext,
   language: Language,
   text: string,
-  live = false,
+  mode: SpeechMode,
   signal?: AbortSignal,
   background = false,
 ) {
-  const result = await tts(text, language, live, signal, background)
+  const result = await tts(text, language, mode, signal, background)
   signal?.throwIfAborted()
   async function decode(response: typeof result) {
     const encoded = response.audios?.[0]
@@ -25,12 +25,12 @@ async function speech(
   }
   async function recover() {
     signal?.throwIfAborted()
-    return decode(await tts(text, language, live, signal, background, true))
+    return decode(await tts(text, language, mode, signal, background, true))
   }
   async function complete() {
     try {
       const buffer = await decode(result)
-      if (live && result.audio && !plausibleSpeech(text, buffer.duration))
+      if (mode === 'live' && result.audio && !plausibleSpeech(text, buffer.duration))
         throw Error('Incomplete speech')
       return buffer
     } catch (error) {
@@ -43,15 +43,17 @@ async function speech(
 
 // The conductor needs a complete decoded clip to budget guidance against
 // the remaining hold. Personal responses are never added to that cache.
-export async function synthesize(...args: Parameters<typeof speech>) {
-  return (await speech(...args)).complete()
+export async function synthesize(
+  context: AudioContext, language: Language, text: string, live = false, signal?: AbortSignal, background = false,
+) {
+  return (await speech(context, language, text, live ? 'live' : 'guided', signal, background)).complete()
 }
 
 export async function playReply(
   player: Playback, ticket: Ticket, context: AudioContext, language: Language, text: string,
   signal: AbortSignal, onEnd: () => void,
 ) {
-  const clip = await speech(context, language, text, true, signal)
+  const clip = await speech(context, language, text, 'live', signal)
   signal.throwIfAborted()
   let buffer: AudioBuffer
   if (clip.body && supportsMp3Stream()) {
@@ -89,15 +91,18 @@ export function cachedBuffer(key: string, signal: AbortSignal | undefined, load:
   return request
 }
 
-const speechKey = (language: Language, text: string) => language + '\n' + text
+const speechKey = (language: Language, text: string, mode: SpeechMode = 'guided') => mode + '\n' + language + '\n' + text
 
 // Recovery must never start another network request after the turn deadline.
 export function decodedSpeech(language: Language, text: string) {
   return decoded.get(speechKey(language, text))
 }
 
-export function cachedSpeech(context: AudioContext, language: Language, text: string, signal?: AbortSignal, background = false) {
-  return cachedBuffer(speechKey(language, text), signal, () =>
-    synthesize(context, language, text, false, signal, background),
+export function cachedSpeech(
+  context: AudioContext, language: Language, text: string, signal?: AbortSignal, background = false,
+  mode: 'guided' | 'cue' = 'guided',
+) {
+  return cachedBuffer(speechKey(language, text, mode), signal, async () =>
+    (await speech(context, language, text, mode, signal, background)).complete(),
   )
 }

@@ -34,7 +34,8 @@
     if (!phase?.textContent || !cue?.textContent) return false
     if (cue.getBoundingClientRect().top < find('.stage').getBoundingClientRect().bottom) return false
     const script = new RegExp('\\p{Script=' + (scripts[code] ?? 'Latin') + '}', 'u')
-    return script.test(cue.textContent) && script.test(phase.textContent)
+    return script.test(cue.textContent) && script.test(phase.textContent) &&
+      script.test(find('[role="timer"] small').textContent)
   }
   function seatedPreview() {
     const [first, next] = frame.contentDocument.querySelectorAll('.guide video')
@@ -42,6 +43,25 @@
       find('.eyebrow')?.textContent.includes('Guided preview · Pose 1 of 3') &&
       first?.src.endsWith('/poses/seated-namaste.mp4') &&
       next?.src.endsWith('/poses/seated-side-stretch.mp4')
+  }
+
+  function previewFits() {
+    const panel = find('.placeholder').getBoundingClientRect()
+    const guide = find('.guide').getBoundingClientRect()
+    const label = find('[role="timer"] small')
+    const timer = label.getBoundingClientRect()
+    const progress = find('.metrics progress').getBoundingClientRect()
+    const line = parseFloat(frame.contentWindow.getComputedStyle(label).lineHeight)
+    if (!timer.width || !timer.height || timer.height > line + 1 ||
+      label.scrollWidth > label.clientWidth + 1 || progress.top < timer.bottom) return false
+    if (panel.left < guide.right && guide.left < panel.right &&
+      panel.top < guide.bottom && guide.top < panel.bottom) return false
+    return ['.placeholder-card > strong', '.placeholder-card > span', '.placeholder button',
+      '.preview-queue li:first-child', '.preview-queue li:nth-child(2)'].every(selector => {
+      const item = find(selector)?.getBoundingClientRect()
+      return item?.width && item.height && item.left >= panel.left && item.right <= panel.right &&
+        item.top >= panel.top && item.bottom <= panel.bottom
+    })
   }
 
   async function check(width, height) {
@@ -62,21 +82,28 @@
       !find('.metrics').textContent.includes('%'), 'Preview shows a measured score')
     const style = frame.contentWindow.getComputedStyle(video)
     const rect = video.getBoundingClientRect()
-    if (style.objectFit !== 'contain' || !rect.width || !rect.height)
-      throw Error('Guide is hidden or cropped')
-    if (width > height && Math.abs(rect.width - rect.height) > 1)
-      throw Error('Desktop guide card is not square')
+    const card = find('.guide').getBoundingClientRect()
+    if (style.objectFit !== 'cover' || !rect.width || !rect.height ||
+      Math.abs(rect.width - card.width) > 1 || Math.abs(rect.height - card.height) > 1 ||
+      Math.abs(rect.width / rect.height - video.videoWidth / video.videoHeight) > 0.01)
+      throw Error('Guide does not fill its card or crops the instructor')
+    const size = selector => parseFloat(frame.contentWindow.getComputedStyle(find(selector)).fontSize)
+    if (size('.metrics strong') < (width > height ? 44 : 28) || size('.coach-line') < 20)
+      throw Error('The timer or coach caption is too small')
     const select = find('select')
     if (select.value !== 'unknown') throw Error('Auto-detection should start enabled')
     for (const [code, name] of Object.entries(languages)) {
       select.value = code
       select.dispatchEvent(new Event('change', { bubbles: true }))
       await until(() => find('.lang span').textContent === name &&
-        hasGuidance(code) && fits(), 'Caption or layout failed for ' + code)
+        hasGuidance(code) && previewFits() && fits(), 'Caption or preview layout failed for ' + code)
     }
     find('.placeholder button').click()
     await until(() => find('.cal .camstatus')?.textContent === 'Camera unavailable' &&
       fits(), 'Calibration fallback failed')
+    const camera = find('.cal .camera').getBoundingClientRect()
+    if (camera.width < width * 0.6 || camera.height < height * 0.6)
+      throw Error('The camera should dominate calibration')
     find('.cal .primary').click()
     await until(() => find('.placeholder') && fits(), 'Preview did not resume')
     const app = frame.contentWindow

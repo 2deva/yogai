@@ -5,6 +5,8 @@ import { poses, type Language } from '../src/catalog'
 import { beat, freshDrift, guidedLines, trackDrift } from '../src/engine/coaching'
 import { evaluatePose } from '../src/engine/poseEvaluator'
 import { coachLanguage } from '../src/engine/coachLanguage'
+import { feedbackLines } from '../src/engine/scripts/feedback'
+import { poseName } from '../src/engine/guidedLines'
 import {
   activeLine, blockClock, boundaryLine, control, fitsHold, pulse,
 } from '../src/engine/conductor'
@@ -67,6 +69,7 @@ function studio(state: SessionState, language: Language = 'en-IN') {
   } as unknown as AudioContext
   const view = () => ({
     enabled: options.enabled, micOn: options.micOn, context, language: options.language, guardrails: [], rules: options.rules,
+    steadyCue: options.steady ? options.issue : null,
     beat: beat(store.getState(), {
       cue: options.issue, steadyCue: options.steady ? options.issue : null,
       cueKey: options.issue ? cueKeyFor(options.issue, 60) : null,
@@ -729,6 +732,155 @@ it('plays one gentle affirmation through the normal voice channel after a real i
   h.end()
   await h.step(1000)
   expect(h.heard).toHaveLength(1)
+  h.guide.close()
+})
+
+it.each([
+  [10, 'Sit tall', 'posture', 'hi-IN'],
+  [2, 'Reach out at shoulder height', 'arms', 'te-IN'],
+  [4, 'Bend your right knee a little more', 'legs', 'en-IN'],
+] as const)('acknowledges a sustained, observed improvement in pose %i with a warmed clip', async (id, cue, region, language) => {
+  const h = studio(practicing([id]), language)
+  for (let t = 0; t <= 2600; t += 200) {
+    if (t) vi.advanceTimersByTime(200)
+    const ok = t >= 2000
+    h.options.rules = [{ ids: [11, 13, 15], cue, ok }]
+    h.options.issue = ok ? null : cue
+    h.options.steady = t >= 1500
+    h.store.setState({ last: performance.now(), practice: { RIGHT: t, LEFT: 0 } })
+    await h.step()
+    if (t < 2600) expect(h.heard).toEqual([])
+  }
+  const text = feedbackLines(language)[region]
+  expect(h.heard).toEqual([text])
+  expect(h.state().correctionsFixed).toBe(1)
+  expect(h.fetcher.mock.calls.some(([, init]) =>
+    init.priority === 'low' && JSON.parse(String(init.body)).text === text)).toBe(true)
+  h.guide.close()
+})
+
+it.each([2000, 2500])('offers an easier choice once if a correction lasting %i ms does not resolve the issue', async duration => {
+  const h = studio({ ...practicing([1]), last: 0, practice: { RIGHT: 5000, LEFT: 0 } }, 'kn-IN')
+  const cue = 'Reach higher'
+  h.options.issue = cue
+  h.options.rules = [{ ids: [11, 13, 15], cue, ok: false }]
+  await h.step()
+  expect(h.heard).toEqual([mediaLabel(manifest['kn-IN'].reach_higher)])
+  vi.advanceTimersByTime(duration)
+  h.end()
+  // Simulate 200 ms camera frames independently from the end of the cue.
+  for (let t = 0; t <= 5000; t += 200) {
+    if (t) vi.advanceTimersByTime(200)
+    h.store.setState({ last: performance.now(), practice: { RIGHT: 5000 + duration + t, LEFT: 0 } })
+    await h.step()
+    if (t < 5000) expect(h.heard).toHaveLength(1)
+  }
+  expect(h.heard[1]).toBe(feedbackLines('kn-IN').easier)
+  expect(h.state().easier).toBe(false)
+  // A transition from align to supportive hold must not truncate the offer.
+  vi.advanceTimersByTime(600)
+  h.store.setState({ last: performance.now(), practice: { RIGHT: 10600 + duration, LEFT: 0 } })
+  expect(h.view().beat.phase).toBe('hold')
+  expect(h.player.playing).toBe(true)
+  h.end()
+  await h.step(5000)
+  expect(h.heard).toHaveLength(2)
+  h.guide.close()
+})
+
+it.each(['different check', 'lost frame', 'repeat', 'dialogue', 'interrupted', 'limit'] as const)(
+  'does not offer an easier variation on %s', async reason => {
+    const h = studio({ ...practicing([11]), last: 0, practice: { RIGHT: 5000, LEFT: 0 } }, 'ta-IN')
+    const cue = 'Reach higher'
+    await cachedSpeech(h.context, 'ta-IN', feedbackLines('ta-IN').easier)
+    h.options.issue = cue
+    h.options.rules = [{ ids: [11, 13], cue, ok: false }]
+    await h.step()
+    expect(h.heard).toHaveLength(1)
+    if (reason === 'interrupted') h.guide.interrupt()
+    else h.end()
+    if (reason === 'repeat') {
+      h.command('repeat')
+      h.store.setState(s => ({ lifecycle: { ...s.lifecycle, phase: 'active' } }))
+    }
+    if (reason === 'dialogue') h.guide.interrupt(true)
+    if (reason === 'different check') h.options.issue = 'Lean toward your right'
+    if (reason === 'limit') h.options.issue = 'Keep your arms at or below shoulder height'
+    vi.advanceTimersByTime(5200)
+    h.store.setState({ last: reason === 'lost frame' ? null : performance.now(), practice: { RIGHT: 13500, LEFT: 0 } })
+    await h.step()
+    if (reason === 'limit') expect(h.heard[1]).toBe(mediaLabel(manifest['ta-IN'].limit_shoulders))
+    else expect(h.heard).toHaveLength(1)
+    h.guide.close()
+  },
+)
+
+it('uses the midpoint slot to preview the adapted next pose without changing the practice clock', async () => {
+  const s = practicing([10, 1], false, ['shoulder-gentle'])
+  s.upper.locked = true
+  s.last = 0
+  s.practice.RIGHT = 9000
+  const h = studio(s, 'od-IN')
+  h.options.rules = check(true)
+  for (let i = 0; i < 4; i++) await h.step(50)
+  expect(h.heard).toEqual([])
+  h.store.setState({ last: performance.now(), practice: { RIGHT: 10000, LEFT: 0 } })
+  await h.step()
+  expect(h.heard).toEqual([feedbackLines('od-IN').upcoming(poseName('five-pointed-star', 'od-IN'))])
+  expect(h.state()).toMatchObject({ index: 0, practice: { RIGHT: 10000 }, lifecycle: { phase: 'active' } })
+  h.end()
+  await h.step(4200)
+  expect(h.heard).toHaveLength(1)
+  h.guide.close()
+})
+
+it('reserves the midpoint for breathing before the second side, then marks the final pose', async () => {
+  const s = practicing([3, 10])
+  s.last = 0
+  s.locked = true
+  s.practice.RIGHT = 12500
+  const h = studio(s, 'gu-IN')
+  h.options.rules = check(true)
+  await cachedSpeech(h.context, 'gu-IN', feedbackLines('gu-IN').upcoming(poseName('seated-namaste', 'gu-IN')))
+  await h.step()
+  expect(h.heard).toEqual([guidedLines('warrior-ii', 'gu-IN').breath])
+  h.end()
+  await h.step(1000)
+  const last = coachLanguage('gu-IN').last
+  await cachedSpeech(h.context, 'gu-IN', last)
+  h.store.setState({ index: 1, completed: 1, last: performance.now(), practice: { RIGHT: 10000, LEFT: 0 } })
+  await h.step()
+  expect(h.heard[1]).toBe(last)
+  h.guide.close()
+})
+
+it('never waits for optional feedback synthesis or lets it delay a limit', async () => {
+  const h = studio({ ...practicing([1]), last: 0, practice: { RIGHT: 5000, LEFT: 0 } }, 'pa-IN')
+  const cue = 'Reach higher'
+  h.options.issue = cue
+  h.options.rules = [{ ids: [11, 13], cue, ok: false }]
+  await h.step()
+  h.end()
+  const fallback = h.fetcher.getMockImplementation()!
+  const optional = feedbackLines('pa-IN').easier
+  let pending: AbortSignal | null | undefined
+  h.fetcher.mockImplementation((url, init) => {
+    if (url !== '/api/tts' || JSON.parse(String(init.body)).text !== optional) return fallback(url, init)
+    expect(init.priority).toBe('low')
+    pending = init.signal
+    return new Promise(() => {})
+  })
+  for (let i = 0; i < 6; i++) await h.step(100)
+  expect(pending?.aborted).toBe(false)
+  vi.advanceTimersByTime(5000)
+  h.store.setState({ last: performance.now(), practice: { RIGHT: 13500, LEFT: 0 } })
+  await h.step()
+  expect(h.player.automaticPending).toBe(false)
+  expect(h.heard).toHaveLength(1)
+  h.options.issue = 'Keep your arms at or below shoulder height'
+  await h.step()
+  expect(pending?.aborted).toBe(true)
+  expect(h.heard[1]).toBe(mediaLabel(manifest['pa-IN'].limit_shoulders))
   h.guide.close()
 })
 

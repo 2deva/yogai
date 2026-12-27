@@ -1,4 +1,5 @@
 import { languages, type Language } from '../catalog'
+import { practiceSummary } from '../practiceHistory'
 import { coachLanguage } from '../engine/coachLanguage'
 import { commandReply, localIntent, type SessionSnapshot } from '../engine/coaching'
 import type { Playback, Ticket } from './playback'
@@ -29,6 +30,7 @@ type Conversation = {
   view: () => { language: Language; live: ConversationView }
   context?: AudioContext
   history: Turn[]
+  lastInstruction?: string
   heard: (transcript: string) => void
   reply: (answer: Reply, transcript?: string) => void
   command: (action: string) => void
@@ -69,8 +71,8 @@ export async function respondToSpeech(player: Playback, ticket: Ticket, blob: Bl
       if (!line) return
       answer = { language_code: code, speech_text: line, caption_text: line, action }
     } else {
-      const result = await coach(r.transcript, code, snap.pose, {
-        cue: snap.cue, score: snap.score, guardrails: snap.guardrails, session: snap,
+      const result = await coach(r.transcript, code, {
+        ...snap, lastInstruction: turn.lastInstruction, recentSessions: practiceSummary(),
       }, turn.history, signal)
       signal.throwIfAborted()
       if (result.offline || !result.speech_text?.trim()) throw Error('Coaching unavailable')

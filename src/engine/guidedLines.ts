@@ -101,10 +101,10 @@ export function guidedLines(
   const pose = script(slug, code)
   const resolve = (line: Setup) => typeof line === 'string' ? line : line(side === 'RIGHT')
   const lowArms = resolve(pose.gentle ?? pose.modification)
-  const instruction = variation === 'hips' && easier ? pose.modification
+  const instruction = easier && (!variation || variation === 'hips') ? pose.modification
     : variation ? lowArms : resolve(pose.setup)
   const setup = inlineSideSwitch(code, side) + instruction
-  const relaxedArms = (variation && slug === 'raised-arms') ||
+  const relaxedArms = ((variation || easier) && slug === 'raised-arms') ||
     (variation === 'hips' && slug === 'five-pointed-star')
   return {
     setup,

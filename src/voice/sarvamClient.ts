@@ -2,6 +2,7 @@ import type { Language } from '../catalog'
 import type { NoteScanResult } from '../engine/noteTypes'
 import { coachLanguage } from '../engine/coachLanguage'
 import type { SessionClockContext } from '../engine/coaching'
+import type { practiceSummary } from '../practiceHistory'
 export type Reply = {
   language_code: Language
   speech_text: string
@@ -66,24 +67,31 @@ export const stt = (file: Blob, language: Language, signal?: AbortSignal) =>
     language_code: language,
   }, signal)
 export type Turn = { role: 'user' | 'assistant'; content: string }
-// Live session snapshot sent with every coaching turn.
-export type CoachSession = SessionClockContext
+export type CoachSession = SessionClockContext & {
+  lastInstruction?: string
+  recentSessions: ReturnType<typeof practiceSummary>
+}
+// Keep aliases for local answers and older clients out of new requests.
+// Explicitly select data so adding a new camera field can't leak it to chat.
+const contextFields = [
+  'pose', 'sanskrit', 'side', 'phase', 'beat', 'elapsedSec', 'remainingSec', 'targetSec', 'alignedSeconds',
+  'poseIndex', 'totalPoses', 'completedPoses', 'sessionElapsedSec', 'nextPose', 'nextSide', 'howToSteps',
+  'alignmentScore', 'topIssue', 'framing', 'partial', 'paused', 'easier', 'guardrails', 'adaptationReason',
+  'lastInstruction', 'recentForm', 'correctionsFixed', 'flow', 'sessionScope', 'sessionAlignment', 'recentSessions',
+] as const satisfies readonly (keyof CoachSession)[]
+function coachContext(s: CoachSession) {
+  return Object.fromEntries(contextFields.map(key => [key, s[key]]))
+}
 export const coach = (
   text: string,
   language_code: Language,
-  pose: string,
-  details: {
-    cue: string | null
-    score: number | null
-    guardrails: string[]
-    session?: CoachSession
-  },
+  session: CoachSession,
   history: Turn[] = [],
   signal?: AbortSignal,
 ) =>
   post<Reply>(
     'coach',
-    { text, language_code, pose, ...details, history: history.slice(-6) },
+    { text, language_code, session: coachContext(session), history: history.slice(-6) },
     {
       language_code,
       speech_text: '',
@@ -92,12 +100,13 @@ export const coach = (
     },
     signal,
   )
+export type SpeechMode = 'live' | 'guided' | 'cue'
 export const tts = (
-  text: string, language_code: Language, live = false, signal?: AbortSignal, background = false, restOnly = false,
+  text: string, language_code: Language, mode: SpeechMode, signal?: AbortSignal, background = false, restOnly = false,
 ) =>
   post<{ audios: string[]; audio?: Response }>(
     'tts',
-    { text, language_code, model: 'bulbul:v4-pro', mode: live ? 'live' : 'guided', ...(restOnly && { transport: 'rest' }) },
+    { text, language_code, model: 'bulbul:v4-pro', mode, ...(restOnly && { transport: 'rest' }) },
     { audios: [] as string[] },
     signal, background, audio => ({ audio, audios: [] }),
   )

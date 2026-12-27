@@ -3,6 +3,8 @@ import manifest from '../public/audio/cues/manifest.json'
 import { languages, type Language } from '../src/catalog'
 import { beat, commandReply, guidedLines, localIntent, snapshot } from '../src/engine/coaching'
 import { coachLanguage } from '../src/engine/coachLanguage'
+import { poseName } from '../src/engine/guidedLines'
+import { feedbackLines } from '../src/engine/scripts/feedback'
 import { negatedCommand } from '../src/engine/commands'
 import { initial } from '../src/engine/sessionMachine'
 import { cueText } from '../src/voice/cues'
@@ -42,6 +44,12 @@ it.each(codes)('uses native %s captions and spoken cues from settling through re
     expect(cueText(key, language)).toBe(entry.text)
   }
   native(entries.affirmation.text)
+  const feedback = feedbackLines(language)
+  for (const text of [feedback.arms, feedback.legs, feedback.posture, feedback.easier])
+    native(text)
+  const upcoming = poseName('seated-side-stretch', language)
+  native(feedback.upcoming(upcoming))
+  expect(feedback.upcoming(upcoming)).toContain(upcoming)
   const state = { ...initial([0, 10, 12]), index: 2, completed: 1 } // Skipped one.
   const view = () => ({ language, guardrails: [], beat: beat(state, { ...live, language }) })
   for (const phase of ['settling', 'intro', 'active', 'completing', 'transition'] as const) {

@@ -222,7 +222,7 @@ it.each(['warrior-i', 'five-pointed-star'] as const)('requires visible bent elbo
 })
 
 it.each(codes)('switches the live %s instruction, illustration and poster together on request', language => {
-  for (const id of [2, 9, 10, 11, 12]) {
+  for (const id of [1, 2, 5, 6, 9, 10, 11, 12]) {
     const pose = poses[id]
     const first = initial([id])
     for (const state of [first, ...(pose.activeScreenSide ? [flip(first)] : [])]) {
@@ -242,10 +242,22 @@ it.each(codes)('switches the live %s instruction, illustration and poster togeth
       expect(html).toContain(instruction)
       expect(html).toContain('data-pose="' + pose.slug + '"')
       if (id === 2 || id === 9) expect(html).toContain('data-arms="hips"')
+      if (pose.activeScreenSide) expect(html).toContain(side === 'RIGHT' ? 'transform:none' : 'transform:scaleX(-1)')
       expect(html).not.toContain('<video')
       const poster = renderToStaticMarkup(createElement(PosePoster, guide))
       expect(poster).toContain('data-pose="' + pose.slug + '"')
       expect(instructorModification({ ...guide, easier: false })).toBeUndefined()
     }
   }
+})
+
+it('illustrates level arms, a small one-handed bend and a grounded Tree on request', () => {
+  const poster = (id: number) => renderToStaticMarkup(createElement(PosePoster, {
+    pose: poses[id], comfort: initial([id]).comfort, easier: true,
+  }))
+  // Both wrists share the shoulder's height and the hands stay horizontal.
+  expect(poster(1).match(/translate\(118 -85\) rotate\(0\)/g)).toHaveLength(2)
+  expect(poster(5)).toContain('data-arms="one-hip"')
+  expect(poster(5)).toContain('rotate(10)')
+  expect(poster(6)).toContain('translate(14 140) rotate(32)')
 })

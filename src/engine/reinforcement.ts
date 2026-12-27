@@ -1,4 +1,13 @@
-import { DRIFT_MS } from './coaching'
+export const DRIFT_MS = 1500
+export type Drift = { key: string | null; since: number; steady: string | null }
+export const freshDrift = (): Drift => ({ key: null, since: 0, steady: null })
+// Track how long the same correction has been showing. A changed or cleared
+// correction restarts the 1.5 s debounce.
+export function trackDrift(d: Drift, cue: string | null, now: number): Drift {
+  if (!cue) return freshDrift()
+  if (cue !== d.key) return { key: cue, since: now, steady: null }
+  return now - d.since >= DRIFT_MS ? { ...d, steady: cue } : d
+}
 
 export type RuleFeedback = { ids: number[]; ok: boolean | null; cue?: string }
 export const RECOVERY_MS = 500

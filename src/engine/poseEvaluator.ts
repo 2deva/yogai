@@ -76,7 +76,25 @@ function angle(a: Point, b: Point, c: Point) {
     (x * u + y * v + z * w) / (Math.hypot(x, y, z) * Math.hypot(u, v, w))
   return (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI
 }
-export function evaluatePose(
+export type PoseCheck = {
+  kind: 'arm' | 'knee' | 'elbow' | 'shoulderLimit' | 'handsOnHips' | 'upright' | 'lean'
+    | 'hinge' | 'levelShoulders' | 'stance' | 'armsLevel' | 'wristUp' | 'openArms' | 'foot'
+    | 'triangleArms' | 'palms' | 'lowerShoulder' | 'lowElbow' | 'lowWrist' | 'cactusElbow' | 'cactusWrist'
+  cue: string
+  ids: number[]
+  ok: boolean | null
+  angle?: { value: number; min: number; max: number }
+  // Stance width or foot height, as a fraction of torso length.
+  minimum?: number
+}
+
+// Keep the coaching result independent of drawing data. The camera reads both
+// from one evaluation, including a single sample of the seated movement tracker.
+export function evaluatePose(...args: Parameters<typeof evaluatePoseFrame>) {
+  return evaluatePoseFrame(...args).result
+}
+
+export function evaluatePoseFrame(
   slug: Slug,
   normalized: Point[] = [],
   side: Side = 'RIGHT',
@@ -111,8 +129,9 @@ export function evaluatePose(
   }
   const jointAngle = (i: number, j: number, k: number) =>
     measureAngle([i, j, k], q => angle(q[i], q[j], q[k]))
-  const rules: { cue: string; ids: number[]; ok: boolean | null }[] = []
+  const rules: PoseCheck[] = []
   function rule(
+    kind: PoseCheck['kind'],
     cue: string,
     ids: number[],
     test: () => boolean | number,
@@ -121,19 +140,22 @@ export function evaluatePose(
     aboveMaxCue = cue,
   ) {
     let ok: boolean | null = null
+    let angle: PoseCheck['angle']
     if (ids.every((i) => visible(p[i]))) {
       const n = test()
       if (typeof n === 'boolean') ok = n
       else if (Number.isFinite(n)) {
+        angle = { value: n, min, max }
         ok = n >= min - 1e-6 && n <= max + 1e-6
         if (n > max + 1e-6) cue = aboveMaxCue
       }
     }
-    const result = { cue, ids, ok }
+    const result: PoseCheck = { kind, cue, ids, ok, angle }
     rules.push(result)
     return result
   }
   function bend(
+    kind: PoseCheck['kind'],
     cue: string,
     i: number,
     j: number,
@@ -141,7 +163,7 @@ export function evaluatePose(
     min: number,
     max = 180,
   ) {
-    rule(cue, [i, j, k], () => jointAngle(i, j, k), min, max)
+    rule(kind, cue, [i, j, k], () => jointAngle(i, j, k), min, max)
   }
   const comfort = comfortMode(guardrails)
   const gentleKnee = easier || comfort.knees
@@ -159,7 +181,7 @@ export function evaluatePose(
     const warrior = slug === 'warrior-i' || slug === 'warrior-ii'
     if (max === 180) {
       bend(
-        warrior ? 'Straighten your back leg' : 'Straighten your leg',
+        'knee', warrior ? 'Straighten your back leg' : 'Straighten your leg',
         ids[0], ids[1], ids[2],
         min - (gentleKnee || (balance && slug === 'tree') ? 10 : 0),
       )
@@ -174,7 +196,7 @@ export function evaluatePose(
         : easier ? 165 : gentleKnee ? max + 20 : max
     const ease = 'Straighten your ' + which + ' knee slightly'
     const check = rule(
-      ease,
+      'knee', ease,
       ids,
       () => jointAngle(ids[0], ids[1], ids[2]),
       min, upper,
@@ -196,7 +218,7 @@ export function evaluatePose(
       const ok = !visible(p[shoulder]) ? null
         : seen.some(j => p[j].y < p[shoulder].y - 0.02) ? false
         : seen.length === arm.length ? true : null
-      rules.push({ cue: shoulderLimit, ids: [shoulder, ...arm], ok })
+      rules.push({ kind: 'shoulderLimit', cue: shoulderLimit, ids: [shoulder, ...arm], ok })
     })
   }
   function arm(i: number, min: number, max = 180) {
@@ -210,12 +232,12 @@ export function evaluatePose(
       // At laptop distance only evaluate the visible arm's direction relative
       // to vertical. Never infer an off-screen hip from the world skeleton.
       const ids = [shoulder, elbow]
-      rule(cue, ids, () => measureAngle(ids, q =>
+      rule('arm', cue, ids, () => measureAngle(ids, q =>
         angle({ ...q[shoulder], y: q[shoulder].y + 1 }, q[shoulder], q[elbow]),
       ), min, max)
       return
     }
-    bend(cue, hip, shoulder, elbow, min, max)
+    bend('arm', cue, hip, shoulder, elbow, min, max)
   }
   const torso = [11, 12, 23, 24]
   const dx = () => (p[11].x + p[12].x - p[23].x - p[24].x) / 2
@@ -223,7 +245,7 @@ export function evaluatePose(
   const length = () => Math.hypot(dx(), dy())
   function handsOnHips(i: number) {
     const shoulder = 11 + i, elbow = 13 + i, wrist = 15 + i, hip = 23 + i
-    const placement = rule('Rest your hands on your hips', [...torso, elbow, wrist], () => {
+    const placement = rule('handsOnHips', 'Rest your hands on your hips', [...torso, elbow, wrist], () => {
       // A hanging wrist can project onto the hip. Look for a bent elbow
       // as well as a hand near the waist on the same side.
       const distance = Math.hypot(p[wrist].x - p[hip].x, p[wrist].y - p[hip].y)
@@ -235,6 +257,7 @@ export function evaluatePose(
     length() ? Math.atan2(directed ? dx() * (a ? -1 : 1) : Math.abs(dx()), dy()) * 180 / Math.PI : NaN
   function tilt(min: number, max: number, directed = false) {
     const check = rule(
+      directed ? 'lean' : 'upright',
       directed
         ? 'Lean toward your ' + side.toLowerCase()
         : 'Adjust your torso angle',
@@ -290,19 +313,20 @@ export function evaluatePose(
     return Math.acos(Math.min(1, length() / upright)) * 180 / Math.PI
   }
   function sitTall() {
-    rule('Sit tall', torso, () => torsoTilt(false), 0, 12)
-    rule('Relax and level your shoulders', [11, 12], () =>
+    rule('upright', 'Sit tall', torso, () => torsoTilt(false), 0, 12)
+    rule('levelShoulders', 'Relax and level your shoulders', [11, 12], () =>
       Math.abs(p[11].y - p[12].y) <= span() * 0.2,
     )
   }
-  const wide = () =>
-    rule(
-      'Step your feet wider',
-      [...torso, 27, 28],
-      () =>
-        Math.abs(p[27].x - p[28].x) >
-        length() * (easier ? 0.7 : balance && slug === 'five-pointed-star' ? 0.9 : 1.2),
+  function wide() {
+    const minimum = easier ? 0.7 : balance && slug === 'five-pointed-star' ? 0.9 : 1.2
+    const stance = rule(
+      'stance', 'Step your feet wider', [...torso, 27, 28],
+      () => Math.abs(p[27].x - p[28].x) > length() * minimum,
     )
+    stance.minimum = minimum
+    return stance
+  }
   if (comfort.shoulders || gentleShoulder) limitArms()
   switch (slug) {
     case 'mountain':
@@ -315,16 +339,16 @@ export function evaluatePose(
     case 'raised-arms':
       if (gentleShoulder) break
       if (easier) {
-        rule('Reach out at shoulder height', [11, 12, 15, 16], () =>
+        rule('armsLevel', 'Reach out at shoulder height', [11, 12, 15, 16], () =>
           both.some((i) => p[15 + i].y <= p[11 + i].y + 0.02),
         )
         break
       }
       both.forEach((i) => {
         arm(i, 145)
-        bend('Straighten your elbows', 11 + i, 13 + i, 15 + i, 145)
+        bend('elbow', 'Straighten your elbows', 11 + i, 13 + i, 15 + i, 145)
         rule(
-          'Lift your wrists',
+          'wristUp', 'Lift your wrists',
           [11 + i, 15 + i],
           () => p[15 + i].y < p[11 + i].y,
         )
@@ -335,7 +359,7 @@ export function evaluatePose(
         if (variation === 'hips') handsOnHips(i)
         else if (gentleShoulder) {
           const shoulder = 11 + i, elbow = 13 + i, wrist = 15 + i
-          const opening = rule('Open your arms gently to the sides', [11, 12, elbow, wrist], () => {
+          const opening = rule('openArms', 'Open your arms gently to the sides', [11, 12, elbow, wrist], () => {
             const outward = i ? -1 : 1
             return span() > 0 &&
               (p[elbow].x - p[shoulder].x) * outward >= 0.2 * span() &&
@@ -365,21 +389,24 @@ export function evaluatePose(
       tilt(12, 35, true)
       if (!easier) arm(b, 140)
       break
-    case 'tree':
+    case 'tree': {
       knee(b, 150)
       knee(a, 35, 105)
-      rule(
-        'Lift your ' + side.toLowerCase() + ' foot',
+      const minimum = balance ? -0.05 : 0.1
+      const foot = rule(
+        'foot', 'Lift your ' + side.toLowerCase() + ' foot',
         [...torso, 27, 28],
-        () => p[27 + b].y - p[27 + a].y > length() * (balance ? -0.05 : 0.1),
+        () => p[27 + b].y - p[27 + a].y > length() * minimum,
       )
+      foot.minimum = minimum
       break
+    }
     case 'triangle':
       both.forEach((i) => knee(i, 145))
       tilt(30, 70, true)
       if (gentleShoulder) break
       rule(
-        'Reach one hand down and the other up',
+        'triangleArms', 'Reach one hand down and the other up',
         [11, 12, 15, 16],
         () =>
           p[15 + a].y > p[11 + a].y &&
@@ -395,7 +422,7 @@ export function evaluatePose(
       // Both knees bend in Chair. Picking only the nearer leg can hide an
       // over-bend on the other side while asking for a deeper squat.
       both.forEach((i) => knee(i, 95, 145))
-      rule('Lean forward slightly from your hips', torso, chairHinge,
+      rule('hinge', 'Lean forward slightly from your hips', torso, chairHinge,
         10 - shallower, 50, hingeLimit)
       both.forEach((i) => arm(i, 130))
       break
@@ -409,7 +436,7 @@ export function evaluatePose(
       sitTall()
       if (easier) break
       const cue = 'Bring your palms together at your chest'
-      rule(cue, [11, 12, 15, 16], () => {
+      rule('palms', cue, [11, 12, 15, 16], () => {
         const width = span()
         const centre = (p[11].x + p[12].x) / 2
         const top = (p[11].y + p[12].y) / 2
@@ -420,7 +447,7 @@ export function evaluatePose(
           )
       })
       // Hands extended straight towards the camera can also overlap in 2D.
-      both.forEach(i => bend(cue, 11 + i, 13 + i, 15 + i, 0, 145))
+      both.forEach(i => bend('palms', cue, 11 + i, 13 + i, 15 + i, 0, 145))
       break
     }
     case 'seated-side-stretch': {
@@ -428,18 +455,18 @@ export function evaluatePose(
       const cropped = framing === 'upper' && !torso.every(i => visible(p[i]))
       let lean
       if (lowStretch) {
-        lean = rule(cue, cropped ? [0, 11, 12] : [0, ...torso], () => movement, minimumLean, 32, bendLimit)
+        lean = rule('lean', cue, cropped ? [0, 11, 12] : [0, ...torso], () => movement, minimumLean, 32, bendLimit)
       } else {
-        lean = rule(cue, torso, () => torsoTilt(true), minimumLean, 32, bendLimit)
+        lean = rule('lean', cue, torso, () => torsoTilt(true), minimumLean, 32, bendLimit)
         if (cropped) {
-          lean = rule(cue, [11, 12, 13 + b], () =>
+          lean = rule('lean', cue, [11, 12, 13 + b], () =>
             (p[13 + b].x - p[11 + b].x) * (a ? -1 : 1) >= span() * 0.06 ||
             p[11 + a].y - p[11 + b].y >= span() * 0.06,
           )
         }
       }
       if (lean.ok === null) missingMovement = true
-      rule('Relax your lower shoulder', [11, 12], () =>
+      rule('lowerShoulder', 'Relax your lower shoulder', [11, 12], () =>
         p[11 + a].y >= p[11 + b].y - 0.12 * span(),
       )
       if (!lowStretch) arm(b, 125)
@@ -453,25 +480,25 @@ export function evaluatePose(
       both.forEach(i => {
         const shoulder = 11 + i, elbow = 13 + i, wrist = 15 + i
         if (gentleShoulder) {
-          rule('Relax your arms', [11, 12, elbow, wrist], () =>
+          rule('lowElbow', 'Relax your arms', [11, 12, elbow, wrist], () =>
             Math.abs(p[elbow].x - p[shoulder].x) <= 0.5 * span() &&
             p[elbow].y >= p[shoulder].y + 0.25 * span() &&
             p[wrist].y >= p[shoulder].y + 0.1 * span(),
           )
-          rule('Open your chest gently', [11, 12, elbow, wrist], () =>
+          rule('lowWrist', 'Open your chest gently', [11, 12, elbow, wrist], () =>
             (p[wrist].x - p[elbow].x) * (i ? -1 : 1) > 0.1 * span() &&
             jointAngle(shoulder, elbow, wrist) <= 155,
           )
           return
         }
-        rule('Bring your elbows level with your shoulders', [11, 12, elbow], () =>
+        rule('cactusElbow', 'Bring your elbows level with your shoulders', [11, 12, elbow], () =>
           Math.abs(p[elbow].y - p[shoulder].y) <= 0.28 * span(),
         )
-        rule('Open your chest gently', [11, 12, elbow], () =>
+        rule('cactusElbow', 'Open your chest gently', [11, 12, elbow], () =>
           (p[elbow].x - p[shoulder].x) * (i ? -1 : 1) > 0.2 * span(),
         )
-        bend('Bend your elbows to a right angle', shoulder, elbow, wrist, 75, 115)
-        rule('Lift your wrists', [elbow, wrist], () => p[wrist].y < p[elbow].y)
+        bend('cactusWrist', 'Bend your elbows to a right angle', shoulder, elbow, wrist, 75, 115)
+        rule('cactusWrist', 'Lift your wrists', [elbow, wrist], () => p[wrist].y < p[elbow].y)
       })
       break
   }
@@ -494,7 +521,7 @@ export function evaluatePose(
   const limit = failed[0]?.cue === shoulderLimit ? shoulderLimit
     : deepKnee ?? failed.find(r => r.cue === bendLimit || r.cue === hingeLimit)?.cue
   const scored = partial ? seen : rules
-  return {
+  const result = {
     framing,
     partial,
     score: observable
@@ -505,6 +532,7 @@ export function evaluatePose(
       : missingPalms ? 'Show both hands at chest level'
       : observable ? (failed[0]?.cue ?? null) : null,
     side,
-    jointFeedback: rules,
+    jointFeedback: rules.map(({ cue, ids, ok }) => ({ cue, ids, ok })),
   }
+  return { result, checks: rules, slug }
 }

@@ -1,7 +1,7 @@
 import { flows, poses, type Language } from './catalog'
 import { poseName } from './engine/guidedLines'
 import { recapLanguage } from './engine/recapLanguage'
-import { observedAlignment, type MovementMetrics, type PoseMetrics, type SessionState } from './engine/sessionMachine'
+import { observedAlignment, sessionFlow, type MovementMetrics, type PoseMetrics, type SessionState } from './engine/sessionMachine'
 import { cueKeyFor, cueText } from './voice/cues'
 
 type Screen = 'home' | 'calibration' | 'session' | 'recap'
@@ -56,16 +56,7 @@ export function practiceHighlight(metrics?: PoseMetrics, language: Language = 'e
     return copy.revisit(focus.name, Math.round(focus.points / focus.samples))
 }
 
-export function sessionFlow(s: SessionState) {
-  const requested = s.requestedIds
-  // The adapted seated start changes the order, keeping the same exercises.
-  const desk = flows[0]
-  if (requested.length === desk.ids.length && desk.ids.every(id => requested.includes(id)))
-    return desk.name
-  const flow = flows.find(({ ids }) =>
-    ids.length === requested.length && ids.every((id, index) => id === requested[index]))
-  return flow?.name ?? (s.ids.length === 1 ? poses[s.ids[0]].name : 'Custom practice')
-}
+export { sessionFlow }
 
 function validRecord(item: SessionRecord) {
   return typeof item?.flow === 'string' && typeof item.date === 'string' &&
@@ -103,6 +94,15 @@ export function recentSessions(): SessionRecord[] {
   } catch {
     return []
   }
+}
+
+// The coach only needs the same recent totals a student can see on Home.
+// Leave timestamps and per-pose measurements in the local log.
+export function practiceSummary() {
+  return recentSessions().slice(0, 3).map(({ flow, duration, poses: completedPoses, scope, alignment, correctionsFixed }) => ({
+    flow: flows.some(f => f.name === flow) || poses.some(p => p.name === flow) ? flow : 'Custom practice',
+    practiceSec: Math.round(duration / 1000), completedPoses, scope, alignment, correctionsFixed,
+  }))
 }
 
 // Only save measured practice totals. Exclude notes, transcripts, camera
