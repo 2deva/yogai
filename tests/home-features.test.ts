@@ -2,7 +2,7 @@ import { Children, createElement, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Home } from '../src/Home'
-import { RoutinePreview, createRoutine } from '../src/CustomRoutine'
+import { RoutinePreview, createRoutine, previewSteps } from '../src/CustomRoutine'
 import { SpeakButton, useDictation } from '../src/Dictation'
 import { languages, type Language, type PracticeRequest } from '../src/catalog'
 import { savePreferences, preferences } from '../src/engine/guardrails'
@@ -102,7 +102,8 @@ it('practices the requested minutes from the preview, with temporary limits and 
   const received = await createRoutine(prompt, 'hi-IN', [], new AbortController().signal)
   expect(JSON.parse(network.mock.calls[0][1].body).language_code).toBe('te-IN')
   expect(received).toEqual(plan)
-  expect(received.poseIndices.length).toBeGreaterThan(5)
+  expect(received.rounds).toBe(2)
+  expect(received.poseIndices.length).toBe(6)
   const start = vi.fn<(request: PracticeRequest) => void>()
   expect(renderToStaticMarkup(createElement(RoutinePreview, { start, plan }))).toContain('5 min')
   findButton(RoutinePreview({ start, plan: received }))!()
@@ -143,13 +144,12 @@ it('keeps the requested time and language when the service fails or returns inva
     expect(await createRoutine(prompt, 'ta-IN', saved, new AbortController().signal)).toEqual(fallback)
 })
 
-it('keeps long sequences keyboard accessible and numbers every previewed step', () => {
+it('lists each pose once in a long custom routine and marks the second round', () => {
   const plan = offlineRoutine('en-IN', [], '15 minutes')
   const html = renderToStaticMarkup(createElement(RoutinePreview, { start: vi.fn(), plan }))
-  expect(html).toMatch(/<ol [^>]*tabindex="0"/i)
-  expect(html.match(/<li>/g)).toHaveLength(45)
-  expect(html).toContain('45. Seated Calm Breath')
-  expect(html.match(/<small>20 s<\/small>/g)).toHaveLength(45)
+  expect(html.match(/<li>/g)).toHaveLength(previewSteps(plan))
+  expect(html).toContain('2 rounds')
+  expect(html).not.toMatch(/\d+\. /)
 })
 
 it('stops the Home microphone before opening practice and never uploads that recording', async () => {

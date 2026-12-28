@@ -4,7 +4,6 @@ import { Badges } from './Badges'
 import { PosePoster } from './ComfortPose'
 import { SpeakButton, type HomeMic } from './Dictation'
 import { languages, poses, type Language, type PracticeRequest } from './catalog'
-import { formatMinutes } from './duration'
 import { comfortMode, practicePlan } from './engine/comfort'
 import { legacyTags } from './engine/noteTypes'
 import { offlineRoutine, requestedMinutes, routineLanguage, type RoutinePlan } from './engine/routinePlan'
@@ -16,19 +15,43 @@ function voiceLanguage(code: string): code is Exclude<Language, 'unknown'> {
   return code !== 'unknown' && Object.hasOwn(languages, code)
 }
 
+// One round of the routine, as the preview lists it.
+export function previewSteps(plan: Pick<RoutinePlan, 'poseIndices' | 'rounds'>) {
+  const { poseIndices, rounds } = plan
+  if (rounds !== 2) return poseIndices.length
+  const half = poseIndices.length / 2
+  return Number.isInteger(half) && poseIndices.slice(0, half).every((id, i) => id === poseIndices[half + i])
+    ? half : (poseIndices.length + 1) / 2
+}
+
 function validRoutine(plan: RoutinePlan, code: Language, saved: string[], minutes?: number) {
-  if (!Array.isArray(plan?.poseIndices) || plan.poseIndices.length < 2 || plan.poseIndices.length > (minutes ? minutes * 4 : 5))
+  if (!Array.isArray(plan?.poseIndices) || plan.poseIndices.length < 2 || plan.poseIndices.length > (minutes ? 10 : 5))
     return false
-  const { poseIndices, poseSlugs, holdSeconds, guardrails } = plan
+  const { poseIndices, poseSlugs, holdSeconds, guardrails, rounds } = plan
   if (plan.language_code !== code || typeof plan.title !== 'string' || typeof plan.goal !== 'string' ||
     !Array.isArray(guardrails) || !guardrails.every(id => typeof id === 'string' && Object.hasOwn(legacyTags, id)) ||
     !saved.every(id => guardrails.includes(id)) ||
     !poseIndices.every((id, i) => Number.isInteger(id) && poses[id] && poses[id].slug === poseSlugs?.[i] &&
       id !== poseIndices[i - 1])) return false
+  if (rounds !== undefined && rounds !== 1 && rounds !== 2) return false
   if (minutes) {
-    if (plan.estimatedSeconds !== minutes * 60 || !Array.isArray(holdSeconds) || holdSeconds.length !== poseIndices.length ||
-      !holdSeconds.every(hold => Number.isInteger(hold) && hold >= 15 && hold <= 25)) return false
-  } else if (holdSeconds !== undefined) return false
+    if (!Array.isArray(holdSeconds) || holdSeconds.length !== poseIndices.length ||
+      !holdSeconds.every(hold => Number.isInteger(hold) && hold >= 5 && hold <= 60 && hold % 5 === 0)) return false
+    const steps = previewSteps(plan)
+    if (rounds === 2) {
+      // The second round repeats the first, dropping a closing pose that
+      // would otherwise repeat where the rounds meet.
+      const second = poseIndices.slice(steps)
+      const first = poseIndices.slice(0, steps)
+      const expected = first[0] === first.at(-1) ? first.slice(1) : first
+      if (second.length !== expected.length || !second.every((id, i) => id === expected[i]) ||
+        !holdSeconds.slice(steps).every((hold, i) => hold === holdSeconds[steps - second.length + i])) return false
+    } else if (steps !== poseIndices.length) return false
+    // A routine may be shorter than asked when longer holds would be too
+    // much, and longer only when even the briefest holds cannot fit.
+    if (!Number.isInteger(plan.estimatedSeconds) || plan.estimatedSeconds <= 0 ||
+      (plan.estimatedSeconds > minutes * 60 && !holdSeconds.every(hold => hold === 5))) return false
+  } else if (holdSeconds !== undefined || rounds !== undefined) return false
   const practice = practicePlan(plan, saved)
   return practice.estimatedSeconds === plan.estimatedSeconds && practice.ids.every((id, i) => id === poseIndices[i])
 }
@@ -53,22 +76,31 @@ export async function createRoutine(prompt: string, language: Language, guardrai
   return offlineRoutine(code, guardrails, prompt)
 }
 
+function formatRoutineLength(seconds: number) {
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  if (!minutes) return `${seconds} s`
+  return rest ? `${minutes} min ${rest} s` : `${minutes} min`
+}
+
 export function RoutinePreview({ plan, start }: { plan: RoutinePlan; start: Start }) {
-  const { title, goal, poseIndices, holdSeconds, estimatedSeconds, guardrails, language_code } = plan
+  const { title, goal, poseIndices, holdSeconds, estimatedSeconds, guardrails, language_code, rounds } = plan
   const comfort = comfortMode(guardrails)
+  const steps = previewSteps(plan)
+  const shown = poseIndices.slice(0, steps)
   return (
     <article className="routine-preview tone1">
       <div>
         <h3 lang={language_code} dir="auto">{title}</h3>
         <p lang={language_code} dir="auto">{goal}</p>
         <Badges guardrails={guardrails} />
-        <div className="meta"><Clock3 />{formatMinutes(estimatedSeconds)} <i /> {poseIndices.length} steps</div>
+        <div className="meta"><Clock3 />{formatRoutineLength(estimatedSeconds)} <i /> {shown.length} {shown.length === 1 ? 'pose' : 'poses'}{rounds === 2 && <> <i /> 2 rounds</>}</div>
       </div>
-      <ol className="strip" aria-label="Routine poses" lang={language_code} tabIndex={poseIndices.length > 5 ? 0 : undefined}>
-        {poseIndices.map((id, i) => (
+      <ol className="strip" aria-label="Routine poses" lang={language_code}>
+        {shown.map((id, i) => (
           <li key={i}>
             <PosePoster pose={poses[id]} comfort={comfort} />
-            {poseIndices.length > 5 && `${i + 1}. `}{poseName(poses[id].slug, language_code)}
+            {poseName(poses[id].slug, language_code)}
             {holdSeconds && <small>{holdSeconds[i]} s{poses[id].activeScreenSide && ' × 2'}</small>}
           </li>
         ))}
@@ -79,7 +111,6 @@ export function RoutinePreview({ plan, start }: { plan: RoutinePlan; start: Star
     </article>
   )
 }
-
 export function CustomRoutine({ start, mic, guardrails, language }: {
   start: Start; mic: HomeMic; guardrails: string[]; language: Language
 }) {

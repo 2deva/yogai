@@ -1,4 +1,7 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
+import { RoutinePreview, previewSteps } from '../src/CustomRoutine'
 import plan, { config } from '../api/plan'
 import { languages, poses, type Language } from '../src/catalog'
 import { formatMinutes } from '../src/duration'
@@ -208,20 +211,64 @@ it.each([
   ['seated-namaste', 'seated-cactus', 'seated-side-stretch', 'seated-namaste'],
   ['standing-side-bend', 'triangle'],
   ['mountain', 'warrior-i', 'tree', 'warrior-ii', 'mountain'],
-])('fits %s and the rest of its sequence to 1–15 minutes, including both sides', async (...slugs) => {
+])('fits %s and the rest of its sequence to 1–15 minutes with rounded holds', async (...slugs) => {
   service({ ...routine, poses: slugs })
   for (let minutes = 1; minutes <= 15; minutes++) {
     const plan = await create({ prompt: `A ${minutes} minute practice` })
     expect(plan.fallback).toBe(false)
     expect(plan.poseSlugs.every((slug, i) => slugs.includes(slug) && slug !== plan.poseSlugs[i - 1])).toBe(true)
-    expect(plan.estimatedSeconds).toBe(minutes * 60)
+    expect([1, 2]).toContain(plan.rounds)
+    const steps = previewSteps(plan)
+    // Each chosen pose appears once per round, and never more than two rounds.
+    const chosen = [...new Set(slugs)]
+    expect(plan.poseSlugs.slice(0, steps).every(slug => chosen.includes(slug))).toBe(true)
+    // A sequence may return to its opening pose, but never cycles further.
+    expect(plan.poseSlugs.slice(1, steps).every((slug, i) => slug !== plan.poseSlugs[i])).toBe(true)
+    expect(steps).toBeLessThanOrEqual(slugs.length)
+    expect(plan.poseIndices.length).toBeLessThanOrEqual(steps * 2)
+    const holds = plan.holdSeconds!
+    expect(holds.every(hold => Number.isInteger(hold) && hold % 5 === 0 && hold >= 5 && hold <= 60)).toBe(true)
+    expect(Math.max(...holds) - Math.min(...holds)).toBeLessThanOrEqual(10)
     const practice = initial(plan)
     expect(practice.ids).toEqual(plan.poseIndices)
     expect(practice.holdSeconds).toEqual(plan.holdSeconds)
-    expect(practice.holdSeconds.every(hold => Number.isInteger(hold) && hold >= 15 && hold <= 25)).toBe(true)
-    expect(practice.estimatedSeconds).toBe(minutes * 60)
+    expect(practice.estimatedSeconds).toBe(plan.estimatedSeconds)
     expect(practice.releasePauseSeconds).toBe(0)
+    if (plan.estimatedSeconds > minutes * 60) expect(holds.every(hold => hold === 5)).toBe(true)
+    else if (plan.estimatedSeconds < minutes * 60) {
+      expect(holds.every(hold => hold === 60)).toBe(true)
+      expect(plan.rounds).toBe(2)
+    }
   }
+})
+
+it('builds a calm 5-minute seated routine with two rounded rounds', async () => {
+  service({ ...routine, poses: ['seated-namaste', 'seated-cactus', 'seated-side-stretch'] })
+  const plan = await create({ prompt: '5 minute gentle seated desk stretch, mild right knee pain' })
+  expect(plan.rounds).toBe(2)
+  expect(plan.poseSlugs).toEqual([
+    'seated-namaste', 'seated-cactus', 'seated-side-stretch',
+    'seated-namaste', 'seated-cactus', 'seated-side-stretch',
+  ])
+  expect(plan.holdSeconds).toEqual([35, 35, 40, 35, 35, 40])
+  expect(plan.estimatedSeconds).toBe(300)
+  expect(plan.guardrails).toContain('knee-gentle')
+  const html = renderToStaticMarkup(createElement(RoutinePreview, { start: vi.fn(), plan }))
+  expect(html.match(/<li>/g)).toHaveLength(3)
+  expect(html).toContain('2 rounds')
+  expect(html).toContain('3 poses')
+  expect(html).toContain('5 min')
+  expect(html).not.toMatch(/\b(19|18) s/)
+})
+
+it('caps a long routine at two rounds of 60-second holds and reports its real length', () => {
+  const plan = fallbackRoutine('15 minutes seated', 'en-IN', [])
+  expect(plan.rounds).toBe(2)
+  expect(plan.holdSeconds!.every(hold => hold === 60)).toBe(true)
+  expect(plan.estimatedSeconds).toBe(480)
+  const html = renderToStaticMarkup(createElement(RoutinePreview, { start: vi.fn(), plan }))
+  expect(html).toContain('8 min')
+  expect(html).toContain('2 rounds')
 })
 
 it('uses localized copy when generation ignores the requested language', async () => {

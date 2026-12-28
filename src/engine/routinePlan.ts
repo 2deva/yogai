@@ -10,6 +10,7 @@ export type RoutinePlan = {
   poseIndices: number[]
   poseSlugs: Slug[]
   holdSeconds?: number[]
+  rounds?: 1 | 2
   estimatedSeconds: number
   guardrails: string[]
   language_code: RoutineLanguage
@@ -29,35 +30,77 @@ export function requestedMinutes(prompt: string) {
   if (match) return Math.max(1, Math.min(15, Math.round(Number(match[1]))))
 }
 
-// Repeat the approved sequence at about 20 seconds per side, shortening
-// the last round as needed. Never split a left/right pair or repeat a
-// pose at a round boundary, even when the sequence ends where it began.
-function timedSequence(ids: number[], minutes: number) {
-  const cycle = ids[0] === ids.at(-1) ? ids.slice(0, -1) : ids
-  const poseIndices: number[] = []
-  const sides: number[] = []
-  let count = 0
-  while (count < minutes * 3) {
-    const id = cycle[poseIndices.length % cycle.length]
-    const weight = poses[id].activeScreenSide ? 2 : 1
-    poseIndices.push(id)
-    sides.push(weight)
-    count += weight
-  }
+// Holds grow in 5-second steps instead of repeating poses. A gentle hold
+// stays between 15 and 60 seconds per side; very short requests may use 10 or 5.
+export const HOLD_STEP = 5
+export const MIN_HOLD = 15
+export const SHORT_HOLD = 10
+export const BRIEF_HOLD = 5
+export const MAX_HOLD = 60
 
-  // At most one extra side, so the shortest hold is 60 / 4 = 15 s.
-  // Give spare seconds to pairs first, then to any single-sided poses.
-  const hold = Math.floor(minutes * 60 / count)
-  let spare = minutes * 60 - hold * count
-  const holdSeconds = sides.map(() => hold)
-  for (const weight of [2, 1]) {
-    for (let i = 0; i < sides.length && spare >= weight; i++) {
-      if (sides[i] !== weight) continue
-      holdSeconds[i]++
-      spare -= weight
+const sidesOf = (id: number) => poses[id].activeScreenSide ? 2 : 1
+
+type Timed = { poseIndices: number[]; holdSeconds: number[]; rounds: 1 | 2; total: number }
+
+function layout(ids: number[], holds: number[], rounds: 1 | 2): Timed {
+  // A closing pose that returns to the opening pose is not repeated where
+  // the second round begins.
+  const second = rounds === 2 ? (ids[0] === ids.at(-1) ? ids.slice(1) : ids) : []
+  const poseIndices = [...ids, ...second]
+  const holdSeconds = [...holds, ...(rounds === 2 ? holds.slice(holds.length - second.length) : [])]
+  const total = poseIndices.reduce((sum, id, i) => sum + holdSeconds[i] * sidesOf(id), 0)
+  return { poseIndices, holdSeconds, rounds, total }
+}
+
+// Choose holds (multiples of 5) that bring the routine closest to the
+// requested time without passing it, keeping holds as even as possible.
+function bestHolds(ids: number[], rounds: 1 | 2, target: number, floor: number) {
+  const options: number[] = []
+  for (let hold = floor; hold <= MAX_HOLD; hold += HOLD_STEP) options.push(hold)
+  let best: { holds: number[]; total: number; spread: number } | undefined
+  const holds: number[] = []
+  const visit = (index: number) => {
+    if (index === ids.length) {
+      const total = layout(ids, holds, rounds).total
+      if (total > target) return
+      const spread = Math.max(...holds) - Math.min(...holds)
+      if (!best || total > best.total || (total === best.total && spread < best.spread))
+        best = { holds: [...holds], total, spread }
+      return
+    }
+    for (const hold of options) {
+      holds.push(hold)
+      visit(index + 1)
+      holds.pop()
     }
   }
-  return { poseIndices, holdSeconds }
+  visit(0)
+  return best
+}
+
+function timedSequence(ids: number[], minutes: number): Omit<Timed, 'total'> {
+  const target = minutes * 60
+  const candidates: Timed[] = []
+  for (const floor of [MIN_HOLD, SHORT_HOLD, BRIEF_HOLD]) {
+    for (const rounds of [1, 2] as const) {
+      if (rounds === 2 && ids.length < 2) continue
+      const found = bestHolds(ids, rounds, target, floor)
+      if (found) candidates.push(layout(ids, found.holds, rounds))
+    }
+    // Prefer the usual minimum hold; only shorten when nothing fits.
+    if (candidates.length) break
+  }
+  if (!candidates.length) {
+    // Even the shortest holds run past the request: keep one short round.
+    const holds = ids.map(() => BRIEF_HOLD)
+    const { total, ...timed } = layout(ids, holds, 1)
+    return timed
+  }
+  candidates.sort((a, b) => b.total - a.total || a.rounds - b.rounds ||
+    (Math.max(...a.holdSeconds) - Math.min(...a.holdSeconds)) - (Math.max(...b.holdSeconds) - Math.min(...b.holdSeconds)))
+  // Use a second round only when one round cannot come as close.
+  const { total, ...timed } = candidates[0]
+  return timed
 }
 
 // Keep durations, bilateral holds and any matching catalog flow timings in
