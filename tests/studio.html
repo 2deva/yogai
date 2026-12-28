@@ -4,7 +4,14 @@
 <pre>Running…</pre>
 <iframe allow="camera 'none'; microphone 'none'"></iframe>
 <script type="module">
-  import { languages } from '/src/catalog.ts'
+  import { createElement } from 'react'
+  import { createPortal, flushSync } from 'react-dom'
+  import { createRoot } from 'react-dom/client'
+  import { flows, languages, poses } from '/src/catalog.ts'
+  import { comfortMode } from '/src/engine/comfort.ts'
+  import { flowCopy } from '/src/engine/scripts/flows.ts'
+  import { Home } from '/src/Home.tsx'
+  import { PracticeModification } from '/src/InstructorVideo.tsx'
 
   const frame = document.querySelector('iframe')
   const output = document.querySelector('pre')
@@ -83,6 +90,37 @@
     })
   }
 
+  function checkPortraitModifications(label) {
+    const stage = find('.stage')
+    const root = createRoot(document.createElement('div'))
+    try {
+      for (const language of Object.keys(scripts)) {
+        for (const [slug, tags, easier] of [
+          ['seated-side-stretch', ['shoulder-gentle'], false],
+          ['seated-side-stretch', ['back-gentle'], false],
+          ['five-pointed-star', [], true],
+        ]) {
+          const props = { pose: poses.find(p => p.slug === slug), side: 'RIGHT',
+            comfort: comfortMode(tags), language, easier }
+          // Render the real caption as a grid child while another cue remains in the voice bar.
+          flushSync(() => root.render(createPortal(createElement(PracticeModification, props), stage)))
+          const caption = find('.stage > .comfort-modification')
+          const script = new RegExp('\\p{Script=' + scripts[language] + '}', 'u')
+          const stripBottom = Math.max(rect('.guide-slot').bottom, rect('.pose-heading').bottom, rect('.metrics').bottom)
+          const camera = rect('.camera')
+          const box = caption?.getBoundingClientRect()
+          if (!box || caption.lang !== language || !script.test(caption.innerText) ||
+            caption.scrollHeight > caption.clientHeight + 1 || caption.scrollWidth > caption.clientWidth + 1 ||
+            !inside(box, rect('.stage')) || box.top < stripBottom || box.bottom > camera.top ||
+            !inside(camera, rect('.stage')) || !mediaFills('.camvideo', camera) || !fits())
+            throw Error('Hidden, clipped or overlapping modification for ' + language + ' ' + slug + ' at ' + label)
+        }
+      }
+    } finally {
+      root.unmount()
+    }
+  }
+
   // Reuse the rendered controls, instructor and calibration camera in a detached
   // copy of the practice screen. No camera permission or pose detection needed.
   function checkLayouts(slot) {
@@ -143,6 +181,7 @@
             instructor.classList.remove('expanded')
             if (!sameBox(rect('.guide'), guide) || !sameBox(rect('.camera'), camera))
               throw Error('Collapsed guide changed the practice layout at ' + label)
+            checkPortraitModifications(label)
             continue
           }
           if (camera.right > Math.min(guide.left, heading.left, metrics.left) || heading.bottom > metrics.top)
@@ -164,6 +203,54 @@
     } finally {
       copy.replaceWith(original)
       resize(...initial)
+    }
+  }
+
+  function checkFlowCards(language) {
+    const cards = [...frame.contentDocument.querySelectorAll('.flow')]
+    const labels = ['2 min', '2 min', '3 min', '3 min', '2 min', '5 min', '1 min', '3 min', '2 min']
+    const label = language + ' at ' + frame.width + '×' + frame.height
+    if (cards.length !== labels.length || find('.flows').scrollWidth > find('.flows').clientWidth + 1)
+      throw Error('Missing or overflowing flows for ' + label)
+    for (const [i, card] of cards.entries()) {
+      const copy = flowCopy(flows[i].id, language)
+      if (card.querySelector('h3').textContent !== copy.name ||
+          (copy.goal && !card.textContent.includes(copy.goal)) ||
+          !card.querySelector('.meta').textContent.includes(labels[i]))
+        throw Error('Incorrect flow text or duration for ' + label)
+      const matrix = card.querySelector('.branch').getScreenCTM()
+      if (!matrix.a || Math.abs(matrix.a - matrix.d) > 0.001)
+        throw Error('Flow artwork stretched for ' + label)
+      for (const el of card.querySelectorAll('.flow-badge, h3, .meta, .strip > *, .play')) {
+        const box = el.getBoundingClientRect()
+        if (!inside(box, card.getBoundingClientRect()) || el.scrollWidth > el.clientWidth + 1 ||
+            (el.matches('.strip > *, .play') && Math.abs(box.width - box.height) > 1))
+          throw Error('Clipped or distorted card for ' + copy.name + ' ' + label)
+      }
+    }
+  }
+
+  function checkHomeLayouts() {
+    const original = find('main')
+    const copy = original.cloneNode(false)
+    const root = createRoot(copy)
+    const initial = [frame.width, frame.height]
+    original.replaceWith(copy)
+    try {
+      for (const [w, h] of [[1280, 800], [360, 640], [390, 844]]) {
+        frame.width = w
+        frame.height = h
+        frame.getBoundingClientRect()
+        for (const language of Object.keys(scripts)) {
+          flushSync(() => root.render(createElement(Home, { language, start() {} })))
+          checkFlowCards(language)
+        }
+      }
+    } finally {
+      root.unmount()
+      copy.replaceWith(original)
+      frame.width = initial[0]
+      frame.height = initial[1]
     }
   }
 
@@ -216,22 +303,13 @@
     await until(() => find('.hero') && !app.location.hash, 'Back did not return to Home')
     if (find('header select') || find('.start-row .primary').textContent.trim() !== 'Try seated coaching')
       throw Error('Unexpected language selector or pose subtitle on Home')
-    const cards = [...frame.contentDocument.querySelectorAll('.flow')]
-    const labels = ['2 min', '2 min', '3 min', '3 min', '2 min', '5 min']
-    if (cards.length !== labels.length || cards[4].querySelector('h3').textContent !== 'Strength & Mobility')
-      throw Error('Missing strength circuit or guided flow')
-    for (const [i, label] of labels.entries()) {
-      if (!cards[i].querySelector('.meta').textContent.includes(label))
-        throw Error('Incorrect flow duration')
-      const matrix = cards[i].querySelector('.branch').getScreenCTM()
-      if (!matrix.a || Math.abs(matrix.a - matrix.d) > 0.001)
-        throw Error('Flow artwork stretched')
-    }
+    checkFlowCards(select.value)
+    if (width > height) checkHomeLayouts()
     find('.try-demo').click()
     await until(() => seatedPreview() && app.location.hash === '#session', 'Try demo opened a different practice')
     find('.controls button:last-child').click()
     await until(() => find('.recap') && app.location.hash === '#recap', 'Recap route failed')
-    if (!find('.recap p').textContent.includes('Desk & Seated Calm') || find('.stats').textContent.includes('%'))
+    if (!find('.recap p').textContent.includes(flowCopy('desk', select.value).name) || find('.stats').textContent.includes('%'))
       throw Error('Preview recap should show its flow and omit camera measurements')
     find('.next-flow').click()
     await until(() => find('.placeholder') && app.location.hash === '#session', 'Recommended preview failed')

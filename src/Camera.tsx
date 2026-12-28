@@ -95,12 +95,12 @@ export const requestCamera = (exit?: AbortSignal) => openCamera(exit).catch(() =
 export function stableFraming() {
   let start: number | undefined
   let last = -Infinity
-  return (framing: Framing, now: number) => {
+  return (framing: Framing, now: number, centered = true) => {
     if (framing === 'none' || now - last > 300) start = undefined
     last = now
     if (framing === 'none') return false
     start ??= now
-    return now - start >= 500
+    return centered && now - start >= 500
   }
 }
 
@@ -119,6 +119,7 @@ export function Camera(props: {
   exit: AbortSignal
   camera?: Promise<MediaStream | null>
   calibrate: boolean
+  sitTall: string
   spokenCue?: string | null
   ready: () => void
   barge: () => void
@@ -269,12 +270,14 @@ export function Camera(props: {
         )
         const { result } = frame
         if (cal) {
-          if (stable(framing, now)) {
+          const recenter = pose.slug.startsWith('seated-') && lean.restingSlope === undefined &&
+            s.ids.some(id => poses[id].slug === 'seated-side-stretch')
+          if (stable(framing, now, !recenter)) {
             setStatus('')
             latest.current.feedback(result)
             latest.current.ready()
           } else {
-            setStatus(prompt || 'Checking framing…')
+            setStatus(prompt || (recenter ? latest.current.sitTall : 'Checking framing…'))
           }
         } else if (!s.paused) {
           // During practice the voice bar handles framing in the selected language.

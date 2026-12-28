@@ -1,5 +1,7 @@
 import type { ReactElement } from 'react'
 import type { RecapSummary } from '../src/practiceHistory'
+import { flows, languages, type Language } from '../src/catalog'
+import { flowCopy, nextFlowLabel } from '../src/engine/scripts/flows'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -115,6 +117,45 @@ it('shows measured results, a recommendation and sharing on a restored recap', a
     expect(html).toContain(text)
   expect(html).not.toContain('Full-body alignment')
   expect(html).not.toContain('Voice language')
+})
+
+const routines = flows.filter(flow => flow.goal)
+const voices = (Object.keys(languages) as Language[]).filter(code => code !== 'unknown')
+it.each(routines.flatMap(flow => voices.map(language => ({ flow, language }))))(
+  'restores the $language title and repeat recommendation for $flow.name by ID',
+  async ({ flow, language }) => {
+    const html = await renderRoute('/#recap', {
+      flowId: flow.id, language, simulated: true, date: '28 December', stats: [],
+    })
+    const name = flowCopy(flow.id, language).name
+    expect(html).toContain(`<p lang="${language}">${name} · Guided preview`)
+    expect(html).toContain(`<small>${nextFlowLabel(language)}</small>${name}`)
+    if (language !== 'en-IN') expect(html).not.toContain(flow.name)
+  },
+)
+
+it.each(['knee-gentle', 'balance-support'])('updates the balance card time and posters for %s', async tag => {
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => key === 'yogai-guardrails'
+      ? JSON.stringify({ guardrails: [tag], summary: '', disclaimer: '' }) : null,
+  })
+  const html = await renderRoute('/')
+  const card = html.split('Standing Balance Basics</h3>')[1].split('</button>')[0]
+  expect(card).toContain('1 min')
+  expect(card).not.toContain('tree.jpg')
+  expect(card.match(/mountain\.jpg/g)).toHaveLength(2)
+})
+
+it('shows different localized names for a measured desk break and the suggested longer practice', async () => {
+  const hold = { practiceMs: 25000, alignedMs: 24000, points: 5000, samples: 50, upperSamples: 50 }
+  const html = await renderRoute('/#recap', {
+    flow: 'One-Minute Desk Reset', simulated: false, language: 'te-IN', date: '28 December',
+    stats: [['50 s', 'Practice time']], completed: 2,
+    poseMetrics: { 'seated-namaste': hold, 'seated-cactus': hold },
+  })
+  expect(html).toContain(flowCopy('desk-reset', 'te-IN').name)
+  expect(html.split('class="next-flow"')[1]).toContain(flowCopy('evening-unwind', 'te-IN').name)
+  expect(html).not.toContain('Desk &amp; Seated Calm')
 })
 
 it.each([

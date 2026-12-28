@@ -1,8 +1,22 @@
 import type { Language } from '../catalog'
 import { tts, type SpeechMode } from './sarvamClient'
 import type { Playback, Ticket } from './playback'
-import { plausibleSpeech, startMp3, supportsMp3Stream } from './mp3Stream'
+import { completeMp3, startMp3, supportsMp3Stream } from './mp3Stream'
 
+async function decode(context: AudioContext, response: Awaited<ReturnType<typeof tts>>, signal?: AbortSignal) {
+  signal?.throwIfAborted()
+  const encoded = response.audios?.[0]
+  const bytes = response.audio ? await response.audio.arrayBuffer()
+    : encoded && Uint8Array.from(atob(encoded), c => c.charCodeAt(0)).buffer
+  signal?.throwIfAborted()
+  if (!bytes || !completeMp3(bytes, response.audio?.headers ?? 'json')) throw Error('Incomplete speech')
+  const buffer = await context.decodeAudioData(bytes)
+  signal?.throwIfAborted()
+  return buffer
+}
+
+// Guidance and corrections require a complete response before the conductor
+// budgets their decoded duration. Request the framed REST result up front.
 async function speech(
   context: AudioContext,
   language: Language,
@@ -11,62 +25,32 @@ async function speech(
   signal?: AbortSignal,
   background = false,
 ) {
-  const result = await tts(text, language, mode, signal, background)
-  signal?.throwIfAborted()
-  async function decode(response: typeof result) {
-    const encoded = response.audios?.[0]
-    const bytes = response.audio ? await response.audio.arrayBuffer()
-      : encoded && Uint8Array.from(atob(encoded), c => c.charCodeAt(0)).buffer
-    signal?.throwIfAborted()
-    if (!bytes || !bytes.byteLength) throw Error('Speech unavailable')
-    const buffer = await context.decodeAudioData(bytes)
-    signal?.throwIfAborted()
-    return buffer
-  }
-  async function recover() {
-    signal?.throwIfAborted()
-    return decode(await tts(text, language, mode, signal, background, true))
-  }
-  async function complete() {
-    try {
-      const buffer = await decode(result)
-      if (mode === 'live' && result.audio && !plausibleSpeech(text, buffer.duration))
-        throw Error('Incomplete speech')
-      return buffer
-    } catch (error) {
-      if (!result.audio) throw error
-      return recover()
-    }
-  }
-  return { body: result.audio?.body, complete, recover }
+  return decode(context, await tts(text, language, mode, signal, background, true), signal)
 }
 
-// The conductor needs a complete decoded clip to budget guidance against
-// the remaining hold. Personal responses are never added to that cache.
 export async function synthesize(
   context: AudioContext, language: Language, text: string, live = false, signal?: AbortSignal, background = false,
 ) {
-  return (await speech(context, language, text, live ? 'live' : 'guided', signal, background)).complete()
+  return speech(context, language, text, live ? 'live' : 'guided', signal, background)
 }
 
 export async function playReply(
   player: Playback, ticket: Ticket, context: AudioContext, language: Language, text: string,
-  signal: AbortSignal, onEnd: () => void,
+  signal: AbortSignal, onEnd: (completed: boolean) => void, allowStreaming = true,
 ) {
-  const clip = await speech(context, language, text, 'live', signal)
-  signal.throwIfAborted()
-  let buffer: AudioBuffer
-  if (clip.body && supportsMp3Stream()) {
-    try {
-      const stream = await startMp3(clip.body, signal)
+  let buffer: AudioBuffer | undefined
+  if (allowStreaming && supportsMp3Stream()) {
+    const result = await tts(text, language, 'live', signal)
+    signal.throwIfAborted()
+    if (result.audio?.body) {
+      // startMp3 rejects only before output. Once audible, the playback
+      // owner can continue the identical recording or release to captions.
+      const stream = await startMp3(result.audio.body, signal, result.audio.headers).catch(() => undefined)
       signal.throwIfAborted()
-      return player.playStream(ticket, context, stream, text, onEnd, clip.recover)
-    } catch {
-      buffer = await clip.recover()
-    }
-  } else {
-    buffer = await clip.complete()
+      if (stream) return player.playStream(ticket, context, stream, text, onEnd)
+    } else buffer = await decode(context, result, signal)
   }
+  buffer ??= await speech(context, language, text, 'live', signal)
   return player.play(ticket, context, buffer, text, onEnd, () => !signal.aborted)
 }
 
@@ -104,8 +88,8 @@ export function cachedSpeech(
 ) {
   // A personalized remark lives in its pose entry only. Don't accumulate
   // unique lines in the shared, reusable script cache across sessions.
-  return cachedBuffer(speechKey(language, text, mode), signal, async () =>
-    (await speech(context, language, text, mode, signal, background)).complete(),
+  return cachedBuffer(speechKey(language, text, mode), signal, () =>
+    speech(context, language, text, mode, signal, background),
     mode !== 'live',
   )
 }

@@ -1,4 +1,9 @@
-import type { Language } from '../catalog'
+import { poses, type Language } from '../catalog'
+import { cues } from '../voice/cueLibrary'
+import { armVariation, comfortMode } from './comfort'
+import { cueKeyFor, directionalCue, isFormCue } from './formCues'
+import { gentleLean, poseName } from './guidedLines'
+import { feedbackLines } from './scripts/feedback'
 
 export type Remark = {
   moment: 'persistent_issue' | 'improvement' | 'transition_preview'
@@ -6,66 +11,97 @@ export type Remark = {
   nextPose?: string
 }
 
-export type RemarkOptions = {
-  requiredPose?: string
-}
-
-const scripts: Record<Exclude<Language, 'unknown'>, RegExp> = {
-  'en-IN': /\p{Script_Extensions=Latin}/u,
-  'hi-IN': /\p{Script_Extensions=Devanagari}/u,
-  'mr-IN': /\p{Script_Extensions=Devanagari}/u,
-  'te-IN': /\p{Script_Extensions=Telugu}/u,
-  'ta-IN': /\p{Script_Extensions=Tamil}/u,
-  'kn-IN': /\p{Script_Extensions=Kannada}/u,
-  'bn-IN': /\p{Script_Extensions=Bengali}/u,
-  'gu-IN': /\p{Script_Extensions=Gujarati}/u,
-  'pa-IN': /\p{Script_Extensions=Gurmukhi}/u,
-  'ml-IN': /\p{Script_Extensions=Malayalam}/u,
-  'od-IN': /\p{Script_Extensions=Oriya}/u,
-}
-
-// Hindi and Marathi share Devanagari, and Latin letters can also be romanized
-// Indic speech. Require a language marker and reject clear cross-script leakage.
-const vocabulary = (words: string) => new Set(words.split(' '))
-const markers = {
-  'hi-IN': vocabulary('आप आपने आपका आपके आपकी है हैं अब साँस सांस बहुत अच्छा अच्छी अच्छे बढ़िया करें कीजिए रखें रखिए ' +
-    'अगला अगली अगले हम थोड़ा रहें लीजिए लें चाहें बाद हुआ रहा रही रहे और गया गई के की को से में दें आराम सहज सुंदर ' +
-    'शाबाश बेहतर सही सुधार स्थिर धीरे आसन जारी ऊपर नीचे आगे कंधे हाथ बाँह बाँहें घुटना घुटने आसान विकल्प'),
-  'mr-IN': vocabulary('तुम्ही तुमचे तुमची तुमचा आहे आहेत आता छान खूप हळू राहा ठेवा घ्या करा पुढे यानंतर आपण करूया ' +
-    'निवडा शकता सोपी झाली झाला झाले सुधारलीत सुधारली चांगले चांगली द्या अशीच असेच आणि जा श्वास श्वासावर शांतपणे स्थिर लक्ष वर ' +
-    'हात खांद्याच्या गुडघा गुडघे सोपे पर्याय पुढील आसन'),
-  'en-IN': vocabulary('you your we it the this that and is are with next good nice great lovely well beautiful ' +
-    'excellent wonderful gentle gently steady steadier breath breathe breathing keep try ease easier soften relax ' +
-    'feel hold adjustment balance work shift strong take recovery softer lighter may stay smooth calm reach lift ' +
-    'arms shoulders knee knees pose coming soon'),
+export type RemarkContext = {
+  pose: string
+  side?: string | null
+  guardrails?: readonly string[]
+  easier?: boolean
+  nextPose?: string
 }
 
 export function includesPoseName(text: string, pose: string, code: Language): boolean {
-  const hay = text.toLowerCase()
-  const needle = pose.trim().toLowerCase()
-  if (!needle) return true
-  if (hay.includes(needle)) return true
-  if (code === 'en-IN' || code === 'unknown') return false
-  // Allow natural Indic case inflections on the primary word of the localized pose name.
-  const words = needle.match(/[\p{L}\p{M}]+/gu) ?? []
-  const primary = words.reduce((best, word) => word.length > best.length ? word : best, '')
-  if (primary.length < 4) return false
-  const stem = primary.length >= 6 ? primary.slice(0, -2) : primary.slice(0, -1)
-  return stem.length >= 4 && hay.includes(stem)
+  // Include the whole ordinal and treat Indic combining marks as word characters.
+  const name = pose.normalize().trim()
+  if (!name || code === 'unknown') return false
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const word = '[\\p{L}\\p{M}\\p{N}\\u200c\\u200d]'
+  return new RegExp(`(?<!${word})${escaped}(?!${word})`, 'iu').test(text.normalize())
 }
 
-export function remarkSpeech(value: unknown, code: Language, options?: RemarkOptions): string | undefined {
-  if (code === 'unknown' || typeof value !== 'string') return
-  const text = value.trim()
-  if (text.length > 180 || !/^\p{L}[\p{L}\p{M}\u200c\u200d ,;’'–—-]*[.!?।]?$/u.test(text)) return
-  const letters = text.match(/[\p{L}\p{M}]/gu)!
-  if (letters.length < 2 || !letters.every(letter => scripts[code].test(letter))) return
-  if (code === 'hi-IN' || code === 'mr-IN' || code === 'en-IN') {
-    const words = text.toLowerCase().match(/[\p{L}\p{M}]+/gu)!
-    if (!words.some(word => markers[code].has(word))) return
-    if (code === 'hi-IN' && words.some(word => word === 'तुम्ही' || word === 'आहे' || word === 'आहेत' || word === 'छान')) return
-    if (code === 'mr-IN' && words.some(word => word === 'आप' || word === 'है' || word === 'हैं' || word === 'कीजिए')) return
+export function recoveryText(language: Language, cue?: string | null) {
+  if (!isFormCue(cue)) return
+  const key = cueKeyFor(cue, 50)
+  const copy = feedbackLines(language)
+  if (/knee|leg|foot|stance/.test(key)) return copy.legs
+  if (/arm|elbow|wrist|palms|hands|reach_higher|shoulder_height|limit_shoulders/.test(key)) return copy.arms
+  return copy.posture
+}
+
+// Both the server and playback client derive the instruction from the pose
+// catalog, never from a free-text setup, model caption or translated cue.
+export function remarkInstruction(remark: Remark, code: Language, session: RemarkContext) {
+  const pose = poses.find(p => p.name === session.pose)
+  if (!pose || code === 'unknown') return
+  const mode = comfortMode(session.guardrails ?? [])
+  if (remark.moment === 'transition_preview') {
+    const next = poses.find(p => p.name === session.nextPose)
+    if (!next || next.name !== remark.nextPose || mode.swaps.some(swap => swap.from === next.slug)) return
+    const name = poseName(next.slug, code)
+    return feedbackLines(code).upcoming(name)
   }
-  if (options?.requiredPose && !includesPoseName(text, options.requiredPose, code)) return
-  return text
+  if (remark.moment === 'improvement') return recoveryText(code, remark.cue)
+  if (!isFormCue(remark.cue)) return
+  const key = cueKeyFor(remark.cue, 50)
+  const side = session.side === 'left' ? 'LEFT' : session.side === 'right' ? 'RIGHT' : undefined
+  if (key === 'lean_left' || key === 'lean_right') {
+    const lean = key === 'lean_left' ? 'LEFT' : 'RIGHT'
+    if ((side && side !== lean) || !['seated-side-stretch', 'standing-side-bend', 'triangle'].includes(pose.slug)) return
+    const low = gentleLean(pose.slug, code, mode.guardrails, lean, session.easier)
+    if (low) return low
+  }
+  // A stale correction from a different variation must not survive a change
+  // in comfort settings. Leave such requests to the local scripted fallback.
+  const variation = armVariation(pose.slug, mode, session.easier)
+  const lowArms = mode.shoulders || variation
+  if (lowArms && pose.slug === 'seated-side-stretch' && key !== 'relax_lower_shoulder') return
+  if (key === 'hands_on_hips' && variation !== 'hips') return
+  if ((key === 'palms_together' || key === 'show_hands') && (pose.slug !== 'seated-namaste' || session.easier)) return
+  if (key === 'open_arms' && (pose.slug !== 'five-pointed-star' || variation !== 'low')) return
+  if (lowArms && /^(reach_higher|shoulder_height|lift_wrists|triangle_arms|elbows_level)$/.test(key)) return
+  if ((mode.knees || session.easier) && /^(adjust_knee|bend_.*_knee)$/.test(key)) return
+  if ((mode.back || session.easier) && key === 'chair_hinge') return
+  if (/^lift_.*_foot$/.test(key) &&
+      (mode.balance || session.easier || pose.slug !== 'tree' || key !== `lift_${session.side}_foot`)) return
+  if (pose.slug === 'tree' && /^(bend|ease)_.*_knee$/.test(key) && !key.endsWith(`_${session.side}_knee`)) return
+  if (!side && key === 'reach_higher' && pose.activeScreenSide) return
+  const localized = directionalCue(key, pose.slug, side ?? 'RIGHT')
+  return localized ? cues[code][localized]?.text : undefined
+}
+
+export type RemarkOptions = { requiredPose: string } | { remark: Remark; session: RemarkContext }
+
+// Exact membership, not a movement-word blacklist. With no context only a
+// reviewed lead-in is allowed. At playback verify the *whole* composed line.
+export function remarkSpeech(value: unknown, code: Language, options?: RemarkOptions): string | undefined {
+  if (code === 'unknown' || typeof value !== 'string' || value.length > 300) return
+  const copy = feedbackLines(code)
+  let instruction: string | undefined
+  if (options && 'requiredPose' in options) {
+    const name = options.requiredPose
+    if (!poses.some(p => poseName(p.slug, code) === name) || !includesPoseName(value, name, code)) return
+    instruction = copy.upcoming(name)
+  } else if (options) {
+    instruction = remarkInstruction(options.remark, code, options.session)
+    if (!instruction) return
+  }
+  const text = value.trim().normalize()
+  return Object.values(copy.encouragement)
+    .map(lead => instruction ? `${lead} ${instruction}` : lead)
+    .find(line => line.normalize() === text)
+}
+
+export function remarkLine(lead: unknown, code: Language, remark: Remark, session: RemarkContext) {
+  const approved = remarkSpeech(lead, code)
+  const instruction = remarkInstruction(remark, code, session)
+  if (approved && instruction) return `${approved} ${instruction}`
 }

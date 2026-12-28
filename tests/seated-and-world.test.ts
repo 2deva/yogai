@@ -4,7 +4,7 @@ import { detectFraming, evaluatePose, smooth, type Point } from '../src/engine/p
 import { advance, flip, gestureDetector, recordRecovery, repeat, tick } from '../src/engine/sessionMachine'
 import { recapStats } from '../src/shareCard'
 import { cueKeyFor, cueText } from '../src/voice/cues'
-import { fixture, gentleLean, observedSeatedPose, position, reflectBody } from './poseFixtures'
+import { fixture, gentleLean, observedSeatedPose, position, raisedLean, reflectBody } from './poseFixtures'
 import { finishHold, practicing } from './sessionFixture'
 
 const seated = ['seated-namaste', 'seated-side-stretch', 'seated-cactus'] as const
@@ -23,12 +23,12 @@ function lowArms(slug: typeof seated[number]) {
 
 describe.each(seated)('%s at a desk', slug => {
   it('scores visible form with the hips and legs below the frame', () => {
-    const p = fixture(slug).slice(0, 23)
+    const p = (slug === 'seated-side-stretch' ? raisedLean() : fixture(slug)).slice(0, 23)
     expect(detectFraming(p)).toBe('upper')
-    const result = evaluatePose(slug, p, 'RIGHT', undefined, [], 'upper')
+    const result = observedSeatedPose(slug, p, 'RIGHT', [], 'upper')
     expect(result).toMatchObject({ score: 100, partial: true, isAligned: false, primaryCueKey: null })
     expect(result.jointFeedback.every(rule => rule.ids.every(id => id < 25))).toBe(true)
-    expect(result.jointFeedback.find(rule => rule.ids.includes(23))?.ok).toBeNull()
+    expect(result.jointFeedback.filter(rule => rule.ids.includes(23)).every(rule => rule.ok === null)).toBe(true)
   })
 
   it('accepts the hands-down modification without a cue to lift either arm', () => {
@@ -172,9 +172,11 @@ it('completes all four desk holds without crediting full-body alignment on the r
   for (const [index, side] of [[0, 'RIGHT'], [1, 'RIGHT'], [1, 'LEFT'], [2, 'RIGHT']] as const) {
     expect(s).toMatchObject({ index, side })
     const slug = poses[s.ids[index]].slug
-    const body = fixture(slug)
+    const body = slug === 'seated-side-stretch' ? raisedLean() : fixture(slug)
     const p = (side === 'LEFT' ? reflectBody(body) : body).slice(0, 23)
-    const result = evaluatePose(slug, p, side, worldPose(p), [], detectFraming(p))
+    const result = slug === 'seated-side-stretch'
+      ? observedSeatedPose(slug, p, side, [], detectFraming(p))
+      : evaluatePose(slug, p, side, worldPose(p), [], detectFraming(p))
     expect(result).toMatchObject({ score: 100, partial: true })
     for (let t = 0; t <= 20000; t += 500) s = tick(s, now + t, result.score, result.partial)
     now += 20000
@@ -216,13 +218,15 @@ it('uses visible direction for seated leans even with a good 3D arm angle', () =
   expect(evaluatePose('seated-side-stretch', p, 'RIGHT', world).primaryCueKey).toBe('Lean toward your right')
 })
 
-it('checks a lateral reach or shoulder tilt when a desk hides the hips', () => {
-  const p = fixture('seated-side-stretch').slice(0, 23)
-  const check = () => evaluatePose('seated-side-stretch', p, 'RIGHT', undefined, [], 'upper')
-  p[13].x = p[11].x
-  expect(check().primaryCueKey).toBe('Lean toward your right')
-  p[12].y += 0.015
-  expect(check().score).toBe(100)
+it('requires calibrated body movement even with an overhead reach behind a desk', () => {
+  for (const tags of [[], ['back-gentle']]) {
+    const p = raisedLean('RIGHT', 0).slice(0, 23)
+    const check = () => observedSeatedPose('seated-side-stretch', p, 'RIGHT', tags, 'upper')
+    expect(check().primaryCueKey).toBe('Lean toward your right')
+    p[12].y += 0.015
+    expect(check().score).toBeLessThan(100)
+    expect(check().primaryCueKey).toBe('Lean toward your right')
+  }
 })
 
 // Rotate a reference pose away from the camera. Its unprojected angles

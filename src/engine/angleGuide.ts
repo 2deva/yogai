@@ -67,7 +67,7 @@ function targetsForCue({ result, slug }: Frame, failed: PoseCheck[], p: Point[],
       : distance(shoulder, wrist)
     line(ids, shoulder, along(shoulder, length, direction))
   }
-  for (const { kind, ids, angle, minimum } of failed) {
+  for (const { kind, cue, ids, angle, minimum, restingSlope, failedWrists } of failed) {
     // A single visible wrist or elbow can trigger a limit even when the
     // other is hidden. The reference itself needs only the shoulders.
     if (kind === 'shoulderLimit' || kind === 'levelShoulders' || kind === 'lowerShoulder') {
@@ -92,15 +92,20 @@ function targetsForCue({ result, slug }: Frame, failed: PoseCheck[], p: Point[],
         break
       }
       case 'lean': {
+        // After a camera rotation, wait for the new upright reference.
+        if (!angle || cue === 'Sit tall') break
         const sign = active ? -1 : 1
-        const degrees = angle ? (angle.value > angle.max ? angle.max - 6 : angle.min + 5) : 10
+        const degrees = angle.value > angle.max ? angle.max - 6 : angle.min + 5
         if (ids.includes(23)) {
           const hip = p[23 + active]
           line(ids, hip, along(hip, distance(hips(), centre), -Math.PI / 2 + sign * degrees * rad))
         } else {
-          // At desk distance a shoulder slope is observable without a pelvis.
+          // The tracker measures change from rest. Its signed slope is
+          // positive toward anatomical right, whichever side is active.
           const high = p[12 - active]
-          line(ids, high, { x: high.x + sign * span, y: high.y + span * Math.tan(degrees * rad) })
+          // Stay inside both the absolute and relative comfort limits.
+          const slope = Math.min(degrees - sign * (restingSlope ?? 0), angle.max - 1)
+          line(ids, high, { x: high.x + sign * span, y: high.y + span * Math.tan(slope * rad) })
         }
         break
       }
@@ -146,10 +151,28 @@ function targetsForCue({ result, slug }: Frame, failed: PoseCheck[], p: Point[],
           ring(ids, knee)
           break
         }
-        const direction = projected > 175 || projected < 5 ? (ids[1] === 26 ? -1 : 1) : Math.sign(Math.sin(diff))
+        const front = (slug === 'warrior-i' || slug === 'warrior-ii') && ids[1] === 25 + active
+        const outward = ids[1] === 26 ? -1 : 1
+        // The sign of the projected joint angle is unstable near extension.
+        // In Warrior the requested side chooses the bend, provided the
+        // observed hips and feet establish that stance in the image.
+        const direction = front || projected > 175 || projected < 5 ? outward : Math.sign(Math.sin(diff))
         const target = straighten ? angle.min + 5 : angle.max - 5
+        const tip = along(hip, distance(hip, knee), shin + Math.PI + direction * target * rad)
+        if (front) {
+          const rearHip = 24 - active, rearAnkle = 28 - active
+          const margin = Math.max(pad, distance(hip, ankle) * 0.1)
+          if (!seen(rearHip) || !seen(rearAnkle) ||
+              outward * (hip.x - p[rearHip].x) <= 0 ||
+              outward * (ankle.x - p[rearAnkle].x) < margin ||
+              outward * (ankle.x - hip.x) < -margin || ankle.y - knee.y < margin ||
+              outward * (tip.x - hip.x) <= 0 || (!straighten && outward * (tip.x - knee.x) <= 0)) {
+            ring(ids, knee)
+            break
+          }
+        }
         // Move the thigh toward the bend, keeping the foot planted.
-        line(ids, hip, along(hip, distance(hip, knee), shin + Math.PI + direction * target * rad))
+        line(ids, hip, tip)
         break
       }
       case 'palms':
@@ -180,11 +203,11 @@ function targetsForCue({ result, slug }: Frame, failed: PoseCheck[], p: Point[],
       case 'triangleArms': {
         // When both heights are correct, only the spread failed. Highlight
         // both hands without suggesting a change to either hand's height.
-        const wrongHeight = [0, 1].filter(side => side === active
-          ? p[15 + side].y <= p[11 + side].y : p[15 + side].y >= p[11 + side].y)
-        if (wrongHeight.length) {
-          for (const side of wrongHeight)
-            arm(side, [11 + side, 15 + side], side === active ? Math.PI / 2 : -Math.PI / 2)
+        if (failedWrists?.length) {
+          for (const id of failedWrists) {
+            const side = id - 15
+            arm(side, [11 + side, id], side === active ? Math.PI / 2 : -Math.PI / 2)
+          }
         } else {
           ring([11, 15], p[15])
           ring([12, 16], p[16])
@@ -214,7 +237,7 @@ function targetsForCue({ result, slug }: Frame, failed: PoseCheck[], p: Point[],
   return targets
 }
 
-type Tracked = { shape: Target; since: number; lastSeen: number }
+type Tracked = { shape: Target; since: number; lastSeen: number; directionSince?: number }
 // At 10 camera samples per second three passing frames can span 300 ms.
 // Keep the guide visible through that wobble, then finish fading it out.
 const opacity = ({ since, lastSeen }: Tracked, now: number) =>
@@ -238,16 +261,21 @@ export function guideTracker() {
       previous.clear()
     }
     const blend = 1 - Math.exp(-(now - last) / 90)
-    last = now
     context = key
     if (current) cue = current
     const next = new Map<string, Tracked>()
-    for (const shape of shapes) {
-      // A ring and stick on the same limb share the debounce clock, but
-      // interpolating between their endpoints would point to the wrong spot.
+    for (let shape of shapes) {
       const id = shape.kind === 'reference' ? 'reference' : shape.ids.join(',')
       const old = previous.get(id)
-      if (old && old.shape.kind === shape.kind) {
+      const knee = shape.ids[1] === 25 || shape.ids[1] === 26
+      let directionSince: number | undefined
+      // Drop a misleading direction immediately. Keep the ring on the
+      // observed knee until a projected correction persists for 240 ms.
+      if (knee && shape.kind === 'stick' && old?.shape.kind === 'ring') {
+        directionSince = old.lastSeen === last ? old.directionSince ?? now : now
+        if (now - directionSince < 240) shape = { ...old.shape, to: points[shape.ids[1]] }
+      }
+      if (old && old.shape.kind === shape.kind && !(knee && shape.kind === 'ring')) {
         const before = old.shape
         // Smooth direction and length, keeping the start attached to the joint.
         const tip = before.kind === 'ring' || shape.kind === 'ring' ? before.to : {
@@ -257,7 +285,7 @@ export function guideTracker() {
         const to = mix(tip, shape.to, blend)
         if (inside(to, w, h, shape.kind === 'ring' ? shape.radius : 0)) shape.to = to
       }
-      next.set(id, { shape, since: old?.since ?? now, lastSeen: now })
+      next.set(id, { shape, since: old?.since ?? now, lastSeen: now, directionSince })
     }
     for (const [id, mark] of previous) {
       if (next.has(id) || opacity(mark, now) <= 0 || !mark.shape.ids.every(i => inside(points[i], w, h))) continue
@@ -265,6 +293,7 @@ export function guideTracker() {
       if (next.size && mark.shape.ids.some(i => i === 25 || i === 26)) continue
       if (next.size < 2) next.set(id, mark)
     }
+    last = now
     previous = next
     return [...next.values()].map(mark => ({ ...mark.shape, opacity: opacity(mark, now) }))
       .filter(shape => shape.opacity > 0)

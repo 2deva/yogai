@@ -87,9 +87,12 @@ export async function respondToSpeech(player: Playback, ticket: Ticket, blob: Bl
     turn.reply(answer, r.transcript)
     if (!context || snap.phase === 'settling') return
     const text = answer.speech_text
+    // A local alignment answer or a reply about a current form issue
+    // may itself be a safety instruction. Decode it before speaking.
+    const allowStreaming = !intent && !snap.topIssue
     const started = intent?.kind === 'command'
       ? await player.play(ticket, context, await cachedSpeech(context, code, text, signal), text, turn.ended, () => !signal.aborted)
-      : await playReply(player, ticket, context, code, text, signal, turn.ended)
+      : await playReply(player, ticket, context, code, text, signal, turn.ended, allowStreaming)
     if (!started) throw Error('Playback unavailable')
   }
 

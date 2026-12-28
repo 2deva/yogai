@@ -25,14 +25,15 @@ import {
   Maximize2,
   Minimize2,
 } from 'lucide-react'
-import { isStandingPlaceholder, languages, poses, type Language } from './catalog'
+import { isStandingPlaceholder, languages, poses, type Language, type PracticeRequest } from './catalog'
+import { flowLabel, nextFlowLabel } from './engine/scripts/flows'
 import { coachLanguage } from './engine/coachLanguage'
 import { Lotus } from './Art'
 import { adaptationQuestion, Home, trial } from './Home'
 import { Camera, requestCamera } from './Camera'
 import { useVoice } from './voice/useVoice'
 import { guideCaption, voicePresentation, type Guide } from './voice/sessionGuide'
-import { InstructorVideo } from './InstructorVideo'
+import { InstructorVideo, PracticeModification } from './InstructorVideo'
 import { PosePoster } from './ComfortPose'
 import { AUDIO_END_GRACE_MS } from './engine/conductor'
 import { requestPracticeMedia } from './practiceMedia'
@@ -274,6 +275,9 @@ function Practice({
         </div>
       )}
       <div className={'stage' + (demo ? ' preview' : '')}>
+        {!cal && !demo && !expanded && (
+          <PracticeModification pose={pose} side={s.side} comfort={s.comfort} easier={s.easier} language={guide.language} />
+        )}
         {!cal && (
           <div className="pose-heading">
             <div className="eyebrow">
@@ -320,11 +324,12 @@ function Practice({
               exit={exit}
               camera={camera}
               calibrate={cal}
+              sitTall={cueText('sit_tall', guide.language)!}
               spokenCue={voice.spokenCue}
               ready={() => {
                 if (s.simulated)
                   session.setState({
-                    ...initial(s.requestedIds, false, guardrails),
+                    ...initial(s.request, false, guardrails),
                     index: s.index,
                     side: s.side,
                     paused: s.paused,
@@ -495,6 +500,7 @@ function Practice({
 function summary(s: ReturnType<typeof initial>, language?: Language): RecapSummary {
   return {
     simulated: s.simulated,
+    flowId: s.flowId,
     flow: sessionFlow(s),
     stats: recapStats(s),
     poseMetrics: s.simulated ? undefined : s.poseMetrics,
@@ -508,7 +514,7 @@ function summary(s: ReturnType<typeof initial>, language?: Language): RecapSumma
 function Recap({ home, result, start }: {
   home: () => void
   result?: RecapSummary
-  start: (ids: number[], demo: boolean) => void
+  start: (request: PracticeRequest, demo: boolean) => void
 }) {
   const { guardrails } = useStore(preferences)
   const [error, setError] = useState(false)
@@ -518,11 +524,13 @@ function Recap({ home, result, start }: {
       <button className="pill" onClick={home}>Back to practice <ArrowRight /></button>
     </section>
   )
-  const { simulated, stats, date, flow } = result
+  const { simulated, stats, date } = result
+  const language = !result.language || result.language === 'unknown' ? 'en-IN' : result.language
+  const flow = result.flowId ?? result.flow
   const measurements = simulated ? undefined : result.poseMetrics
   const next = recommendedFlow(flow, guardrails, measurements, result.completed)
-  const highlight = practiceHighlight(measurements, result.language)
-  const subtitle = [flow, simulated && 'Guided preview · Camera off', date].filter(Boolean).join(' · ')
+  const highlight = practiceHighlight(measurements, language)
+  const subtitle = [flow && flowLabel(flow, language), simulated && 'Guided preview · Camera off', date].filter(Boolean).join(' · ')
   const title = simulated ? 'Preview' : 'Practice'
   return (
     <motion.section
@@ -534,7 +542,7 @@ function Recap({ home, result, start }: {
         <Lotus />
         YOGAI
       </div>
-      <p>{subtitle}</p>
+      <p lang={language}>{subtitle}</p>
       <h1>
         {title} <em>complete.</em>
       </h1>
@@ -546,11 +554,11 @@ function Recap({ home, result, start }: {
           </div>
         ))}
       </div>
-      {highlight && <p className="practice-highlight" lang={result.language === 'unknown' ? 'en-IN' : result.language}>{highlight}</p>}
-      <button className="next-flow" onClick={() => start(next.ids, simulated)}>
-        <span>
-          <small>Next recommended flow</small>
-          {next.name}
+      {highlight && <p className="practice-highlight" lang={language}>{highlight}</p>}
+      <button className="next-flow" onClick={() => start(next.id, simulated)}>
+        <span lang={language}>
+          <small>{nextFlowLabel(language)}</small>
+          {flowLabel(next.id, language)}
         </span>
         <ArrowRight />
       </button>
@@ -583,14 +591,14 @@ function App() {
   useLayoutEffect(() => navigation.listen(next => {
     setMedia(next.screen === 'session' ? requestPracticeMedia(true, next.exit) : undefined)
     if (next.screen === 'session')
-      session.setState(initial(session.getState().requestedIds, true, preferences.getState().guardrails))
+      session.setState(initial(session.getState().request, true, preferences.getState().guardrails))
     setPage(next)
   }), [])
-  function start(ids: number[], demo = false) {
+  function start(request: PracticeRequest, demo = false) {
     const next = navigation.start(demo)
     if (!next) return
     setMedia(requestPracticeMedia(demo, next.exit))
-    session.setState(initial(ids, demo, preferences.getState().guardrails))
+    session.setState(initial(request, demo, preferences.getState().guardrails))
     setPage(next)
   }
   function finish() {

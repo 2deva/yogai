@@ -1,4 +1,5 @@
-import { poses, type Language, type Slug } from '../catalog'
+import { poses, type FlowId, type Language, type Slug } from '../catalog'
+import { flowCopy } from './scripts/flows'
 import type { Side } from './mirrorMath'
 import { armVariation, comfortMode, type ComfortMode } from './comfort'
 import { bn } from './scripts/bn'
@@ -79,8 +80,33 @@ function script(slug: Slug, code: Code): Script {
   return code === 'en-IN' ? english.get(slug)! : scripts[code][slug]
 }
 
+const resolve = (line: Setup, side: Side) => typeof line === 'string' ? line : line(side === 'RIGHT')
+
+// During a hold, repeat the low-arm placement with the lean direction,
+// without replaying the side-switch announcement from the introduction.
+export function gentleLean(
+  slug: Slug, language: Language, guardrails: readonly string[], side: Side, easier = false,
+) {
+  if (slug !== 'seated-side-stretch' && slug !== 'standing-side-bend' && slug !== 'triangle') return
+  if (!armVariation(slug, comfortMode(guardrails), easier)) return
+  const pose = script(slug, language === 'unknown' ? 'en-IN' : language)
+  return resolve(pose.gentle ?? pose.modification, side)
+}
+
 export function poseName(slug: Slug, language: Language) {
   return script(slug, language === 'unknown' ? 'en-IN' : language).name
+}
+
+// Use the same line for prefetch, captions and speech. Keep the actual
+// setup (including any comfort variation) and measured or preview counts.
+export function guidedFlowLine(
+  id: FlowId | undefined, language: Language, moment: 'intro' | 'recap', line: string,
+) {
+  const copy = id && flowCopy(id, language)
+  if (!copy?.announcement) return line
+  if (moment === 'intro') return copy.announcement + ' ' + line
+  const stop = ['hi-IN', 'bn-IN', 'mr-IN', 'pa-IN', 'od-IN'].includes(language) ? '।' : '.'
+  return copy.name + stop + ' ' + line
 }
 
 // The standalone Telugu switch announcement is longer than the entire
@@ -99,10 +125,9 @@ export function guidedLines(
   const code = language === 'unknown' ? 'en-IN' : language
   const variation = armVariation(slug, comfortMode(guardrails), easier)
   const pose = script(slug, code)
-  const resolve = (line: Setup) => typeof line === 'string' ? line : line(side === 'RIGHT')
-  const lowArms = resolve(pose.gentle ?? pose.modification)
+  const lowArms = resolve(pose.gentle ?? pose.modification, side)
   const instruction = easier && (!variation || variation === 'hips') ? pose.modification
-    : variation ? lowArms : resolve(pose.setup)
+    : variation ? lowArms : resolve(pose.setup, side)
   const setup = inlineSideSwitch(code, side) + instruction
   const relaxedArms = ((variation || easier) && slug === 'raised-arms') ||
     (variation === 'hips' && slug === 'five-pointed-star')

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { evaluatePoseFrame, type PoseCheck } from '../src/engine/poseEvaluator'
 import { failingEdges, skeletonEdges } from '../src/engine/skeleton'
-import { fixture, position } from './poseFixtures'
+import { fixture, position, reflectBody } from './poseFixtures'
 
 const failure = (kind: PoseCheck['kind'], ids: number[]): PoseCheck =>
   ({ kind, ids, ok: false, cue: '' })
@@ -48,4 +48,20 @@ it('uses the observed arm even when placement checks reference the whole torso o
     failure('lowWrist', [11, 12, 14, 16]),
   ]
   expect([...failingEdges(checks, 'RIGHT')]).toEqual([[11, 13], [13, 15], [14, 16]])
+})
+
+it.each(['RIGHT', 'LEFT'] as const)('colors only the Triangle arm with an incorrect wrist on the %s side', side => {
+  const triangle = fixture('triangle')
+  const pose = side === 'RIGHT' ? triangle : reflectBody(triangle)
+  for (const i of [0, 1]) {
+    const p = pose.map(q => ({ ...q }))
+    p[15 + i].y = p[16 - i].y
+    const { checks, result } = evaluatePoseFrame('triangle', p, side)
+    expect(result).toMatchObject({ score: 75, primaryCueKey: 'Reach one hand down and the other up' })
+    expect([...failingEdges(checks, side)]).toEqual([[11 + i, 13 + i], [13 + i, 15 + i]])
+  }
+  const world = pose.map(q => ({ ...q, z: 0 }))
+  world[15].z = world[16].z = 0.5
+  const spread = evaluatePoseFrame('triangle', pose, side, world)
+  expect([...failingEdges(spread.checks, side)]).toEqual([[11, 13], [13, 15], [12, 14], [14, 16]])
 })

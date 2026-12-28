@@ -6,6 +6,7 @@ import { control } from '../src/engine/conductor'
 import type { RuleFeedback } from '../src/engine/reinforcement'
 import type { SessionState } from '../src/engine/sessionMachine'
 import { cueKeyFor } from '../src/voice/cues'
+import { cues } from '../src/voice/cueLibrary'
 import { Playback } from '../src/voice/playback'
 import { connectGuide } from '../src/voice/sessionGuide'
 
@@ -18,7 +19,11 @@ export function studio(state: SessionState, language: Language = 'en-IN') {
   const player = new Playback()
   const options = { enabled: true, micOn: false, framed: true, steady: true, language, issue: null as string | null, rules: undefined as RuleFeedback[] | undefined }
   const fetcher = vi.fn(async (url: string, init: RequestInit) => {
-    if (url !== '/api/tts') return new Response(url)
+    if (url !== '/api/tts') {
+      const [, , , code, file] = url.split('/')
+      const bytes = cues[code]?.[file?.replace(/\.mp3$/, '')]?.bytes
+      return new Response(url.padEnd(bytes ?? 0))
+    }
     return Response.json({ audios: [Buffer.from(JSON.parse(String(init.body)).text).toString('base64')] })
   })
   vi.stubGlobal('fetch', fetcher)
@@ -28,9 +33,13 @@ export function studio(state: SessionState, language: Language = 'en-IN') {
   const context = {
     state: 'running',
     decodeAudioData: async (data: ArrayBuffer) => {
-      const label = new TextDecoder().decode(data)
+      const label = new TextDecoder().decode(data).trimEnd()
+      const short = ['lower_arms', 'release_gently'].some(key => {
+        const entry = cues[options.language]?.[key]
+        return label === entry?.text || label === entry?.url
+      })
       // Round up the longest bundled shoulder instruction (Telugu).
-      return { label, duration: label.endsWith('/limit_shoulders.mp3') ? 5.3 : 4 }
+      return { label, duration: short ? 1.8 : label.endsWith('/limit_shoulders.mp3') ? 5.3 : 4 }
     },
     createBufferSource() {
       const source = {
@@ -56,7 +65,7 @@ export function studio(state: SessionState, language: Language = 'en-IN') {
     }
     const current = beat(store.getState(), live)
     return {
-      enabled: options.enabled, micOn: options.micOn, context, language: options.language, guardrails: [], rules: options.rules,
+      enabled: options.enabled, micOn: options.micOn, context, language: options.language, guardrails: store.getState().comfort.guardrails, rules: options.rules,
       steadyCue: live.steadyCue, beat: current,
       snapshot: (language: Language) => snapshot(store.getState(), current, {
         ...live, language, framing: options.framed ? 'full' : 'none', guardrails: store.getState().comfort.guardrails,

@@ -1,6 +1,7 @@
-import { poses, type Language, type Slug } from '../catalog'
+import { poses, type Language } from '../catalog'
 import { coachLanguage } from './coachLanguage'
 import { cueKeyFor, cueText, isLimitCue } from '../voice/cues'
+import { directionalCue } from './formCues'
 import { guidedLines, poseName } from './guidedLines'
 import { localCommand, negatedCommand, normalizeSpeech } from './commands'
 import { opposite, type Side } from './mirrorMath'
@@ -127,6 +128,13 @@ export function beat(
     }
   }
   if (phase === 'release') return { ...base, text: lines.release, speak: 'release' }
+  // The easier instruction introduces the variation once. A sustained
+  // failure now describes that variation, even if it was chosen mid-hold.
+  if (live.steadyCue && !live.demo && (s.easier || phase === 'align')) {
+    const cueKey = directionalCue(live.cueKey, pose.slug, s.side)
+    const correction = cueKey ? cueText(cueKey, code) : undefined
+    return { ...base, text: correction ?? live.steadyCue + '.', speak: 'correction', cueKey }
+  }
   if (s.easier)
     return { ...base, text: lines.modification, speak: 'modification' }
   if (phase === 'enter')
@@ -142,18 +150,7 @@ export function beat(
       speak: 'breath',
     }
   }
-  if (live.steadyCue) {
-    const cueKey = directionalCue(live.cueKey, pose.slug, s.side)
-    const correction = cueKey ? cueText(cueKey, code) : undefined
-    return { ...base, text: correction ?? live.steadyCue + '.', speak: 'correction', cueKey }
-  }
   return { ...base, text: lines.setup, speak: null }
-}
-// Only the arm opposite the lean should rise in a side stretch.
-function directionalCue(key: string | null, slug: Slug | undefined, side: Side) {
-  if (key === 'reach_higher' && (slug === 'seated-side-stretch' || slug === 'standing-side-bend'))
-    return side === 'RIGHT' ? 'lift_left_arm' : 'lift_right_arm'
-  return key
 }
 
 function limitCorrection(cue: string | null, code: Language, score: number | null) {

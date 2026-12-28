@@ -184,6 +184,16 @@
    "text": "Gently reach your right arm a little higher.",
    "url": "/audio/cues/en-IN/lift_right_arm.mp3",
    "bytes": 16526
+  },
+  "lower_arms": {
+   "url": "/audio/cues/en-IN/lower_arms.mp3",
+   "text": "Lower your arms.",
+   "bytes": 21315
+  },
+  "release_gently": {
+   "url": "/audio/cues/en-IN/release_gently.mp3",
+   "text": "Gently release the pose.",
+   "bytes": 31764
   }
  },
  "hi-IN": {
@@ -371,6 +381,16 @@
    "text": "दाईं बाँह धीरे से थोड़ा और उठाइए।",
    "url": "/audio/cues/hi-IN/lift_right_arm.mp3",
    "bytes": 13862
+  },
+  "lower_arms": {
+   "url": "/audio/cues/hi-IN/lower_arms.mp3",
+   "text": "बाँहें नीचे लाइए।",
+   "bytes": 33018
+  },
+  "release_gently": {
+   "url": "/audio/cues/hi-IN/release_gently.mp3",
+   "text": "धीरे से आसन छोड़िए।",
+   "bytes": 22987
   }
  },
  "te-IN": {
@@ -558,6 +578,16 @@
    "text": "కుడి చెయ్యి మెల్లగా మరికాస్త పైకెత్తండి.",
    "url": "/audio/cues/te-IN/lift_right_arm.mp3",
    "bytes": 19034
+  },
+  "lower_arms": {
+   "url": "/audio/cues/te-IN/lower_arms.mp3",
+   "text": "చేతులు దించండి.",
+   "bytes": 24241
+  },
+  "release_gently": {
+   "url": "/audio/cues/te-IN/release_gently.mp3",
+   "text": "ఆసనాన్ని మెల్లగా వదలండి.",
+   "bytes": 33018
   }
  },
  "ta-IN": {
@@ -745,6 +775,16 @@
    "text": "வலது கையை மெதுவாக இன்னும் கொஞ்சம் உயர்த்துங்கள்.",
    "url": "/audio/cues/ta-IN/lift_right_arm.mp3",
    "bytes": 19818
+  },
+  "lower_arms": {
+   "url": "/audio/cues/ta-IN/lower_arms.mp3",
+   "text": "கைகளை இறக்குங்கள்.",
+   "bytes": 24241
+  },
+  "release_gently": {
+   "url": "/audio/cues/ta-IN/release_gently.mp3",
+   "text": "மெதுவாக ஆசனத்திலிருந்து வெளியே வாருங்கள்.",
+   "bytes": 47229
   }
  },
  "kn-IN": {
@@ -932,6 +972,16 @@
    "text": "ಬಲಗೈಯನ್ನು ನಿಧಾನವಾಗಿ ಇನ್ನೂ ಸ್ವಲ್ಪ ಮೇಲಕ್ಕೆತ್ತಿ.",
    "url": "/audio/cues/kn-IN/lift_right_arm.mp3",
    "bytes": 16526
+  },
+  "lower_arms": {
+   "url": "/audio/cues/kn-IN/lower_arms.mp3",
+   "text": "ಕೈಗಳನ್ನು ಇಳಿಸಿ.",
+   "bytes": 24241
+  },
+  "release_gently": {
+   "url": "/audio/cues/kn-IN/release_gently.mp3",
+   "text": "ನಿಧಾನವಾಗಿ ಆಸನ ಬಿಡಿ.",
+   "bytes": 26749
   }
  },
  "ml-IN": {
@@ -1119,6 +1169,16 @@
    "text": "വലത് കൈ മെല്ലെ അല്പം കൂടി ഉയർത്തൂ.",
    "url": "/audio/cues/ml-IN/lift_right_arm.mp3",
    "bytes": 16840
+  },
+  "lower_arms": {
+   "url": "/audio/cues/ml-IN/lower_arms.mp3",
+   "text": "കൈകൾ താഴ്ത്തൂ.",
+   "bytes": 17554
+  },
+  "release_gently": {
+   "url": "/audio/cues/ml-IN/release_gently.mp3",
+   "text": "മെല്ലെ ആസനം വിടൂ.",
+   "bytes": 26749
   }
  },
  "bn-IN": {
@@ -1306,6 +1366,16 @@
    "text": "ডান হাতটা ধীরে আরেকটু তুলুন।",
    "url": "/audio/cues/bn-IN/lift_right_arm.mp3",
    "bytes": 19504
+  },
+  "lower_arms": {
+   "url": "/audio/cues/bn-IN/lower_arms.mp3",
+   "text": "হাত নামান।",
+   "bytes": 17554
+  },
+  "release_gently": {
+   "url": "/audio/cues/bn-IN/release_gently.mp3",
+   "text": "ধীরে আসন ছাড়ুন।",
+   "bytes": 22987
   }
  },
  "mr-IN": {
@@ -1493,6 +1563,16 @@
    "text": "उजवा हात हळूच आणखी थोडा वर घ्या.",
    "url": "/audio/cues/mr-IN/lift_right_arm.mp3",
    "bytes": 15272
+  },
+  "lower_arms": {
+   "url": "/audio/cues/mr-IN/lower_arms.mp3",
+   "text": "हात खाली घ्या.",
+   "bytes": 33018
+  },
+  "release_gently": {
+   "url": "/audio/cues/mr-IN/release_gently.mp3",
+   "text": "हळूच आसन सोडा.",
+   "bytes": 25495
   }
  },
  "gu-IN": {
@@ -1680,6 +1760,16 @@
    "text": "જમણો હાથ હળવેથી થોડો વધુ ઊંચો કરો.",
    "url": "/audio/cues/gu-IN/lift_right_arm.mp3",
    "bytes": 15586
+  },
+  "lower_arms": {
+   "url": "/audio/cues/gu-IN/lower_arms.mp3",
+   "text": "હાથ નીચે લાવો.",
+   "bytes": 29257
+  },
+  "release_gently": {
+   "url": "/audio/cues/gu-IN/release_gently.mp3",
+   "text": "ધીમેથી આસન છોડો.",
+   "bytes": 29257
   }
  },
  "pa-IN": {
@@ -1867,6 +1957,16 @@
    "text": "ਸੱਜੀ ਬਾਂਹ ਹੌਲੀ ਜਿਹੀ ਹੋਰ ਉੱਪਰ ਚੁੱਕੋ।",
    "url": "/audio/cues/pa-IN/lift_right_arm.mp3",
    "bytes": 15899
+  },
+  "lower_arms": {
+   "url": "/audio/cues/pa-IN/lower_arms.mp3",
+   "text": "ਬਾਹਾਂ ਹੇਠਾਂ ਲਿਆਓ।",
+   "bytes": 22987
+  },
+  "release_gently": {
+   "url": "/audio/cues/pa-IN/release_gently.mp3",
+   "text": "ਹੌਲੀ ਜਿਹੇ ਆਸਣ ਛੱਡੋ।",
+   "bytes": 24241
   }
  },
  "od-IN": {
@@ -2054,6 +2154,16 @@
    "text": "ଡାହାଣ ହାତ ଧୀରେ ଆଉ ଟିକେ ଉଠାନ୍ତୁ।",
    "url": "/audio/cues/od-IN/lift_right_arm.mp3",
    "bytes": 15899
+  },
+  "lower_arms": {
+   "url": "/audio/cues/od-IN/lower_arms.mp3",
+   "text": "ହାତ ତଳକୁ ଆଣନ୍ତୁ।",
+   "bytes": 24241
+  },
+  "release_gently": {
+   "url": "/audio/cues/od-IN/release_gently.mp3",
+   "text": "ଧୀରେ ଆସନ ଛାଡ଼ନ୍ତୁ।",
+   "bytes": 26749
   }
  }
 }

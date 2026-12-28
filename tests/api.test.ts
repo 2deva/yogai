@@ -3,6 +3,8 @@ import stt from '../api/stt'
 import coach from '../api/coach'
 import tts from '../api/tts'
 import vision from '../api/vision'
+import { languages, type Language } from '../src/catalog'
+import { feedbackLines } from '../src/engine/scripts/feedback'
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
@@ -145,21 +147,13 @@ function remarkRequest(overrides: object = {}) {
 }
 const modelReply = (data: object) => ({ choices: [{ message: { content: JSON.stringify(data) } }] })
 
-it.each([
-  ['en-IN', 'Your arms look steadier now.'],
-  ['hi-IN', 'अब आपकी बाँहों की स्थिति बेहतर है।'],
-  ['te-IN', 'చేతుల స్థితి ఇప్పుడు మెరుగైంది.'],
-  ['ta-IN', 'கைகளின் நிலை இப்போது நன்றாக இருக்கிறது.'],
-  ['kn-IN', 'ಈಗ ಕೈಗಳ ಸ್ಥಿತಿ ಉತ್ತಮವಾಗಿದೆ.'],
-  ['bn-IN', 'এখন হাতের অবস্থান আরও ভালো হয়েছে।'],
-  ['mr-IN', 'आता हातांची स्थिती सुधारली आहे.'],
-  ['gu-IN', 'હવે હાથની સ્થિતિ સુધરી છે.'],
-  ['pa-IN', 'ਹੁਣ ਬਾਹਾਂ ਦੀ ਸਥਿਤੀ ਬਿਹਤਰ ਹੈ।'],
-  ['ml-IN', 'ഇപ്പോൾ കൈകളുടെ നില മെച്ചപ്പെട്ടു.'],
-  ['od-IN', 'ଏବେ ହାତର ସ୍ଥିତି ଆହୁରି ଭଲ ହୋଇଛି।'],
-])('allows one native %s remark and discards model actions and unrelated captions', async (language_code, speech_text) => {
-  const calls = mockService(modelReply({ speech_text, language_code, caption_text: 'Stop', action: 'stop' }))
+const voiceCodes = (Object.keys(languages) as Language[]).filter(code => code !== 'unknown')
+it.each(voiceCodes)('pairs approved %s encouragement with the actual recovery and discards model actions and captions', async language_code => {
+  const copy = feedbackLines(language_code)
+  const lead = copy.encouragement.effort
+  const calls = mockService(modelReply({ speech_text: lead, language_code, caption_text: 'Stop', action: 'stop' }))
   const response = await coach(remarkRequest({ language_code, text: 'Stop' }))
+  const speech_text = lead + ' ' + copy.arms
   expect(await response.json()).toEqual({ speech_text, caption_text: speech_text, language_code, action: 'none' })
   const { model, messages } = JSON.parse(String(calls[0][1].body))
   expect(model).toBe('sarvam-105b-conversations')
@@ -168,10 +162,10 @@ it.each([
 })
 
 it.each([
-  [{ moment: 'persistent_issue', cue: issue }, { topIssue: issue }, 'easier option', 'Keep breathing gently.'],
-  [{ moment: 'transition_preview', nextPose: 'Chair' }, { nextPose: 'Chair' }, 'preview nextPose', 'Stay steady here, Chair comes next.'],
-] as const)('limits model context to the sanitized session and %o', async (remark, context, instruction, replyText) => {
-  const calls = mockService(modelReply({ speech_text: replyText }))
+  [{ moment: 'persistent_issue', cue: 'Straighten your back leg' }, { topIssue: 'Straighten your back leg' }, 'still working'],
+  [{ moment: 'transition_preview', nextPose: 'Chair' }, { nextPose: 'Chair' }, 'preview the next pose'],
+] as const)('limits model context to the sanitized session and %o', async (remark, context, instruction) => {
+  const calls = mockService(modelReply({ speech_text: feedbackLines('en-IN').encouragement.support }))
   const session = { pose: 'Warrior II', ...context, guardrails: ['shoulder-gentle'] }
   const result = await coach(remarkRequest({
     session: { ...session, private: 'discard', guardrails: [...session.guardrails, 'discard'] },
@@ -187,7 +181,7 @@ it.each([
   expect(payload.remark).not.toHaveProperty('private')
 })
 
-it('rejects a transition preview that omits the upcoming pose name', async () => {
+it('rejects an unapproved preview lead-in even when it contains no pose name', async () => {
   mockService(modelReply({ speech_text: 'Feel the steady breath in this open right side.', language_code: 'en-IN', action: 'none' }))
   const result = await coach(remarkRequest({
     session: { pose: 'Warrior II', side: 'right', framing: 'full', alignmentScore: 100, nextPose: 'Tree' },
@@ -197,7 +191,7 @@ it('rejects a transition preview that omits the upcoming pose name', async () =>
 })
 
 it('grounds non-English remarks with native-script pose names and omits shoulder-gentle when inactive', async () => {
-  const calls = mockService(modelReply({ speech_text: 'शाबाश, अब आपकी बाँहें कंधे की ऊँचाई पर स्थिर हैं।', language_code: 'hi-IN', action: 'none' }))
+  const calls = mockService(modelReply({ speech_text: feedbackLines('hi-IN').encouragement.effort, language_code: 'hi-IN', action: 'none' }))
   const result = await coach(remarkRequest({
     language_code: 'hi-IN',
     session: { pose: 'Warrior II', sanskrit: 'Virabhadrasana II', side: 'right', framing: 'full', alignmentScore: 100, guardrails: [] },
@@ -217,7 +211,7 @@ it.each([
   ['en-IN', '<b>Good</b>'], ['en-IN', 'आराम से साँस लें।'], ['en-IN', 'Bahut accha hai.'],
   ['te-IN', 'Keep breathing.'], ['te-IN', 'ఇప్పుడు relax.'], ['ta-IN', 'ಈಗ ಕೈಗಳ ಸ್ಥಿತಿ ಉತ್ತಮವಾಗಿದೆ.'],
   ['mr-IN', 'अब आपकी बाँहों की स्थिति बेहतर है।'], ['hi-IN', 'आता हातांची स्थिती सुधारली आहे.'],
-  ['en-IN', 'Nice adjustment.', 'hi-IN'],
+  ['en-IN', feedbackLines('en-IN').encouragement.focus, 'hi-IN'],
 ])('rejects malformed or mismatched %s speech %j for local fallback', async (language_code, speech_text, claimed = language_code) => {
   mockService(modelReply({ speech_text, language_code: claimed, action: 'none' }))
   const result = await coach(remarkRequest({ language_code }))
@@ -231,7 +225,16 @@ it('rejects malformed or conflicting moments before contacting Sarvam', async ()
     { language_code: 'unknown' }, { remark: null }, { remark: { moment: 'constructor' } },
     { session: { framing: 'preview' } }, { session: { topIssue: issue } },
     { session: { topIssue: issue }, remark: { moment: 'persistent_issue', cue: 'Reach higher' } },
-    { session: { nextPose: 'Chair' }, remark: { moment: 'transition_preview', nextPose: 'Tree' } },
+    { session: { pose: 'Warrior II', nextPose: 'Chair' }, remark: { moment: 'transition_preview', nextPose: 'Tree' } },
+    { session: { pose: 'Warrior II' }, remark: { moment: 'transition_preview', nextPose: 'Tree' } },
+    { session: { pose: 'Warrior II' }, remark: { moment: 'persistent_issue', cue: issue } },
+    ...['Rest your hands on your hips', 'Bring your palms together at your chest'].map(cue => ({
+      session: { pose: 'Seated Side Stretch', side: 'left', guardrails: ['shoulder-gentle'], topIssue: cue },
+      remark: { moment: 'persistent_issue', cue },
+    })),
+    { session: { pose: 'Tree', side: 'left', topIssue: 'Lift your right foot' },
+      remark: { moment: 'persistent_issue', cue: 'Lift your right foot' } },
+    { session: { pose: 'Mountain', guardrails: ['balance-support'], nextPose: 'Tree' }, remark: { moment: 'transition_preview', nextPose: 'Tree' } },
   ]) expect((await coach(remarkRequest(invalid))).status).toBe(400)
   expect(calls).toHaveLength(0)
 })

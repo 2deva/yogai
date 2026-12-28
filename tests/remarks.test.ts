@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { poseName } from '../src/engine/guidedLines'
+import { cueText } from '../src/voice/cues'
 import { feedbackLines } from '../src/engine/scripts/feedback'
 import { studio } from './guideFixture'
 import { practicing } from './sessionFixture'
@@ -10,9 +11,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const preview = 'Keep that easy breath for Mountain next.'
+const copy = feedbackLines('en-IN')
 const cue = 'Reach higher'
-const scripted = feedbackLines('en-IN').upcoming('Mountain')
+const scripted = copy.upcoming('Mountain')
+const preview = copy.encouragement.focus + ' ' + scripted
 const response = (speech_text: string, action = 'none') =>
   Response.json({ speech_text, caption_text: speech_text, language_code: 'en-IN', action })
 
@@ -38,7 +40,7 @@ function live(reply: () => Promise<Response> = async () => response(preview)) {
   async function steadyHold(start = 6000, end = 10000) {
     for (let t = start; t <= end; t += 200) await frame(t)
   }
-  return { ...h, observe, frame, steadyHold, requests }
+  return Object.assign(h, { observe, frame, steadyHold, requests })
 }
 
 it('warms one live preview at low priority per entry and plays it in the existing midpoint slot', async () => {
@@ -71,8 +73,8 @@ it('warms one live preview at low priority per entry and plays it in the existin
   h.guide.close()
 })
 
-it('offers help after the same spoken correction persists and never changes the practice', async () => {
-  const text = 'If that reach feels hard, you can try an easier version.'
+it('pairs encouragement with the same persistent correction and never changes the practice', async () => {
+  const text = copy.encouragement.support + ' ' + cueText('reach_higher', 'en-IN')
   const h = live(async () => response(text))
   await h.frame(5000, cue)
   expect(h.heard).toHaveLength(1)
@@ -85,12 +87,13 @@ it('offers help after the same spoken correction persists and never changes the 
   expect(h.heard).toHaveLength(1)
   await h.frame(11000, cue)
   expect(h.heard[1]).toBe(text)
+  expect(h.spokenCue).toBe(cue)
   expect(h.state().easier).toBe(false)
   h.guide.close()
 })
 
 it('speaks a personalized improvement only after a sustained recovery and stops on a new issue', async () => {
-  const text = 'Your arms look steadier now.'
+  const text = copy.encouragement.effort + ' ' + copy.arms
   const h = live(async () => response(text))
   for (let t = 0; t <= 1600; t += 200) await h.frame(t, cue)
   expect(h.requests()).toHaveLength(0)

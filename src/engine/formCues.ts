@@ -1,3 +1,6 @@
+import type { Slug } from '../catalog'
+import type { Side } from './mirrorMath'
+
 const keys: Record<string, string> = {
   'Bend your front knee a little more': 'adjust_knee',
   'Straighten your front knee slightly': 'ease_front_knee',
@@ -46,5 +49,12 @@ export function isFormCue(value: unknown): value is string {
 export function cueKeyFor(primaryCueKey: string | null, score: number | null) {
   const key = primaryCueKey === null ? 'aligned' : isFormCue(primaryCueKey) ? keys[primaryCueKey] : ''
   if (score === null && key !== 'show_hands' && !isLimitCue(key)) return 'step_into_view'
+  return key
+}
+
+// Only the arm opposite the lean should rise in a side stretch.
+export function directionalCue(key: string | null, slug: Slug | undefined, side: Side) {
+  if (key === 'reach_higher' && (slug === 'seated-side-stretch' || slug === 'standing-side-bend'))
+    return side === 'RIGHT' ? 'lift_left_arm' : 'lift_right_arm'
   return key
 }

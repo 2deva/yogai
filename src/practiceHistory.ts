@@ -1,4 +1,4 @@
-import { flows, poses, type Language } from './catalog'
+import { flows, poses, type FlowId, type Language } from './catalog'
 import { poseName } from './engine/guidedLines'
 import { recapLanguage } from './engine/recapLanguage'
 import { observedAlignment, sessionFlow, type MovementMetrics, type PoseMetrics, type SessionState } from './engine/sessionMachine'
@@ -6,7 +6,7 @@ import { cueKeyFor, cueText } from './voice/cues'
 
 type Screen = 'home' | 'calibration' | 'session' | 'recap'
 export type RecapSummary = {
-  simulated: boolean; stats: string[][]; date: string; flow?: string
+  simulated: boolean; stats: string[][]; date: string; flow?: string; flowId?: FlowId
   poseMetrics?: PoseMetrics; language?: Language; completed?: number
 }
 type Page = { screen: Screen; exit: AbortSignal; summary?: RecapSummary }

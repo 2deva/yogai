@@ -41,8 +41,11 @@ export function blockClock(s: SessionState, key: 'paused' | 'inTurn', value: boo
 }
 
 const lastHold = (s: SessionState) => !hasNextSide(s) && s.index + 1 === s.ids.length
-function delay(phase: LifecyclePhase) {
-  return phase === 'completing' ? SILENCE_MS : phase === 'transition' ? TRANSITION_MS : 0
+function delay(s: SessionState) {
+  const { phase } = s.lifecycle
+  // Leave extra room to rest after release, outside the measured hold.
+  if (phase === 'transition') return TRANSITION_MS + s.releasePauseSeconds * 1000
+  return phase === 'completing' ? SILENCE_MS : 0
 }
 
 // The final release and the session sign-off have separate end signals.
@@ -50,7 +53,7 @@ function delay(phase: LifecyclePhase) {
 export function boundaryLine(s: SessionState, now: number): BoundaryLine | null {
   const { phase, since, playingUntil } = s.lifecycle
   if (s.inTurn || s.paused || playingUntil !== null || since === null) return null
-  const ready = since + delay(phase)
+  const ready = since + delay(s)
   // A slow decode can resolve between the deadline and the next clock pulse.
   if (now < ready || now >= ready + LOAD_LIMIT_MS) return null
   if (phase === 'intro') return 'intro'
@@ -85,10 +88,10 @@ export function pulse(s: SessionState, now: number): SessionState {
   if (since === null) return enter(s, phase, now)
   if (phase === 'settling') return now < since + SETTLE_MS ? s : enter(s, 'intro', now)
   if (phase === 'transition' && !lastHold(s)) {
-    if (now < since + TRANSITION_MS) return s
+    if (now < since + delay(s)) return s
     return enter(hasNextSide(s) ? flip(s) : advance(s, true), 'intro', now)
   }
-  const deadline = playingUntil ?? (since + delay(phase) + LOAD_LIMIT_MS)
+  const deadline = playingUntil ?? (since + delay(s) + LOAD_LIMIT_MS)
   return now >= deadline ? lineEnded(s, now) : s
 }
 
@@ -116,7 +119,7 @@ export function fitsHold(s: SessionState, durationSec = 3.5) {
 // A warning may use the last seconds of a hold if the entire decoded
 // instruction still fits. Keep the usual quiet margin for routine cues.
 export function fitsWarning(s: SessionState, durationSec = 1) {
-  return canPractice(s) && remainingMs(s) >= durationSec * 1000
+  return canPractice(s) && Number.isFinite(durationSec) && durationSec > 0 && remainingMs(s) >= durationSec * 1000
 }
 
 export function activeLine(s: SessionState, beat: Beat, sinceLastCue: number) {

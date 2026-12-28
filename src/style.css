@@ -190,6 +190,11 @@ h2 {
 .flows {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+@media (min-width: 1120px) {
+  .flows {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .flow,
 .poses button {
   position: relative;
@@ -202,6 +207,9 @@ h2 {
   border: 1px solid #5534100e;
 }
 .flow {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
   padding: 23px 25px 21px;
   background: linear-gradient(112deg, var(--wash), var(--deep));
   isolation: isolate;
@@ -274,6 +282,14 @@ h2 {
   font-size: clamp(22px, 2vw, 29px);
   margin: 13px 0 11px;
   letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.flow h3:not(:lang(en)) {
+  line-height: 1.4;
+  letter-spacing: normal;
+}
+.flow .meta {
+  margin-top: auto;
 }
 .meta {
   gap: 7px;
@@ -297,6 +313,8 @@ h2 {
 }
 .strip :is(img, .comfort-pose),
 .strip b {
+  flex: none;
+  object-fit: contain;
   width: 42px;
   height: 42px;
   border: 2px solid var(--wash);
@@ -526,6 +544,7 @@ h2 small {
   margin-left: auto;
 }
 .next-flow {
+  overflow-wrap: anywhere;
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
@@ -712,6 +731,10 @@ h2 small {
     margin: 0 0 8px;
     max-width: calc(100% - 34px);
     font-size: 24px;
+  }
+  .flow.featured h3 {
+    /* On these cards the icon sits beside the description, above the title. */
+    max-width: 100%;
   }
   .meta {
     font-size: 12px;
@@ -1356,6 +1379,9 @@ header:has(+ main .studio) nav {
   font-size: 12px;
   margin-bottom: 2px;
 }
+.stage > .comfort-modification {
+  display: none;
+}
 
 /* Keep room for two lines of coaching without moving the camera between cues. */
 .caption {
@@ -1675,6 +1701,29 @@ header:has(+ main .studio) nav {
   .stage:not(.preview) .guide-slot:not(.expanded) .comfort-modification {
     display: none;
   }
+  .stage:has(> .comfort-modification) {
+    grid-template-areas:
+      'guide heading'
+      'guide metrics'
+      'modification modification'
+      'camera camera';
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+  }
+  .stage > .comfort-modification {
+    display: block;
+    grid-area: modification;
+    width: 100%;
+    padding: 4px 8px;
+    border-radius: 10px;
+    font-size: clamp(13px, 3.5vw, 16px);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .stage > .comfort-modification strong {
+    display: inline;
+    margin-right: .5em;
+    font-size: inherit;
+  }
   .placeholder {
     width: min(100%, 620px);
     height: auto;
@@ -1763,6 +1812,14 @@ header:has(+ main .studio) nav {
   }
   .controls .pill {
     min-height: 40px;
+  }
+}
+
+/* On short phones the comfort badge repeats the modification row below it.
+   Drop the duplicate so the camera keeps more of the screen. */
+@media (max-width: 560px) and (max-height: 740px) and (orientation: portrait) {
+  .studio:has(.stage > .comfort-modification) > .swap-note:not(:has(> :nth-child(2))) {
+    display: none;
   }
 }
 

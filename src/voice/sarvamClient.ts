@@ -113,7 +113,7 @@ export async function coachRemark(
     {}, deadline, true,
   )
   if (reply.offline || reply.language_code !== language_code || reply.action !== 'none') return
-  return remarkSpeech(reply.speech_text, language_code)
+  return remarkSpeech(reply.speech_text, language_code, { remark, session })
 }
 
 export type SpeechMode = 'live' | 'guided' | 'cue'
@@ -122,7 +122,10 @@ export const tts = (
 ) =>
   post<{ audios: string[]; audio?: Response }>(
     'tts',
-    { text, language_code, model: 'bulbul:v4-pro', mode, ...(restOnly && { transport: 'rest' }) },
+    {
+      text, language_code, mode, ...(restOnly && { transport: 'rest' }),
+      model: language_code === 'ml-IN' || language_code === 'od-IN' ? 'bulbul:v4-flash' : 'bulbul:v4-pro',
+    },
     { audios: [] as string[] },
     signal, background, audio => ({ audio, audios: [] }),
   )

@@ -33,7 +33,7 @@ export const poses = [
     setup: 'Step your feet wide and reach both arms out like a star.',
     breath: 'Breathe steadily and spread wide through your arms and legs.',
     release: 'Exhale, bring your feet together and relax your arms.',
-    modification: 'Take a narrower stance and rest your hands on your hips.',
+    modification: 'Stand with your feet comfortably apart and rest your hands on your hips.',
   },
   {
     slug: 'warrior-ii',
@@ -151,24 +151,77 @@ export type Slug = (typeof poses)[number]['slug']
 export const isStandingPlaceholder = (slug: Slug) =>
   poseManifest.poses.some(p => p.slug === slug && 'placeholderSource' in p)
 
-export const flows = [
+export type FlowId = 'desk' | 'surya' | 'morning' | 'balance-strength' | 'strength-mobility' |
+  'full' | 'desk-reset' | 'evening-unwind' | 'balance-basics'
+export type PracticeRequest = FlowId | readonly number[]
+type Flow = {
+  id: FlowId
+  name: string
+  ids: number[]
+  motif: 'leaf' | 'sun' | 'lotus'
+  badge?: string
+  goal?: string
+  // Per side, in sequence order. A repeated pose can have a different hold.
+  holdSeconds?: number[]
+  releasePauseSeconds?: number
+  guidanceSeconds?: number
+}
+
+export const flows: Flow[] = [
   {
+    id: 'desk',
     name: 'Desk & Seated Calm',
     ids: [10, 11, 12],
     motif: 'leaf',
+    guidanceSeconds: 5,
     badge: 'Try right at your laptop - no standing needed',
   },
   {
+    id: 'surya',
     name: 'Beginner Standing Surya',
     ids: [0, 1, 5, 8, 0],
     motif: 'sun',
+    guidanceSeconds: 5,
     badge: 'A gentle start to standing yoga',
   },
-  { name: 'Morning Energizer', ids: [0, 1, 5, 2, 3], motif: 'sun' },
-  { name: 'Balance & Strength', ids: [6, 3, 4, 8, 9], motif: 'leaf' },
-  { name: 'Strength & Mobility', ids: [8, 4, 9, 3], motif: 'lotus' },
-  { name: 'Full 10-Asana Flow', ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], motif: 'lotus' },
-] satisfies { name: string; ids: number[]; motif: 'leaf' | 'sun' | 'lotus'; badge?: string }[]
+  { id: 'morning', name: 'Morning Energizer', ids: [0, 1, 5, 2, 3], motif: 'sun' },
+  { id: 'balance-strength', name: 'Balance & Strength', ids: [6, 3, 4, 8, 9], motif: 'leaf' },
+  { id: 'strength-mobility', name: 'Strength & Mobility', ids: [8, 4, 9, 3], motif: 'lotus' },
+  { id: 'full', name: 'Full 10-Asana Flow', ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], motif: 'lotus' },
+  {
+    id: 'desk-reset',
+    name: 'One-Minute Desk Reset',
+    goal: 'Take a seated break to breathe and open your chest.',
+    ids: [10, 12],
+    holdSeconds: [25, 25],
+    guidanceSeconds: 5,
+    motif: 'leaf',
+  },
+  {
+    id: 'evening-unwind',
+    name: 'Gentle Evening Unwind',
+    goal: 'Wind down with slow breaths and gentle seated stretches.',
+    ids: [10, 12, 11, 10],
+    holdSeconds: [35, 25, 25, 40],
+    releasePauseSeconds: 3,
+    guidanceSeconds: 5,
+    motif: 'lotus',
+  },
+  {
+    id: 'balance-basics',
+    name: 'Standing Balance Basics',
+    goal: 'Build steadiness with simple standing poses.',
+    ids: [0, 2, 6],
+    holdSeconds: [25, 20, 15],
+    guidanceSeconds: 5,
+    motif: 'sun',
+  },
+]
+
+export const flowById = (id: FlowId) => flows.find(flow => flow.id === id)!
+// Older recaps and the conversational coach use canonical English names.
+export const findFlow = (key?: string) => flows.find(flow => flow.id === key || flow.name === key)
+
 export const languages = {
   unknown: 'Auto-detect',
   'en-IN': 'English (India)',

@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { flows, languages, poses, type Language } from '../src/catalog'
-import { InstructorVideo } from '../src/InstructorVideo'
+import { InstructorVideo, PracticeModification } from '../src/InstructorVideo'
 import { recommendedFlow, swapLabel } from '../src/engine/comfort'
 import { instructorModification, type InstructorState } from '../src/engine/instructorPlayer'
 import { guidedLines } from '../src/engine/guidedLines'
@@ -11,6 +11,29 @@ import { flip, hasNextSide, initial, updatePlan } from '../src/engine/sessionMac
 import { fixture, gentleLean, handsOnHips, observedSeatedPose } from './poseFixtures'
 
 const both = ['shoulder-gentle', 'balance-support']
+
+it.each((Object.keys(languages) as Language[]).filter(code => code !== 'unknown'))(
+  'gives portrait practice a persistent %s explanation separate from the instructor', language => {
+    const render = (id: number, tags: string[], easier = false) => renderToStaticMarkup(
+      createElement(PracticeModification, {
+        pose: poses[id], side: 'LEFT', comfort: initial([id], false, tags).comfort, language, easier,
+      }),
+    )
+    const shoulder = render(11, ['shoulder-gentle'])
+    const back = render(11, ['back-gentle'])
+    const easier = render(2, [], true)
+    for (const html of [shoulder, back, easier]) {
+      expect(html).toContain('class="comfort-modification" role="status" lang="' + language + '"')
+      expect(html).not.toMatch(/<(video|svg|img)/)
+      if (language !== 'en-IN') expect(html.replace(/<[^>]+>/g, '')).not.toMatch(/[a-z]/i)
+    }
+    expect(shoulder).toContain(guidedLines('seated-side-stretch', language, ['shoulder-gentle'], 'LEFT').setup)
+    expect(easier).toContain(guidedLines('five-pointed-star', language, [], 'LEFT', true).modification)
+    expect(back).not.toBe(shoulder)
+    expect(render(11, [])).toBe('')
+    expect(render(10, ['shoulder-gentle'])).toBe('')
+  },
+)
 
 it('applies both substitutions to every guided flow and single pose, and undoes them on clear', () => {
   for (const requested of [...flows.map(flow => flow.ids), ...poses.map((_, i) => [i])]) {

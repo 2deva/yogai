@@ -2,8 +2,10 @@ import { afterEach, expect, it, vi } from 'vitest'
 import manifest from '../public/audio/cues/manifest.json'
 import { poses, type Language } from '../src/catalog'
 import { beat, freshDrift, guidedLines, trackDrift } from '../src/engine/coaching'
-import { evaluatePose } from '../src/engine/poseEvaluator'
+import { evaluatePose, evaluatePoseFrame } from '../src/engine/poseEvaluator'
+import { guideTargets } from '../src/engine/angleGuide'
 import { coachLanguage } from '../src/engine/coachLanguage'
+import { flowCopy } from '../src/engine/scripts/flows'
 import { feedbackLines } from '../src/engine/scripts/feedback'
 import { poseName } from '../src/engine/guidedLines'
 import {
@@ -18,7 +20,7 @@ import { Reinforcement } from '../src/engine/reinforcement'
 import { guideCaption, voicePresentation } from '../src/voice/sessionGuide'
 import { studio } from './guideFixture'
 import { practicing } from './sessionFixture'
-import { fixture } from './poseFixtures'
+import { fixture, handsOnHips } from './poseFixtures'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -410,27 +412,29 @@ it('aborts a pending bend as soon as knee priority reverses, before the next clo
   expect(h.heard).toEqual([mediaLabel(manifest['en-IN'].ease_right_knee)])
 })
 
-it('drops a four-second safety warning with only 3.9 seconds left', async () => {
+it.each([3900, 1700])('budgets the entire short safety instruction with %i ms left', async remaining => {
   const s = practicing([6])
   s.last = 0
-  s.practice.RIGHT = 16100
+  s.practice.RIGHT = 20000 - remaining
   const h = studio(s)
   h.options.issue = 'Straighten your left knee slightly'
   await h.step()
-  expect(h.fetcher).toHaveBeenCalledOnce()
-  expect(h.heard).toEqual([])
-  expect(remainingMs(h.state())).toBe(3900)
+  expect(h.heard).toEqual(remaining >= 1800 ? [mediaLabel(manifest['en-IN'].release_gently)] : [])
+  expect(h.player.playing).toBe(remaining >= 1800)
+  expect(h.player.automaticPending).toBe(remaining >= 1800)
+  expect(guideCaption(h.state(), h.view()).text).toBe(manifest['en-IN'].ease_left_knee.text)
+  expect(remainingMs(h.state())).toBe(remaining)
   h.guide.close()
 })
 
 it('preloads only upcoming guidance, decodes once and stays silent until the intro', async () => {
-  const h = studio(initial([10, 12], true), 'kn-IN')
+  const h = studio(initial('desk-reset', true), 'kn-IN')
   const decode = vi.spyOn(h.context, 'decodeAudioData')
   await h.step()
   await h.step(100)
   await h.step(100)
   const lines = [
-    guidedLines('seated-namaste', 'kn-IN').setup,
+    flowCopy('desk-reset', 'kn-IN').announcement + ' ' + guidedLines('seated-namaste', 'kn-IN').setup,
     guidedLines('seated-namaste', 'kn-IN').release,
     guidedLines('seated-cactus', 'kn-IN').transition,
   ]
@@ -445,7 +449,7 @@ it('preloads only upcoming guidance, decodes once and stays silent until the int
   expect(h.player.automaticPending).toBe(false)
   expect(h.heard).toEqual([])
   await h.step(1800)
-  expect(h.heard).toEqual([guidedLines('seated-namaste', 'kn-IN').setup])
+  expect(h.heard).toEqual([lines[0]])
   h.guide.close()
 })
 
@@ -965,6 +969,102 @@ it('remembers the failing cue when the same visible check recovers', async () =>
 const shoulderLimit = 'Keep your arms at or below shoulder height'
 const languages = Object.keys(manifest) as (keyof typeof manifest)[]
 const sides = ['RIGHT', 'LEFT'] as const
+const comfortableStance: Record<keyof typeof manifest, string> = {
+  'en-IN': 'comfortably apart', 'hi-IN': 'आरामदायक दूरी', 'te-IN': 'సౌకర్యంగా',
+  'ta-IN': 'வசதியான இடைவெளியில்', 'kn-IN': 'ಆರಾಮದಾಯಕ ಅಂತರ', 'ml-IN': 'സുഖകരമായ അകലത്തിൽ',
+  'bn-IN': 'আরামদায়ক দূরত্ব', 'gu-IN': 'અનુકૂળ અંતર', 'mr-IN': 'सोयीचं अंतर',
+  'pa-IN': 'ਆਰਾਮਦਾਇਕ ਫ਼ਾਸਲਾ', 'od-IN': 'ସୁବିଧା ଅନୁସାରେ',
+}
+
+it.each(languages)('follows the easier Star instruction with matching %s width guidance and ankle rings', async language => {
+  const state = practicing([2])
+  state.practice.RIGHT = 5500
+  state.last = 0
+  const h = studio(state, language)
+  h.command('easier')
+  const pose = fixture('mountain')
+  handsOnHips(pose)
+  const frame = evaluatePoseFrame('five-pointed-star', pose, 'RIGHT', undefined, [], 'full', { easier: h.state().easier })
+  const { primaryCueKey: cue, score, jointFeedback } = frame.result
+  expect(score).toBe(86)
+  expect(cue).toBe('Step your feet wider')
+  h.options.issue = cue
+  h.options.rules = jointFeedback
+  h.options.steady = false
+  const modification = guidedLines('five-pointed-star', language, [], 'RIGHT', true).modification
+  expect(modification).toContain(comfortableStance[language])
+  expect(guideCaption(h.state(), h.view()).text).toBe(modification)
+  await h.step()
+  expect(h.heard).toEqual([modification])
+  for (let ms = 0; ms <= 8000; ms += 100) {
+    if (ms) vi.advanceTimersByTime(100)
+    h.store.setState(s => tick(s, performance.now(), score, false, cue))
+    h.options.steady = !!h.state().formDrift.steady
+    if (ms === 2000) h.end()
+    await h.step()
+  }
+  // Past the ordinary alignment window, the requested variation is
+  // still active but can no longer mask the measured stance correction.
+  expect(h.state().practice.RIGHT).toBe(13500)
+  expect(h.heard).toEqual([modification, mediaLabel(manifest[language].widen_stance)])
+  expect(h.spokenCue).toBe(cue)
+  expect(guideCaption(h.state(), h.view()).text).toBe(manifest[language].widen_stance.text)
+  const points = pose.map(p => ({ x: p.x * 720, y: p.y * 720 }))
+  const targets = guideTargets(frame, points, 720, 720, h.spokenCue)
+  expect(targets).toMatchObject([{ kind: 'ring', ids: [27] }, { kind: 'ring', ids: [28] }])
+  expect(targets[0].to.x).toBeGreaterThan(points[27].x)
+  expect(targets[1].to.x).toBeLessThan(points[28].x)
+  h.guide.close()
+})
+
+it('can repeat a still-needed width correction once for the new variation', async () => {
+  const s = practicing([2])
+  s.last = 0
+  s.practice.RIGHT = 5000
+  const h = studio(s)
+  h.options.issue = 'Step your feet wider'
+  await h.step()
+  const width = mediaLabel(manifest['en-IN'].widen_stance)
+  expect(h.heard).toEqual([width])
+  h.end()
+  h.command('easier')
+  h.options.steady = false
+  await h.step(700)
+  expect(h.heard[1]).toBe(poses[2].modification)
+  h.end()
+  h.options.steady = true
+  h.store.setState({ practice: { RIGHT: 13700, LEFT: 0 }, last: 8700 })
+  await h.step(8000)
+  expect(h.heard).toEqual([width, poses[2].modification, width])
+  h.end()
+  await h.step(6500)
+  expect(h.heard).toHaveLength(3)
+  h.guide.close()
+})
+
+it.each(languages)('prepares the short %s release in advance for an overlong knee warning', async language => {
+  const s = practicing([8])
+  s.last = 0
+  s.practice.RIGHT = 10000
+  const h = studio(s, language)
+  h.options.issue = 'Straighten your right knee slightly'
+  h.options.steady = false
+  await h.step()
+  expect(h.player.automaticPending).toBe(false)
+  const requests = h.fetcher.mock.calls.length
+  h.store.setState({ practice: { RIGHT: 11800, LEFT: 0 }, last: 1800 })
+  h.options.steady = true
+  await h.step(1800)
+  expect(remainingMs(h.state())).toBe(3200)
+  expect(h.heard).toEqual([mediaLabel(manifest[language].release_gently)])
+  expect(h.fetcher).toHaveBeenCalledTimes(requests)
+  expect(h.spokenCue).toBe(h.options.issue)
+  h.end()
+  await h.step(700)
+  expect(h.heard).toHaveLength(1)
+  h.guide.close()
+})
+
 const dialogue = {
   state: 'Listening', listening: true, transcript: 'A question', guidanceText: 'Breathe',
   reply: { speech_text: 'Finished answer', caption_text: '' },
@@ -1018,9 +1118,9 @@ it.each(languages.flatMap(language => sides.map(side => [language, side] as cons
   },
 )
 
-it.each(languages.flatMap(language => sides.map(side => [language, side] as const)))(
-  'replaces a retained answer immediately and speaks a sustained limit in %s on the %s',
-  async (language, side) => {
+it.each(languages.flatMap(language => sides.flatMap(side => [0, 300].map(delay => [language, side, delay] as const))))(
+  'replaces a retained answer and speaks a sustained limit in %s on the %s after %i ms scheduler delay',
+  async (language, side, delay) => {
     const s = practicing([11], false, ['shoulder-gentle'])
     s.side = side
     s.last = s.practice[side] = 12000
@@ -1048,8 +1148,24 @@ it.each(languages.flatMap(language => sides.map(side => [language, side] as cons
     h.options.steady = true
     frame(1)
     expect(remainingMs(h.state())).toBe(5500)
+    if (delay) frame(delay)
+    expect(remainingMs(h.state())).toBe(5500 - delay)
+    const requests = h.fetcher.mock.calls.length
+    const decode = vi.spyOn(h.context, 'decodeAudioData')
     await h.step()
-    expect(h.heard).toEqual(['Reply', mediaLabel(manifest[language].limit_shoulders)])
+    // Stress every language with the longest ordinary clip (5.3 seconds).
+    // Both recordings must already be decoded at the scheduling edge.
+    const key = delay ? 'lower_arms' : 'limit_shoulders'
+    expect(h.heard).toEqual(['Reply', mediaLabel(manifest[language][key])])
+    expect(h.fetcher).toHaveBeenCalledTimes(requests)
+    expect(decode).not.toHaveBeenCalled()
+    expect(h.spokenCue).toBe(shoulderLimit)
+    h.options.issue = null
+    frame(100)
+    h.options.issue = shoulderLimit
+    frame(100)
+    expect(h.player.playing).toBe(true)
+    expect(caption().line).toBe(manifest[language].limit_shoulders.text)
     h.end()
     await h.step(700)
     expect(h.heard).toHaveLength(2)

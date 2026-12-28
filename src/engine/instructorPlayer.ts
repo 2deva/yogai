@@ -31,7 +31,9 @@ export function instructorVariation(slug: Slug, comfort: ComfortMode, easier = f
   if (slug === 'tree') return 'hips'
 }
 
-export function instructorModification({ pose, side, comfort = comfortMode([]), language = 'unknown', easier }: InstructorState) {
+export type ModificationProps = Pick<InstructorState, 'pose' | 'side' | 'comfort' | 'language' | 'easier'>
+
+export function instructorModification({ pose, side, comfort = comfortMode([]), language = 'unknown', easier }: ModificationProps) {
   if (!instructorVariation(pose.slug, comfort, easier)) return
   const lines = guidedLines(pose.slug, language, comfort, side, easier)
   return easier ? lines.modification : lines.setup

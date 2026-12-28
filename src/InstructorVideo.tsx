@@ -1,7 +1,37 @@
 import { useLayoutEffect, useRef } from 'react'
 import { PosePoster } from './ComfortPose'
 import { comfortMode, modifiesArms } from './engine/comfort'
-import { clipUrl, instructorModification, InstructorPlayer, mirror, type InstructorState } from './engine/instructorPlayer'
+import { clipUrl, instructorModification, InstructorPlayer, mirror, type InstructorState, type ModificationProps } from './engine/instructorPlayer'
+import type { Language } from './catalog'
+
+const reasons: Record<Exclude<Language, 'unknown'>, [shoulders: string, easier: string, back: string]> = {
+  'en-IN': ['For shoulder comfort', 'Easier variation', 'For back comfort, keep the side stretch small.'],
+  'hi-IN': ['कंधों के आराम के लिए', 'आसान तरीका', 'पीठ के आराम के लिए बगल में थोड़ा ही झुकिए।'],
+  'te-IN': ['భుజాల సౌకర్యం కోసం', 'సులభమైన పద్ధతి', 'వీపుకు ఇబ్బంది లేకుండా పక్కకు కొద్దిగానే వంగండి.'],
+  'ta-IN': ['தோள்களின் வசதிக்காக', 'எளிய முறை', 'முதுகுக்கு இதமாகப் பக்கவாட்டில் சற்றே சாயுங்கள்.'],
+  'kn-IN': ['ಭುಜಗಳ ಆರಾಮಕ್ಕಾಗಿ', 'ಸುಲಭ ವಿಧಾನ', 'ಬೆನ್ನಿನ ಆರಾಮಕ್ಕಾಗಿ ಬದಿಗೆ ಸ್ವಲ್ಪವೇ ಬಾಗಿ.'],
+  'ml-IN': ['തോളുകളുടെ ആശ്വാസത്തിന്', 'എളുപ്പമുള്ള രീതി', 'പുറത്തിന് ആയാസമാകാതെ വശത്തേക്ക് അല്പം മാത്രം ചരിയൂ.'],
+  'bn-IN': ['কাঁধের আরামের জন্য', 'সহজ পদ্ধতি', 'পিঠের আরামের জন্য পাশে অল্প ঝুঁকুন।'],
+  'gu-IN': ['ખભાના આરામ માટે', 'સરળ રીત', 'પીઠના આરામ માટે બાજુ તરફ થોડું જ નમો.'],
+  'mr-IN': ['खांद्यांच्या आरामासाठी', 'सोपा पर्याय', 'पाठीच्या आरामासाठी बाजूला थोडेच वाका.'],
+  'pa-IN': ['ਮੋਢਿਆਂ ਦੇ ਆਰਾਮ ਲਈ', 'ਸੌਖਾ ਤਰੀਕਾ', 'ਪਿੱਠ ਦੇ ਆਰਾਮ ਲਈ ਪਾਸੇ ਵੱਲ ਥੋੜ੍ਹਾ ਜਿਹਾ ਹੀ ਝੁਕੋ।'],
+  'od-IN': ['କାନ୍ଧର ଆରାମ ପାଇଁ', 'ସହଜ ଉପାୟ', 'ପିଠିର ଆରାମ ପାଇଁ ପାର୍ଶ୍ୱକୁ ଅଳ୍ପ ନଅଁନ୍ତୁ।'],
+}
+
+// The collapsed phone instructor is too small to contain readable text.
+// Give its instruction a separate row that persists during other feedback.
+export function PracticeModification(props: ModificationProps) {
+  const language = !props.language || props.language === 'unknown' ? 'en-IN' : props.language
+  const [shoulders, easier, back] = reasons[language]
+  const instruction = instructorModification(props)
+  if (!instruction && !(props.comfort?.back && props.pose.slug === 'seated-side-stretch')) return null
+  return (
+    <div className="comfort-modification" role="status" lang={language}>
+      {instruction && <strong>{props.easier ? easier : shoulders}{' '}</strong>}
+      {instruction ?? back}
+    </div>
+  )
+}
 
 // One outstanding callback, even when a seek completes in the middle of a
 // React update. A timeupdate listener also covers browsers without rAF.

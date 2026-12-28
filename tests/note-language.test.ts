@@ -33,12 +33,14 @@ it.each(sources)('accepts %s and localizes each fallback when the medical flag i
   expect(documentLanguage(code)).toBe(code)
   expect(looksMedical(note)).toBe(true)
   const restrictions = extractComfortResult(note, { guardrails: ['knee-gentle'], language_code: code })
-  const none = extractComfortResult(note, { outcome: 'none', guardrails: [] }, code)
+  const none = extractComfortResult(denials[code as DocumentLanguage], { outcome: 'none', guardrails: [] }, code)
+  const omitted = extractComfortResult(note, { outcome: 'none', guardrails: [] }, code)
   const unrelated = extractComfortResult(note, { is_medical_note: false, guardrails: [] }, code)
   const uncertain = extractComfortResult(note, { outcome: 'uncertain' }, code)
   expect(restrictions.guardrails).toEqual(['knee-gentle'])
   expect([restrictions.outcome, none.outcome, unrelated.outcome, uncertain.outcome])
     .toEqual(['restrictions', 'none', 'unrelated', 'uncertain'])
+  expect(omitted).toEqual(uncertain)
   for (const result of [restrictions, none, unrelated, uncertain]) {
     expect(result.summary).toMatch(script)
     if (code !== 'en-IN') expect(result.summary).not.toMatch(/[a-z]/i)
@@ -121,10 +123,20 @@ it.each([
   'No balance support needed.', 'The patient does not require knee protection.',
   'No need to avoid deep squats.', 'Shoulder precautions are not required.',
   'No overhead restrictions.', 'No lifting restrictions.', 'No deep bending restrictions.',
+  'No lifting restrictions until the next visit.', 'No backache.',
   'No overhead shoulder pain.', 'No pain on overhead reach.',
   'बिना घुटने के दर्द के', 'முழங்கால் வலி இல்லாமல்', 'ઘૂંટણના દુખાવા વગર',
   'No knee pain.', 'Without knee pain.', 'Patient does not have knee pain.', 'Knee injury resolved.',
   'Shoulder pain ruled out.', 'Knee and shoulder pain ruled out.', 'घुटने और कंधे में दर्द नहीं है।',
+  'No pain in the knees and shoulders.', 'No pain in knees or shoulders.',
+  'No pain in knees, shoulders, or back.', 'No pain in knees, shoulders and neck.',
+  'No knee pain when squatting.', 'No shoulder pain before sleep.',
+  'No pain or injuries in knees and shoulders.', 'No knee pain or shoulder pain.',
+  'No pain in knees or shoulders when exercising.', 'No pain in knees and shoulders on overhead reach.',
+  'घुटना मोड़ने पर दर्द नहीं।',
+  'Knee, shoulder and back pain ruled out.', 'No previous knee or shoulder injury.',
+  'घुटने, कंधे या पीठ में दर्द नहीं है।', 'হাঁটু, কাঁধ বা পিঠে ব্যথা নেই।',
+  'Ghutne aur kandhe mein dard nahi hai.', 'گھٹنوں، کندھوں یا کمر میں درد نہیں ہے۔',
   'Patient denies dizziness.', 'No shoulder precautions needed.', 'Balance support is not required.', 'Cleared for yoga.', 'No exercise restrictions.', 'No balance problems.',
   'Ghutne mein dard nahi hai', 'Mokali noppi ledu', 'Muzhangal vali illai',
   'முழங்கால் வலி இல்லை', 'घुटने में दर्द नही है', 'മുട്ടുവേദന ഇല്ല', 'ಮೊಣಕಾಲು ನೋವು ಇಲ್ಲ',
@@ -145,6 +157,32 @@ it('does not infer a need for protection from permission to move', () => {
 
 it.each([
   ['Do not raise arms above shoulders.', 'shoulder-gentle'],
+  ['No overhead movement until a shoulder tear is ruled out.', 'shoulder-gentle'],
+  ['Avoid overhead lifting until shoulder injury is ruled out.', 'shoulder-gentle'],
+  ['No overhead lifting pending clearance.', 'shoulder-gentle'],
+  ['No overhead lifting until restrictions are lifted.', 'shoulder-gentle'],
+  ['No overhead movement while a shoulder tear is being ruled out.', 'shoulder-gentle'],
+  ['Until cleared, do not lift arms overhead.', 'shoulder-gentle'],
+  ['Avoid deep squats until pain-free.', 'knee-gentle'],
+  ['दर्द मुक्त होने तक गहरे स्क्वैट्स न करें।', 'knee-gentle'],
+  ['ठीक होने तक स्क्वाट न करें।', 'knee-gentle'],
+  ['Theek hone tak squat na karein.', 'knee-gentle'],
+  ['Do not perform deep squats.', 'knee-gentle'],
+  ['Deep squats prohibited.', 'knee-gentle'],
+  ['Overhead movements prohibited.', 'shoulder-gentle'],
+  ['Avoid kneeling till healed.', 'knee-gentle'],
+  ['Avoid twists until cleared for regular practice.', 'back-gentle'],
+  ['Use support until dizziness is ruled out.', 'balance-support'],
+  ['No previous knee injury. Current knee pain.', 'knee-gentle'],
+  ['Shoulder pain at rest ruled out, shoulder pain with elevation.', 'shoulder-gentle'],
+  ['No prior knee pain. Current knee pain.', 'knee-gentle'],
+  ['घुटने में चोट नहीं है। घुटने में दर्द है।', 'knee-gentle'],
+  ['घुटने में दर्द है। पहले घुटने में कोई चोट नहीं थी।', 'knee-gentle'],
+  ['Ghutne mein chot nahi hai. Ghutne mein dard hai.', 'knee-gentle'],
+  ['কাঁধে আঘাত নেই। কাঁধে ব্যথা আছে।', 'shoulder-gentle'],
+  ['முழங்காலில் காயம் இல்லை. முழங்காலில் வலி உள்ளது.', 'knee-gentle'],
+  ['మోకాలికి గాయం లేదు. మోకాలి నొప్పి ఉంది.', 'knee-gentle'],
+  ['گھٹنے میں چوٹ نہیں ہے۔ گھٹنے میں درد ہے۔', 'knee-gentle'],
   ['Do not stand without support.', 'balance-support'],
   ['बिना सहारे खड़े न हों।', 'balance-support'],
   ['Deep squats are not recommended because of knee pain.', 'knee-gentle'],
@@ -159,10 +197,45 @@ it.each([
   ['முழங்காலை அதிகம் வளைக்க வேண்டாம்.', 'knee-gentle'],
   ['మోకాలు ఎక్కువగా వంచవద్దు.', 'knee-gentle'],
   ['ہاتھ کندھے سے اوپر نہ اٹھائیں۔', 'shoulder-gentle'],
-])('preserves a movement prohibition in "%s"', (note, id) => {
+])('preserves a movement limit or current finding in "%s"', (note, id) => {
   expect(extractComfortResult(note, {
     is_medical_note: true, outcome: 'restrictions', guardrails: [id], summary: note,
   })).toMatchObject({ outcome: 'restrictions', guardrails: [id], summary: note })
+  expect(extractComfortResult(note, {
+    is_medical_note: true, outcome: 'none', guardrails: [],
+  })).toMatchObject({ outcome: 'uncertain', guardrails: [], tags: [] })
+})
+
+it.each([
+  'No prior injury. Current knee pain.',
+  'घुटने में दर्द नहीं है और कंधे में दर्द है।',
+  'No pain in knees or shoulders. Avoid deep twists.',
+  'Shoulder injury has not yet been ruled out.',
+  'Shoulder injury cannot be ruled out.',
+  'Shoulder injury could not be ruled out.',
+  'Shoulder injury has not been ruled out.',
+  'कंधे की चोट अभी खारिज नहीं हुई है।',
+  'Shoulder injury to be ruled out.',
+  'Knee clearance pending.',
+  'Knee pain. No knee pain.',
+])('does not confirm a proposed empty result against "%s"', note => {
+  expect(extractComfortResult(note, {
+    is_medical_note: true, outcome: 'none', guardrails: [], summary: 'Cleared for yoga.',
+  })).toMatchObject({ outcome: 'uncertain', guardrails: [], tags: [] })
+})
+
+it.each([
+  'Customer support.', 'Invoice payment pending.', 'Red paint.', 'Subscription renewal issue.',
+])('does not infer a medical finding from unrelated words in "%s"', note => {
+  expect(extractComfortResult(note, { guardrails: ['shoulder-gentle'] }))
+    .toMatchObject({ outcome: 'unrelated', guardrails: [] })
+})
+
+it('does not decide a direct contradiction by clause order', () => {
+  for (const note of ['Knee pain. No knee pain.', 'No knee pain. Knee pain.']) {
+    expect(extractComfortResult(note, { guardrails: ['knee-gentle'] }))
+      .toMatchObject({ outcome: 'uncertain', guardrails: [] })
+  }
 })
 
 it.each([

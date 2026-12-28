@@ -2,27 +2,33 @@
 
 **Live demo:** https://yogai-omega.vercel.app
 
-YOGAI demonstrates each asana, checks your posture through your webcam, and guides you aloud in 11 languages. You can ask questions mid-pose without touching the screen.
+YOGAI demonstrates each asana, checks your posture through your webcam, and guides you aloud in 11 languages. You can ask questions mid-pose in English, Hindi, Telugu, Tamil, Kannada, Malayalam, Bengali, Gujarati, Marathi, Punjabi or Odia.
 
 ## 3-Minute Judge Demo
 
-Use a laptop with camera, microphone and the Sarvam endpoints enabled. Leave the voice language on **Auto-detect**.
+Open the live demo on a laptop and stay seated for the whole session. Times are approximate. Follow the on-screen cues and ask each question when the mic shows **Listening…**. The coach detects your language automatically.
 
-1. **Scan a comfort note.** On Home, select **Try a sample** to scan the built-in Hindi physio note. Look for **Raised Arms → Five-Pointed Star** and the shoulder comfort badge. **Scan note** accepts uploads in 22 Indian languages and English.
-2. **Ask why.** Open **Beginner Standing Surya**, allow camera and microphone access, then wait for **Listening…** after the first setup cue. Ask **“आसन क्यों बदला?”** The coach explains in Hindi why the new pose keeps your hands at or below shoulder height. Select **Next pose** to see the adapted Star, then return Home using the YOGAI logo.
-3. **Try a seated correction.** Select **Try seated coaching**. Stay seated with your head, shoulders and hands in view. During Seated Calm Breath, separate your palms at chest height for a few seconds after the countdown starts. Bring both hands into the dashed ring and hold steady. Once the coach has seen the adjustment, ask “What did I just improve?”
-4. **Switch to Telugu.** During Seated Side Stretch, follow the **Comfort modification** caption and keep your hands on your thighs. Ask **“ఎంత సమయం?”** while the mic is listening. Hear the time left in Telugu and follow the next cue in Telugu.
-5. **Review your practice.** Finish the flow or choose **End session**. Check the recorded time, upper-body alignment and corrections fixed, then choose **Share / Save card** or try the recommended flow.
+| Time | What to try |
+|---|---|
+| 0:00–0:25 | **Try the sample note.** Under **Scan a comfort note**, select **Try a sample**. The Hindi note says to keep hands at or below shoulder height. Look for that restriction and the standing pose swap **Raised Arms → Five-Pointed Star**. |
+| 0:25–0:50 | Select **Start adapted seated practice**. Allow camera and microphone access. Sit upright with your head, shoulders, elbows and hands in view. |
+| 0:50–1:15 | **Ask why.** In Seated Side Stretch, notice the instructor’s hands resting on the thighs. Ask **“आसन क्यों बदला?”** (“Why did the pose change?”). Sarvam 105B can explain the change using the shoulder restriction. |
+| 1:15–1:35 | **Try a camera correction.** On either side of the stretch, sit upright for a few seconds while the timer runs. Look for the dashed guide. Keep your hands on your thighs, lean gently toward the indicated side and hold steady as the guide fades. |
+| 1:35–1:55 | Ask **“What did I just improve?”** The coach can refer to the adjustment once the camera has confirmed it. |
+| 1:55–2:30 | **Switch to Telugu** during a hold by asking **“ఎంత సమయం?”** (“How much time is left?”). Listen for the remaining time in Telugu. You can also switch languages manually during practice. |
+| 2:30–3:00 | Let the routine finish or select **End session**. Review **Practice time**, **Upper-body alignment**, **Corrections fixed** and the recommended next flow. |
+
+For your own PDF or photo, **Scan note** supports 22 Indian languages plus English (23 document languages in total).
 
 ## What it does
 
-- **10 standing and 3 seated asanas.** Start at your laptop with Desk & Seated Calm or choose Beginner Standing Surya. The other guided flows are Morning Energizer, Balance & Strength, Strength & Mobility and Full 10-Asana Flow. Strength & Mobility combines Chair, Goddess and both Warriors in a lower-body circuit.
+- **9 guided flows and 13 individual poses.** Stay seated for One-Minute Desk Reset, Desk & Seated Calm or Gentle Evening Unwind. Standing Balance Basics builds from Mountain through Five-Pointed Star to Tree. Other standing choices include Beginner Standing Surya, Morning Energizer, Balance & Strength, Strength & Mobility and Full 10-Asana Flow.
 - **On-device posture tracking.** MediaPipe Pose Landmarker runs in the browser. Checks use 3D landmarks when available and fall back to the image for individual missing joints. A laptop camera can check seated poses without seeing your legs. Namaste needs both hands in view to verify the palm position.
 - **Practice view.** The mirror shows a dashed target for a correction. A dot marks the end of a stick, a ring marks a hand or foot position, and a reference line shows a limit or upright posture. The marks fade as you adjust. The on-screen guide follows the same correction as the voice and captions. If a direction cannot be drawn, a ring marks that same body part instead of pointing at a different limb. On a portrait phone, tap the instructor to enlarge or shrink the demonstration.
-- **Timed coaching.** Each asana moves through Enter, Align, Hold and Release with 15–25 seconds of practice per side. A correction must persist for 1.5 seconds before the coach speaks it. The countdown pauses during questions and when the camera loses the required landmarks.
+- **Timed coaching.** Each asana moves through Enter, Align, Hold and Release. Single poses have 15–25 seconds of practice per side. Guided flows can vary the hold times, with longer breathing in Gentle Evening Unwind. A correction must persist for 1.5 seconds before the coach speaks it. The countdown pauses during questions and when the camera loses the required landmarks.
 - **Personalized guidance.** During live practice, YOGAI can request one short remark from Sarvam 105B each time you enter a pose or side. It sends the current practice context, including timing, form observations and comfort settings. The coach can offer a gentler option, acknowledge an adjustment or preview the next pose. If the audio is late or the moment has passed, the regular guidance continues. Remarks cannot change the session.
 - **Hands-free conversation.** Auto-detect follows the language of your latest supported question. Selecting a language in practice keeps guidance in that language. Timing questions and common commands are handled locally after transcription. For open questions, Sarvam 105B receives the current pose, timing, comfort settings and last instruction, up to three recent exchanges, four form observations or recoveries, and totals from the last three saved sessions. Camera frames and landmarks stay on your device. A nine-second limit covers transcription through reply audio startup. A localized caption remains available if speech fails.
-- **Comfort preferences.** Uploads use automatic document language detection. The built-in sample uses Hindi. Shoulder comfort replaces Raised Arms with Five-Pointed Star. Modified poses use illustrations that match the low-arm spoken setup. Balance support replaces Tree with Mountain, so there are no single-leg balance holds. Knee and back preferences allow shallower bends. **Clear** on Home restores the original poses and cues. These adjustments are for comfort only and do not provide medical advice.
+- **Comfort preferences.** Uploads use automatic document language detection. The built-in sample uses Hindi. Shoulder comfort replaces Raised Arms with Five-Pointed Star. Modified poses use illustrations that match the low-arm spoken setup. Balance support replaces Tree with Mountain, so there are no single-leg balance holds. Knee and back preferences allow shallower bends. In Standing Balance Basics, knee protection also replaces Tree with Mountain. **Clear** on Home restores the original poses and cues. These adjustments are for comfort only and do not provide medical advice.
 - **Practice recap.** The recap and share card show completed poses, elapsed practice time, measured alignment, aligned hold time and stable corrections fixed. Upper-body observations are labelled separately from full-body and mixed observations. The last ten live sessions with recorded practice time are stored on this device. Expand **Recent sessions** on Home for the latest three.
 
 ## Sarvam AI stack

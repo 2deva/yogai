@@ -12,7 +12,7 @@ import { evaluatePose, maskOutsideFrame, smooth, type Point } from '../src/engin
 import { seatedLeanTracker } from '../src/engine/seatedLean'
 import { flip, initial, tick } from '../src/engine/sessionMachine'
 import { cueKeyFor, cueText } from '../src/voice/cues'
-import { fixture, gentleLean, position, reflectBody } from './poseFixtures'
+import { fixture, gentleLean, position, raisedLean, reflectBody } from './poseFixtures'
 import { practicing } from './sessionFixture'
 
 const shoulder = ['shoulder-gentle']
@@ -33,20 +33,22 @@ function replay(start: Point[], hold: Point[], ratio: number, side: Side, croppe
   state.side = side
   let points: Point[] = []
   const scores = []
+  const cues = []
   for (let now = 0; now <= 4000; now += 100) {
     points = smooth(points, maskOutsideFrame(now <= 500 ? start : hold))
     const result = check(points, now, side, ratio)
     if (now <= 500) continue
     scores.push(result.score)
-    state = tick(state, now, result.score, result.partial)
+    cues.push(result.primaryCueKey)
+    state = tick(state, now, result.score, result.partial, result.primaryCueKey)
   }
   const metric = state.poseMetrics[stretch]!
   expect(metric.practiceMs).toBe(3400)
   expect(metric.alignedMs).toBe(state.upperHeld[side])
-  return { aligned: metric.alignedMs, scores }
+  return { aligned: metric.alignedMs, scores, cues }
 }
 
-describe.each([1, 16 / 9])('seated camera at aspect ratio %f', ratio => {
+describe.each([9 / 16, 1, 4 / 3, 16 / 9])('seated camera at aspect ratio %f', ratio => {
   it.each([shoulder, ['back-gentle', ...shoulder], []].map(tags => ({ tags })))(
     'rejects a single shoulder drop and a persistent resting asymmetry with $tags', ({ tags }) => {
       for (const visibility of [0, 1]) {
@@ -86,6 +88,140 @@ describe.each([1, 16 / 9])('seated camera at aspect ratio %f', ratio => {
           expect(result.aligned).toBeGreaterThan(0)
         }
       }
+    }
+  })
+
+  it.each(['LEFT', 'RIGHT'] as const)('re-centers a tilted start despite a persistent nose offset toward the %s', side => {
+    for (const cropped of [true, false]) {
+      const start = gentleLean(side === 'RIGHT' ? 'LEFT' : 'RIGHT', 8, ratio)
+      const neutral = fixture('mountain')
+      const lean = gentleLean(side, 6, ratio)
+      for (const p of [start, neutral, lean]) p[0].x += side === 'RIGHT' ? -0.004 : 0.004
+      const result = replay(start, neutral, ratio, side, cropped)
+      expect(result.scores).not.toContain(100)
+      expect(result.aligned).toBe(0)
+      expect(result.cues[0]).toBe('Sit tall')
+      expect(result.cues.at(-1)).toBe('Lean toward your ' + side.toLowerCase())
+
+      // Centering is recoverable, and practice can begin from that new baseline.
+      const check = camera(cropped, shoulder)
+      let points: Point[] = []
+      let state = practicing([11], false, shoulder)
+      state.side = side
+      for (let t = 0; t <= 5000; t += 100) {
+        points = smooth(points, maskOutsideFrame(t <= 500 ? start : t <= 2200 ? neutral : lean))
+        const feedback = check(points, t, side, ratio)
+        if (t <= 500) continue
+        state = tick(state, t, feedback.score, feedback.partial, feedback.primaryCueKey)
+        if (t <= 2200) expect(state.upperHeld[side]).toBe(0)
+      }
+      expect(state.upperHeld[side]).toBeGreaterThan(0)
+    }
+  })
+
+  it.each(['LEFT', 'RIGHT'] as const)('accepts small cropped leans to the %s with a natural head offset in either direction', side => {
+    for (const offset of [-0.004, 0.004]) {
+      for (const asymmetry of [0, 0.017]) {
+        for (const degrees of [5, 6]) {
+          const neutral = fixture('mountain'), lean = gentleLean(side, degrees, ratio)
+          for (const p of [neutral, lean]) {
+            p[0].x += offset
+            p[12].y += asymmetry
+          }
+          const result = replay(neutral, lean, ratio, side, true)
+          expect(result.cues).not.toContain('Sit tall')
+          expect(result.scores.at(-1)).toBe(100)
+          expect(result.aligned).toBeGreaterThan(0)
+        }
+      }
+    }
+  })
+
+  it.each(['LEFT', 'RIGHT'] as const)('does not count a small opposite tilt returning to center as a %s lean', side => {
+    for (const degrees of [4, 5, 6]) {
+      const initial = gentleLean(side === 'RIGHT' ? 'LEFT' : 'RIGHT', degrees, ratio)
+      const upright = fixture('mountain')
+      for (const body of [initial, upright]) body[0].x += side === 'RIGHT' ? -0.004 : 0.004
+      const result = replay(initial, upright, ratio, side, true)
+      expect(result.scores).not.toContain(100)
+      expect(result.aligned).toBe(0)
+      expect(result.cues.at(-1)).toBe('Lean toward your ' + side.toLowerCase())
+    }
+  })
+
+  it.each(['LEFT', 'RIGHT'] as const)('rejects head drift with one perturbed shoulder on the %s', side => {
+    const sign = side === 'RIGHT' ? -1 : 1
+    for (const dx of [-0.005, 0, 0.005, 0.012]) {
+      for (const dy of [0.005, 0.009, 0.017]) {
+        const moved = fixture('mountain')
+        moved[0].x += sign * 0.006
+        const joint = moved[side === 'RIGHT' ? 12 : 11]
+        joint.x += sign * dx
+        joint.y += dy
+        const result = replay(fixture('mountain'), moved, ratio, side, true)
+        expect(result.scores).not.toContain(100)
+        expect(result.aligned).toBe(0)
+      }
+    }
+  })
+
+  it.each(['LEFT', 'RIGHT'] as const)('requires a bounded back-only stretch toward the %s even with the opposite arm raised', side => {
+    for (const cropped of [true, false]) {
+      for (const degrees of [0, 5, 6, 40]) {
+        const result = replay(fixture('mountain'), raisedLean(side, degrees, ratio), ratio, side, cropped, ['back-gentle'])
+        if (degrees === 5 || degrees === 6) {
+          expect(result.scores.at(-1)).toBe(100)
+          expect(result.aligned).toBeGreaterThan(0)
+        } else {
+          expect(result.scores).not.toContain(100)
+          expect(result.aligned).toBe(0)
+          expect(result.cues.at(-1)).toBe(degrees === 40
+            ? 'Ease out of the side bend slightly' : 'Lean toward your ' + side.toLowerCase())
+        }
+      }
+    }
+  })
+
+  it.each(['LEFT', 'RIGHT'] as const)('suspends perfect credit until the offending joint is visibly safe on the %s', side => {
+    for (const id of [13, 14, 15, 16]) {
+      const check = camera(true, shoulder)
+      let points: Point[] = []
+      let state = practicing([11], false, shoulder)
+      state.side = side
+      let now = -100
+      const observe = (body: Point[], frames: number) => {
+        const scores = []
+        for (let i = 0; i < frames; i++) {
+          points = smooth(points, maskOutsideFrame(body))
+          const feedback = check(points, now += 100, side, ratio)
+          scores.push(feedback.score)
+          if (now > 500) state = tick(state, now, feedback.score, feedback.partial, feedback.primaryCueKey)
+          if (!body[id].visibility) {
+            expect(feedback.jointFeedback.find(r => r.ids.includes(id))?.ok).toBeNull()
+            expect(feedback.primaryCueKey).not.toBe('Keep your arms at or below shoulder height')
+          }
+        }
+        return scores
+      }
+      const neutral = fixture('mountain')
+      const safe = gentleLean(side, 6, ratio)
+      const hidden = safe.map((p, index) => index === id ? { ...p, visibility: 0 } : p)
+      neutral[id].visibility = 0
+      observe(neutral, 6)
+      expect(observe(hidden, 25).at(-1)).toBe(100)
+      expect(state.upperHeld[side]).toBeGreaterThan(0)
+      const high = safe.map((p, index) => index === id ? { ...p, y: safe[11 + (id % 2 ? 0 : 1)].y - 0.05 } : p)
+      expect(observe(high, 12).at(-1)).toBeLessThan(100)
+      const before = state.upperHeld[side], elapsed = state.elapsed
+      expect(observe(hidden, 30)).not.toContain(100)
+      expect(state.elapsed - elapsed).toBe(3000)
+      expect(observe(safe, 1)).not.toContain(100)
+      expect(observe(hidden, 10)).not.toContain(100)
+      expect(state.upperHeld[side]).toBe(before)
+      expect(state.poseMetrics[stretch]!.alignedMs).toBe(before)
+      expect(observe(safe, 7).at(-1)).toBe(100)
+      expect(observe(hidden, 15).at(-1)).toBe(100)
+      expect(state.upperHeld[side]).toBeGreaterThan(before)
     }
   })
 

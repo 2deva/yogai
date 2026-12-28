@@ -1,5 +1,5 @@
 import { EchoDefense } from './echoDefense'
-import { plausibleSpeech, type PlayingStream } from './mp3Stream'
+import type { PlayingStream } from './mp3Stream'
 
 export const CONVERSATION_QUIET_MS = 8000
 export const BREATH_GAP_MS = 650
@@ -163,11 +163,11 @@ export class Playback {
       this.expireReply(owner, (buffer.duration - offset) * 1000 + 1500)
   }
 
-  // Keep the same turn and echo gate through a stream failure. Only one
-  // buffered repair is permitted, resuming at the last audible position.
+  // A new synthesis has a different timeline. Only seek in the original
+  // complete recording, and keep its turn and echo gate through the handoff.
   playStream(
     ticket: Ticket, context: AudioContext, stream: PlayingStream, text: string,
-    onEnd: (completed: boolean) => void, recover: () => Promise<AudioBuffer>,
+    onEnd: (completed: boolean) => void,
   ) {
     const owner = this.current
     if (!owner || owner !== ticket || owner.kind !== 'user' || owner.output) {
@@ -176,21 +176,20 @@ export class Playback {
     }
     owner.output = { stop: stream.stop, epoch: this.echo.start(text), onEnd }
     this.expireReply(ticket, 30000)
-    void stream.done.then(async ({ completed, position }) => {
+    void stream.done.then(async ({ completed, position, recording }) => {
       if (!this.owns(ticket)) return
-      if (completed && plausibleSpeech(text, position)) return this.release(ticket, true, true)
-      this.expireReply(ticket, 5000)
+      if (completed) return this.release(ticket, true, true)
+      if (!recording || !Number.isFinite(position) || position <= 0) return this.finish(ticket, true)
+      this.expireReply(ticket, 3000)
       try {
-        const buffer = await recover()
+        const buffer = await context.decodeAudioData(recording)
         ticket.signal.throwIfAborted()
+        if (!Number.isFinite(buffer.duration) || buffer.duration <= position + 0.2)
+          return this.finish(ticket, true)
         if (context.state === 'suspended') await context.resume()
         if (!this.owns(ticket)) return
         if (context.state !== 'running') throw Error('Audio unavailable')
-        if (!Number.isFinite(buffer.duration) || buffer.duration <= 0) throw Error('Empty repair')
-        // A new synthesis can be shorter. Replay it if seeking would leave
-        // only silence or clip the last syllable.
-        const offset = position > 0 && position < buffer.duration - 0.2 ? position : 0
-        this.startBuffer(owner, context, buffer, text, onEnd, offset)
+        this.startBuffer(owner, context, buffer, text, onEnd, position)
       } catch {
         this.finish(ticket, true)
       }

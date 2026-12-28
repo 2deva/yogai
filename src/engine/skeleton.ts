@@ -13,7 +13,7 @@ type Edge = typeof skeletonEdges[number]
 export function failingEdges(checks: readonly PoseCheck[], side: Side) {
   const off = new Set<Edge>()
   const active = side === 'RIGHT' ? 1 : 0
-  for (const { kind, ids, ok } of checks) {
+  for (const { kind, ids, ok, failedWrists } of checks) {
     if (ok !== false) continue
     switch (kind) {
       case 'levelShoulders':
@@ -40,12 +40,16 @@ export function failingEdges(checks: readonly PoseCheck[], side: Side) {
       case 'lowerShoulder':
         off.add(arms[active][0])
         break
-      default:
+      default: {
+        // A Triangle spread failure involves both arms, but a wrist at
+        // the wrong height only implicates its own arm.
+        const affected = kind === 'triangleArms' && failedWrists?.length ? failedWrists : ids
         for (const [upper, forearm] of arms) {
-          if (!ids.includes(upper[1]) && !ids.includes(forearm[1])) continue
+          if (!affected.includes(upper[1]) && !affected.includes(forearm[1])) continue
           if (kind !== 'wristUp' && kind !== 'lowWrist' && kind !== 'cactusWrist') off.add(upper)
-          if (ids.includes(forearm[1])) off.add(forearm)
+          if (affected.includes(forearm[1])) off.add(forearm)
         }
+      }
     }
   }
   return off

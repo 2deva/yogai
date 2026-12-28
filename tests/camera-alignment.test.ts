@@ -1,7 +1,11 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { coverRect, projectCover, screenX } from '../src/engine/mirrorMath'
 import { cameraFrame, stableFraming } from '../src/Camera'
-import { visible, type Point } from '../src/engine/poseEvaluator'
+import { inspectFraming, evaluatePoseFrame, smooth, visible, type Point } from '../src/engine/poseEvaluator'
+import { seatedLeanTracker } from '../src/engine/seatedLean'
+import { tick } from '../src/engine/sessionMachine'
+import { gentleLean } from './poseFixtures'
+import { practicing } from './sessionFixture'
 import { track } from '../src/vision/mediapipePose'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -63,6 +67,35 @@ it('accepts half a second of stable framing without a wrist gesture or a stale f
   expect(ready('full', 2000)).toBe(false)
   expect(ready('upper', 2250)).toBe(false)
   expect(ready('upper', 2500)).toBe(true)
+})
+
+it.each([[360, 640], [390, 844]])('requires a centered seated reference and retains it through a portrait resize at %ix%i', (w, h) => {
+  const ratio = 9 / 16
+  const ready = stableFraming(), lean = seatedLeanTracker()
+  let state = practicing([11], false, ['shoulder-gentle'])
+  let points: Point[] = [], started = false
+  for (let i = 0; i <= 60; i++) {
+    const now = i * 1000 / 12
+    const raw = gentleLean(i < 12 ? 'LEFT' : 'RIGHT', i < 12 ? 8 : i < 30 ? 0 : 5, ratio).slice(0, 23)
+    raw[0].x += 0.004
+    raw[12].y += 0.017
+    raw[15].visibility = raw[16].visibility = 0
+    const H = Math.min(h - (started ? 345 : 155), w / ratio)
+    const W = Math.round(H * ratio)
+    points = smooth(points, cameraFrame(raw, 720, 1280, W, H))
+    const { framing } = inspectFraming(points)
+    expect(framing).toBe('upper')
+    const { result } = evaluatePoseFrame('seated-side-stretch', points, state.side, undefined,
+      state.comfort, framing, { aspectRatio: W / H, observation: { lean, now, entry: 0, cameraAspect: ratio } })
+    if (!started) started = ready(framing, now, lean.restingSlope !== undefined)
+    else state = tick(state, now, result.score, result.partial, result.primaryCueKey)
+    if (i < 12) expect(started).toBe(false)
+    if (i === 29) {
+      expect(started).toBe(true)
+      expect(state.upper.total).toBe(0)
+    }
+  }
+  expect(state.upper.total).toBeGreaterThan(0)
 })
 
 it.each([

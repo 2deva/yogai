@@ -102,9 +102,10 @@ const languageMarkers: Partial<Record<Script, Partial<Record<DocumentLanguage, (
     'kok-IN': vocabulary(/गुडघ्यांत|गुडघ्यांक|आसा|आसता|करचें|टाळचें|मेळूंक|सरावाचेर/, /भलायके/),
     'mai-IN': vocabulary(/अछि|छैक|नहि|कोनो|भेटल|बदलल/, /ठेहुन/),
     'ne-IN': vocabulary(/दुखाइ|दुखाई|छैन|गर्नु|नगर्न|भेटिएन|टिपोट|कुनै/, /घुँड|घुंडा/),
-    'sa-IN': vocabulary(/अस्ति|नास्ति|वर्जयेत्|अभ्यासः/, /जानु|शूलम्|निषेध/),
+    // Bare निषेध is also common in modern languages. Its inflection is useful.
+    'sa-IN': vocabulary(/अस्ति|नास्ति|वर्जयेत्|अभ्यासः|निषेधः|निषेधो/, /जानु|शूलम्/),
     'mr-IN': vocabulary(/आहे|नाही|नका|नोंद|बदलला|सराव/, /गुडघ|खांद|दुखण|दुखत|पाठदुखी/),
-    'hi-IN': vocabulary(/दर्द है|नहीं|मिला है|अनुसार अभ्यास बदला|करें/, /घुटन|कंध/),
+    'hi-IN': vocabulary(/दर्द है|नहीं|मिला है|अनुसार अभ्यास बदला|करें|है/, /घुटन|कंध/),
   },
   Bengali: {
     'as-IN': vocabulary(/বিষ আছে|বিষ নাই|অনুশীলনত|নহয়/, /[ৰৱ]|আঁঠু|কঁকাল/),
@@ -131,19 +132,28 @@ const languageMarkers: Partial<Record<Script, Partial<Record<DocumentLanguage, (
 
 function identify(script: Script, text: string) {
   const markers = languageMarkers[script] ?? {}
+  const normalized = text.toLowerCase()
   let best = 0
+  let runnerUp = 0
   let language: DocumentLanguage | undefined
   for (const code of Object.keys(markers) as DocumentLanguage[]) {
-    const score = markers[code]!(text)
+    const score = markers[code]!(normalized)
     if (score > best) {
+      runnerUp = best
       best = score
       language = code
-    } else if (score === best) {
-      // Tied evidence is ambiguous. Defer to compatible document metadata.
-      language = undefined
-    }
+    } else runnerUp = Math.max(runnerUp, score)
   }
-  return language
+  // A single root or distinctive letter can help when no language is known.
+  // Overruling metadata or rejecting a summary takes a full word's lead.
+  // In Latin script, shared terms such as ghutne and gudghe need a second
+  // clue. An English instruction can still be clear even in a short summary.
+  const clearEnglish = language === 'en-IN' && /\b(?:avoid|keep|your|should|practice)\b/.test(normalized)
+  const enough = script !== 'Latin' || best >= 4 || clearEnglish
+  return {
+    inferred: best > runnerUp ? language : undefined,
+    strong: enough && best - runnerUp >= 2 ? language : undefined,
+  }
 }
 
 export function noteLanguage(note: string, hint: unknown) {
@@ -165,18 +175,20 @@ export function noteLanguage(note: string, hint: unknown) {
     const code = documentLanguage(value)
     if (code !== 'auto' && (!most || script.test(choices[code][0]))) return code
   }
-  const language = compatible(hint) ?? identify(dominant, text)
+  const source = identify(dominant, text)
+  const resolve = (detected: unknown) =>
+    compatible(hint) ?? source.strong ?? compatible(detected) ?? source.inferred
   return {
     script: dominant,
     matches(summary: string, detected?: unknown) {
       const letters = summary.match(/\p{L}/gu) ?? []
-      const expected = language ?? compatible(detected)
-      const summaryLanguage = identify(dominant, summary.normalize('NFC'))
+      const expected = resolve(detected)
+      const summaryLanguage = identify(dominant, summary.normalize('NFC')).strong
       return letters.filter(letter => script.test(letter)).length > letters.length / 2 &&
         (!expected || !summaryLanguage || expected === summaryLanguage)
     },
     fallback(outcome: ScanOutcome, detected?: unknown) {
-      const resolved = language ?? compatible(detected) ?? fallbackLanguage[dominant]
+      const resolved = resolve(detected) ?? fallbackLanguage[dominant]
       return choices[resolved][{ restrictions: 0, none: 1, unrelated: 2, uncertain: 3 }[outcome]]
     },
   }

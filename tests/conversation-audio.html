@@ -14,7 +14,8 @@
   const NativeAudio = window.Audio
 
   // Measure decoded samples on the actual media element and Web Audio
-  // paths. Only the transport is simulated, with the same MP3 for repair.
+  // paths. Only the transport is simulated. A fresh REST recording is
+  // allowed only before the media element has started speaking.
   async function check(ctx, bytes, mode) {
     const meter = ctx.createAnalyser()
     meter.connect(ctx.destination)
@@ -42,9 +43,9 @@
       let cancelled = false
       const stream = new ReadableStream({
         async start(controller) {
-          const end = mode === 'delayed' ? bytes.length : 2400
+          const end = mode === 'delayed' ? bytes.length : Math.floor(bytes.length * 0.65)
           for (let i = 0; i < end && !cancelled; i += 800) {
-            controller.enqueue(bytes.slice(i, i + 800))
+            controller.enqueue(bytes.slice(i, Math.min(i + 800, end)))
             await wait(25)
           }
           if (mode === 'delayed') await wait(1000)
@@ -69,13 +70,15 @@
       const started = await playReply(player, ticket, context, 'en-IN',
         'Keep your arms at or below shoulder height.', signal, completed => { ended = completed })
       for (let i = 0; i < 100 && player.inTurn; i++) await wait(100)
-      if (!started || !ended || !audible || player.inTurn || repairs > 1)
+      if (!started || ended === undefined || !audible || player.inTurn || repairs > 1)
         throw Error(mode + ' failed to deliver speech and release the turn')
+      if (streamed && repairs) throw Error(mode + ' replayed after audible output')
+      if (ended !== (mode === 'delayed' || repairs === 1))
+        throw Error(mode + ' reported the wrong completion status')
       if (mode === 'delayed' && element && !repairs && !streamed)
         throw Error('MediaSource produced no audible speech before EOF')
-      if (mode !== 'delayed' && repairs !== 1) throw Error(mode + ' missed repair')
       output.textContent += mode + ' passed (' +
-        (streamed ? 'decoded before EOF' : 'buffered') + ', repairs ' + repairs + ')\n'
+        (ended ? 'complete' : 'partial, caption retained') + ', repairs ' + repairs + ')\n'
     } finally {
       clearInterval(monitor)
       player.interrupt()

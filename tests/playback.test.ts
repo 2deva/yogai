@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { beat, guidancePriority } from '../src/engine/coaching'
 import { initial } from '../src/engine/sessionMachine'
 import { Playback } from '../src/voice/playback'
@@ -175,15 +176,18 @@ it('shares pending and decoded Pro guidance by language and text and retries fai
   expect(post).toHaveBeenCalledTimes(4)
 })
 
-it('requests binary MP3 and passes the complete clip straight to Web Audio', async () => {
-  const bytes = Uint8Array.of(255, 251, 0, 1)
-  const post = vi.fn(async () => new Response(bytes, { headers: { 'Content-Type': 'audio/mpeg' } }))
+it('accepts a verified binary recording returned for a buffered Web Audio request', async () => {
+  const bytes = Uint8Array.from(readFileSync('public/audio/cues/od-IN/limit_shoulders.mp3'))
+  const post = vi.fn(async () => new Response(bytes, {
+    headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': String(bytes.length) },
+  }))
   vi.stubGlobal('fetch', post)
   const decodeAudioData = vi.fn(async () => buffer)
   const context = { decodeAudioData } as unknown as AudioContext
   expect(await synthesize(context, 'od-IN', 'ଶ୍ୱାସ ନିଅନ୍ତୁ', true)).toBe(buffer)
   expect(post).toHaveBeenCalledWith('/api/tts', expect.objectContaining({
     headers: expect.objectContaining({ Accept: expect.stringContaining('audio/mpeg') }),
+    body: expect.stringContaining('"transport":"rest"'),
   }))
   expect(decodeAudioData).toHaveBeenCalledWith(bytes.buffer)
 })

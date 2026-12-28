@@ -22,6 +22,7 @@ const extractionPrompt = [
   '- "back-gentle": back, waist, spine, or neck pain/injury, or advice to avoid deep bends or twists',
   '- "balance-support": balance issues, dizziness, vertigo, fall risk, or advice to use support',
   'Evaluate each clause independently. Any stated current pain, discomfort, injury, dizziness, or movement prohibition for a body region is a clear restriction (outcome "restrictions") even without explicit exercise advice. Denying pain or restrictions in one body region never cancels affirmative pain or a limit stated for another body region in the same sentence or note.',
+  'A limit stays active until a future clearance, test result or recovery. A shared denial applies to every listed body region. Distinguish past injuries from present pain and findings at rest from symptoms during movement.',
   'Exclude symptoms or restrictions the document denies, including negation suffixes and transliterations. Clearance for normal practice is not a restriction.',
   'Use outcome "restrictions" whenever at least one affirmative symptom or movement limit applies. Use "none" only when the note denies all symptoms/restrictions or clears normal practice with no remaining affirmative pain or limit. Use "uncertain" only if the note is incomplete, unreadable, or inconclusive.',
   `Use a language_code from ${documentCodes.join(', ')} if identifiable. Otherwise omit it. Never diagnose or include personal details.`,
@@ -116,7 +117,8 @@ function validate(note: string, source: Source, result: Record<string, unknown>,
   const retry = validSummary ? null : 'summary'
   if (outcome === 'uncertain') return { scan: malformed.scan, retry: raw ? retry : null }
 
-  const isMedical = medical ?? looksMedical(note)
+  const evidence = noteEvidence(note)
+  const isMedical = medical ?? (looksMedical(note) || evidence.hasScopedEvidence)
   if (!isMedical) {
     if (medical === undefined && !Array.isArray(guardrails) && !Array.isArray(tags)) return malformed
     return { scan: fallback(source, 'unrelated', language_code), retry: raw ? retry : null }
@@ -124,13 +126,15 @@ function validate(note: string, source: Source, result: Record<string, unknown>,
   if (outcome === 'unrelated') return malformed
 
   if (proposed.malformed) return malformed
-  const evidence = noteEvidence(note)
   if (evidence.onlyDenials) return { scan: fallback(source, 'none', language_code), retry: null }
   const ids = proposed.ids.filter(id => !evidence.contradicts(id, 'note') && !proposed.denied.includes(id))
   const conflict = ids.length !== proposed.ids.length
   if (!ids.length) {
     if (conflict) return { scan: malformed.scan, retry: null }
     if (outcome !== 'none' || !Array.isArray(guardrails) || guardrails.length || (Array.isArray(tags) && tags.length)) return malformed
+    // An omission needs review. Never turn a suspected limit into either
+    // confirmed clearance or a new protection the extractor didn't supply.
+    if (evidence.conflictsWithNone) return { scan: malformed.scan, retry: null }
     return { scan: fallback(source, 'none', language_code), retry }
   }
   if (outcome === 'none') return malformed

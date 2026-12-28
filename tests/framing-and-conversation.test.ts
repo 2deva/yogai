@@ -418,11 +418,23 @@ it.each([
   { guardrails: ['shoulder-gentle'], outcome: 'none' },
   { tags: 'gentle_shoulders', summary: 'Shoulder pain ruled out.' },
   { guardrails: ['shoulder-gentle'], language_code: 12, summary: 'No shoulder protection needed.' },
+  { guardrails: 'shoulder-gentle', summary: 'No pain in the knees and shoulders.' },
+  { guardrails: 'shoulder-gentle', summary: 'No pain in knees, shoulders or back.' },
+  { guardrails: 'shoulder-gentle', summary: 'घुटनों और कंधों में दर्द नहीं है।' },
+  { guardrails: 'shoulder-gentle', summary: 'হাঁটু বা কাঁধে ব্যথা নেই।' },
 ])('keeps a contradictory same-ID format repair unconfirmed %j', async first => {
   const result = await scan('Current knee pain.', { is_medical_note: true, ...first }, {
     is_medical_note: true, outcome: 'restrictions', guardrails: ['shoulder-gentle'],
     summary: 'Keep your arms low.',
   })
   expect(fetch).toHaveBeenCalledTimes(6)
+  expect(result).toMatchObject({ outcome: 'uncertain', guardrails: [], tags: [] })
+})
+
+it('keeps an omitted positive finding uncertain even with a well-formed clearance summary', async () => {
+  const result = await scan('No previous knee injury. Current knee pain.', {
+    is_medical_note: true, outcome: 'none', guardrails: [], summary: 'No restrictions found.',
+  })
+  expect(fetch).toHaveBeenCalledTimes(5)
   expect(result).toMatchObject({ outcome: 'uncertain', guardrails: [], tags: [] })
 })

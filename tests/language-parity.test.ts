@@ -45,7 +45,7 @@ it.each(codes)('uses native %s captions and spoken cues from settling through re
   }
   native(entries.affirmation.text)
   const feedback = feedbackLines(language)
-  for (const text of [feedback.arms, feedback.legs, feedback.posture, feedback.easier])
+  for (const text of [...Object.values(feedback.encouragement), feedback.arms, feedback.legs, feedback.posture, feedback.easier])
     native(text)
   const upcoming = poseName('seated-side-stretch', language)
   native(feedback.upcoming(upcoming))

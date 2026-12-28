@@ -5,9 +5,9 @@ import { noteScan, readNote } from './engine/healthNote'
 import type { DocumentLanguage } from './engine/noteTypes'
 import { formatElapsed, formatMinutes } from './duration'
 import { recentSessions } from './practiceHistory'
-import { adaptedSeatedIds, comfortMode, swapLabel } from './engine/comfort'
+import { adaptedSeatedIds, comfortMode, practicePlan, swapLabel } from './engine/comfort'
+import { flowCopy, flowLabel } from './engine/scripts/flows'
 import { PosePoster } from './ComfortPose'
-import { practicePlan } from './engine/sessionMachine'
 import {
   ArrowUpRight,
   Clock3,
@@ -22,9 +22,9 @@ import {
   Video,
   Mic,
 } from 'lucide-react'
-import { flows, isStandingPlaceholder, languages, poses, type Language } from './catalog'
+import { flowById, flows, isStandingPlaceholder, languages, poses, type Language, type PracticeRequest } from './catalog'
 import { Branch, Landscape, Lotus } from './Art'
-export const trial = flows[0].ids
+export const trial = flowById('desk').ids
 const artwork = {
   sun: { Icon: Sun, tone: 0 },
   leaf: { Icon: Leaf, tone: 1 },
@@ -63,11 +63,12 @@ const noteLanguages = {
   'sat-IN': 'ᱥᱟᱱᱛᱟᱲᱤ', 'sd-IN': 'سنڌي', 'ur-IN': 'اردو',
 } satisfies Record<DocumentLanguage, string>
 
-export function Home({ start, language = 'unknown' }: { start: (ids: number[]) => void; language?: Language }) {
+export function Home({ start, language = 'unknown' }: { start: (request: PracticeRequest) => void; language?: Language }) {
   const saved = useStore(preferences)
   const { reading, status } = useStore(noteScan)
   const comfort = comfortMode(saved.guardrails)
   const { swaps } = comfort
+  const code = language === 'unknown' ? 'en-IN' : language
   const examples = language === 'unknown' ? ['en-IN', 'te-IN'] as const : [language]
   const recent = recentSessions().slice(0, 3)
   return (
@@ -157,34 +158,27 @@ export function Home({ start, language = 'unknown' }: { start: (ids: number[]) =
       <section>
         <h2>Guided flows</h2>
         <div className="flows">
-          {flows.map(({ name, ids, motif, badge }) => {
-            const queue = practicePlan(ids, saved.guardrails).ids
+          {flows.map(({ id, motif, badge }) => {
+            const { ids: queue, estimatedSeconds } = practicePlan(id, saved.guardrails)
+            const { name, goal } = flowCopy(id, language)
             const { Icon, tone } = artwork[motif]
-            // The short beginner flows include time for a guided setup and
-            // release on each side. Longer flows retain their hold estimates.
-            const guidance = badge ? 5 : 0
-            const seconds = queue.reduce(
-              (s, id) =>
-                s + (poses[id].activeScreenSide ? 2 : 1) * (poses[id].holdSeconds + guidance),
-              0,
-            )
             return (
               <button
-                className={'flow tone' + tone + (badge ? ' featured' : '')}
-                key={name}
-                onClick={() => start(ids)}
+                className={'flow tone' + tone + (badge || goal ? ' featured' : '')}
+                key={id}
+                onClick={() => start(id)}
               >
                 <Branch n={tone} />
                 <span className="flowIcon">
                   <Icon />
-                  {badge && <span className="flow-badge">{badge}</span>}
+                  {(goal || badge) && <span className="flow-badge" lang={goal ? code : 'en-IN'}>{goal ?? badge}</span>}
                 </span>
-                <h3>{name}</h3>
+                <h3 lang={code}>{name}</h3>
                 <span className="meta">
                   <Clock3 />
-                  {formatMinutes(seconds)} <i />
+                  {formatMinutes(estimatedSeconds)} <i />
                   <Layers />
-                  {ids.length} poses
+                  {queue.length} poses
                 </span>
                 <span className="bottom">
                   {queue.some(id => isStandingPlaceholder(poses[id].slug)) ? (
@@ -197,7 +191,7 @@ export function Home({ start, language = 'unknown' }: { start: (ids: number[]) =
                       {queue.slice(0, 5).map((id, index) => (
                         <PosePoster key={index} pose={poses[id]} comfort={comfort} />
                       ))}
-                      {ids.length > 5 && <b>+{ids.length - 5}</b>}
+                      {queue.length > 5 && <b>+{queue.length - 5}</b>}
                     </span>
                   )}
                   <span className="play">
@@ -216,7 +210,7 @@ export function Home({ start, language = 'unknown' }: { start: (ids: number[]) =
             {recent.map(({ date, flow, duration, correctionsFixed }, i) => (
               <li key={date + i}>
                 <time dateTime={date}>{new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</time>
-                <strong>{flow}</strong>
+                <strong>{flowLabel(flow, language)}</strong>
                 <span>{formatElapsed(duration)} · {correctionsFixed} {correctionsFixed === 1 ? 'correction' : 'corrections'} fixed</span>
               </li>
             ))}

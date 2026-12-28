@@ -10,14 +10,17 @@ import { hasNextSide, initial } from '../src/engine/sessionMachine'
 
 const markup = renderToStaticMarkup(createElement(Home, { start: () => {} }))
 
-it('features both short beginner flows first and rounds all six estimates', () => {
+it('features both short beginner flows first and rounds all nine estimates', () => {
   const cards = markup.split('class="flow tone').slice(1)
-  expect(cards.map(card => card.match(/<h3>([^<]+)<\/h3>/)?.[1].replaceAll('&amp;', '&'))).toEqual([
+  expect(cards.map(card => card.match(/<h3 lang="en-IN">([^<]+)<\/h3>/)?.[1].replaceAll('&amp;', '&'))).toEqual([
     'Desk & Seated Calm', 'Beginner Standing Surya',
     'Morning Energizer', 'Balance & Strength', 'Strength & Mobility', 'Full 10-Asana Flow',
+    'One-Minute Desk Reset', 'Gentle Evening Unwind', 'Standing Balance Basics',
   ])
   expect(cards[0]).toContain('Try right at your laptop - no standing needed')
-  expect(cards.map(card => card.match(/\d+ min/)?.[0])).toEqual(['2 min', '2 min', '3 min', '3 min', '2 min', '5 min'])
+  expect(cards.map(card => card.match(/\d+ min/)?.[0])).toEqual([
+    '2 min', '2 min', '3 min', '3 min', '2 min', '5 min', '1 min', '3 min', '2 min',
+  ])
   for (const card of cards) expect(card).toContain('preserveAspectRatio="xMidYMid meet"')
 })
 

@@ -34,6 +34,16 @@ export function gentleLean(side: Side = 'RIGHT', degrees = 8, ratio = 1) {
   return p
 }
 
+export function raisedLean(side: Side = 'RIGHT', degrees = 8, ratio = 1) {
+  const p = gentleLean(side, degrees, ratio)
+  const i = side === 'RIGHT' ? 0 : 1
+  const shoulder = p[11 + i]
+  const reach = (i ? 1 : -1) * 0.02 / ratio
+  p[13 + i] = { ...shoulder, x: shoulder.x + reach, y: shoulder.y - 0.08 }
+  p[15 + i] = { ...shoulder, x: shoulder.x + reach * 2, y: shoulder.y - 0.16 }
+  return p
+}
+
 // A settled neutral entry followed by three new camera samples at 10 Hz.
 export function observedSeatedPose(
   slug: Slug, p: Point[], side: Side, guardrails: readonly string[], framing: Framing, easier = false,

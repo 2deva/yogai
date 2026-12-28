@@ -1,36 +1,16 @@
 import { createStore } from 'zustand/vanilla'
-import { flows, poses, type Slug } from '../catalog'
-import { comfortMode, modifiesArms } from './comfort'
+import { flowById, poses, type PracticeRequest, type Slug } from '../catalog'
+import { modifiesArms, practicePlan } from './comfort'
 import { opposite, type Side } from './mirrorMath'
 import { visible, type Point } from './poseEvaluator'
 import { freshDrift, MAX_FRAME_GAP_MS, trackDrift } from './reinforcement'
-// Legacy default hold (kept for compatibility). Each asana now has its own
-// target hold in the catalog (holdSeconds, 15–25 s per side).
+// Legacy fallback when there is no current step.
 export const HOLD = 30000
 // "Hold longer" adds this much practice time to the current side.
 export const EXTEND_MS = 10000
 // Long gaps between frames (tab hidden, camera stall) never count as practice.
 const MAX_STEP = 1000
-export function practicePlan(ids: readonly number[], guardrails: readonly string[]) {
-  const comfort = comfortMode(guardrails)
-  const swaps = comfort.swaps.filter(swap => ids.some(id => poses[id].slug === swap.from))
-  const adapted = ids.map(id => {
-    const swap = swaps.find(change => change.from === poses[id].slug)
-    return swap ? poses.findIndex(p => p.slug === swap.to) : id
-  })
-  const reasons = swaps.map(swap => swap.reason)
-  if (!swaps.some(swap => swap.from === 'raised-arms') &&
-      adapted.some(id => modifiesArms(poses[id].slug, comfort))) {
-    reasons.push('For shoulder comfort, use the lower-arm variation with hands at or below shoulder height.')
-  }
-  if (comfort.back && adapted.some(id => poses[id].slug === 'seated-side-stretch'))
-    reasons.push('Use a smaller side stretch for back comfort.')
-  if (adapted.length && adapted.every(id => poses[id].slug.startsWith('seated-'))) {
-    if (comfort.balance) reasons.push('Stay seated to avoid single-leg balance holds.')
-    if (comfort.knees) reasons.push('Stay seated to avoid deep knee bends.')
-  }
-  return { ids: adapted, comfort, swaps, adaptationReason: reasons.join(' ') }
-}
+export { practicePlan }
 export type Lifecycle = {
   phase: 'settling' | 'intro' | 'active' | 'completing' | 'transition' | 'done'
   entry: number
@@ -63,10 +43,9 @@ export type FormEvent = {
   outcome: 'observed' | 'recovered'
 }
 
-export function initial(ids: readonly number[], simulated = false, guardrails: readonly string[] = []) {
+export function initial(request: PracticeRequest, simulated = false, guardrails: readonly string[] = []) {
   return {
-    ...practicePlan(ids, guardrails),
-    requestedIds: ids,
+    ...practicePlan(request, guardrails),
     simulated,
     index: 0,
     side: 'RIGHT' as Side,
@@ -104,8 +83,7 @@ function resetTracking(s: State) {
 }
 // Target practice time for the current pose on a given side.
 export function targetMs(s: State, side: Side = s.side): number {
-  const pose = poses[s.ids[s.index]]
-  return (pose?.holdSeconds ?? HOLD / 1000) * 1000 + (s.extra?.[side] ?? 0)
+  return (s.holdSeconds[s.index] ?? HOLD / 1000) * 1000 + (s.extra?.[side] ?? 0)
 }
 export function remainingMs(s: State): number {
   return Math.max(0, targetMs(s) - (s.practice?.[s.side] ?? 0))
@@ -174,19 +152,18 @@ export function makeEasier(s: State): State {
 export function updatePlan(s: State, guardrails: readonly string[]): State {
   if (guardrails.length === s.comfort.guardrails.length &&
       guardrails.every((tag, i) => tag === s.comfort.guardrails[i])) return s
-  const plan = practicePlan(s.requestedIds.slice(s.index), guardrails)
-  const ids = [...s.ids.slice(0, s.index), ...plan.ids]
+  const plan = practicePlan(s.request, guardrails, s.ids.slice(0, s.index))
   const pose = poses[s.ids[s.index]]
   let current = s
   if (pose && s.lifecycle.phase !== 'done') {
-    if (ids[s.index] !== s.ids[s.index]) {
+    if (plan.ids[s.index] !== s.ids[s.index]) {
       current = { ...repeat(s), side: 'RIGHT', held: zero(), upperHeld: zero(), practice: zero(), extra: zero() }
     } else if (modifiesArms(pose.slug, s.comfort) !== modifiesArms(pose.slug, plan.comfort)) {
       // Restart the demonstration and introduce the new arm placement.
       current = repeat(s)
     }
   }
-  return { ...current, ...plan, ids }
+  return { ...current, ...plan }
 }
 export function switchedAutomatically(before: State, after: State) {
   return before.index === after.index && before.side !== after.side &&
@@ -194,14 +171,8 @@ export function switchedAutomatically(before: State, after: State) {
 }
 
 export function sessionFlow(s: SessionState) {
-  const requested = s.requestedIds
-  // The adapted seated start changes the order, keeping the same exercises.
-  const desk = flows[0]
-  if (requested.length === desk.ids.length && desk.ids.every(id => requested.includes(id)))
-    return desk.name
-  const flow = flows.find(({ ids }) =>
-    ids.length === requested.length && ids.every((id, index) => id === requested[index]))
-  return flow?.name ?? (s.ids.length === 1 ? poses[s.ids[0]].name : 'Custom practice')
+  if (s.flowId) return flowById(s.flowId).name
+  return s.ids.length === 1 ? poses[s.ids[0]].name : 'Custom practice'
 }
 
 export function observedAlignment(s: State) {
