@@ -2,8 +2,10 @@ import { afterEach, expect, it, vi } from 'vitest'
 import translate, { config } from '../api/translate'
 import { documentCodes } from '../server/noteLanguage'
 import { languages } from '../src/catalog'
-import { documentLanguages } from '../src/engine/noteTypes'
-import { recapText, translateRecap } from '../src/recapTranslation'
+import type { RecapSummary } from '../src/practiceHistory'
+import { documentLanguages, type DocumentLanguage } from '../src/engine/noteTypes'
+import { poseName } from '../src/engine/guidedLines'
+import { recapDirection, recapText, translateRecap } from '../src/recapTranslation'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -48,7 +50,7 @@ it.each(documentCodes)('routes auto-detected source text correctly for %s', asyn
   expect(JSON.parse(String(init.body))).toEqual({
     input: 'Preview complete.',
     model: core ? 'mayura:v1' : 'sarvam-translate:v1',
-    mode: core ? 'modern-colloquial' : 'formal',
+    mode: 'formal',
     speaker_gender: 'Male',
     source_language_code: core ? 'auto' : 'en-IN',
     target_language_code: target,
@@ -114,49 +116,139 @@ it('rejects invalid requests before contacting the translator', async () => {
   expect(fetcher).not.toHaveBeenCalled()
 })
 
-it('translates the headline, practice context, recommendation and takeaway without changing measured values', async () => {
-  const english = recapText({
-    date: '28 December', flow: 'రోజూ కొద్దిసేపు', simulated: false,
-    stats: [['1 min 20 s', 'Practice time'], ['72%', 'Upper-body alignment']],
-    poseMetrics: {
-      'seated-side-stretch': {
-        samples: 20, upperSamples: 20, points: 1440, alignedMs: 4200, practiceMs: 23000,
-        recoveredCue: 'Lean toward your right',
-      },
+const targets = Object.keys(documentLanguages) as DocumentLanguage[]
+const practice: RecapSummary = {
+  date: '2026-12-28T10:00:00Z', flowId: 'morning', simulated: false,
+  stats: [['1 min 20 s', 'Practice time'], ['72%', 'Upper-body alignment']],
+  poseMetrics: {
+    'seated-side-stretch': {
+      samples: 20, upperSamples: 20, points: 1440, alignedMs: 4200, practiceMs: 23000,
+      recoveredCue: 'Lean toward your right',
     },
-  }, 'desk', 'en-IN')
+  },
+}
+const preview: RecapSummary = {
+  simulated: true, date: practice.date, flowId: 'desk',
+  stats: [['2', 'Poses previewed'], ['30 s', 'Preview time']],
+}
+const signal = new AbortController().signal
+
+function translator() {
   const fetcher = vi.fn(async (_url: string, init: RequestInit) => {
-    const { texts } = JSON.parse(String(init.body))
-    return Response.json({ texts: texts.map((text: string) => 'Translated ' + text) })
+    const { texts, target_language_code } = JSON.parse(String(init.body))
+    return Response.json({ texts: texts.map((text: string) => target_language_code + ' ' + text) })
   })
   vi.stubGlobal('fetch', fetcher)
-  const translated = await translateRecap(english, 'ur-IN', new AbortController().signal)
+  return fetcher
+}
+
+async function freshTranslator() {
+  vi.resetModules()
+  return (await import('../src/recapTranslation')).translateRecap
+}
+
+it.each(targets)('uses the available hand-written recap and translates only missing copy in %s', async target => {
+  const fetcher = translator()
+  const english = recapText(practice, 'desk', 'en-IN')
+  const translated = await translateRecap(practice, 'desk', target, signal)
+  expect(recapDirection(target)).toBe(['ur-IN', 'ks-IN', 'sd-IN'].includes(target) ? 'rtl' : 'ltr')
+  if (target === 'en-IN') {
+    expect(translated).toEqual(english)
+    expect(fetcher).not.toHaveBeenCalled()
+    return
+  }
+
+  const local = Object.hasOwn(languages, target)
+  const handWritten = recapText(practice, 'desk', target)
+  const missing = ['Practice complete.', 'Practice time', 'Upper-body alignment', 'Share / Save card', 'Back to practice']
   const [url, init] = fetcher.mock.calls[0]
   expect(url).toBe('/api/translate')
   expect(JSON.parse(String(init.body))).toEqual({
-    source_language_code: 'en-IN', target_language_code: 'ur-IN',
-    texts: ['Practice complete.', '28 December', 'Next recommended flow', 'Desk & Seated Calm',
-      'Practice time', 'Upper-body alignment', english.highlight],
+    source_language_code: 'en-IN', target_language_code: target,
+    texts: local ? missing : [...missing, english.subtitle, 'Next recommended flow', 'Desk & Seated Calm', english.highlight],
   })
   expect(english.highlight).toMatch(/corrected your form/)
+  const prefix = target + ' '
   expect(translated).toEqual({
-    customName: 'రోజూ కొద్దిసేపు',
-    headline: 'Translated Practice complete.', subtitle: 'Translated 28 December',
-    nextLabel: 'Translated Next recommended flow', nextName: 'Translated Desk & Seated Calm',
-    stats: [['1 min 20 s', 'Translated Practice time'], ['72%', 'Translated Upper-body alignment']],
-    highlight: 'Translated ' + english.highlight,
+    customName: undefined,
+    headline: prefix + english.headline,
+    subtitle: local ? handWritten.subtitle : prefix + english.subtitle,
+    nextLabel: local ? handWritten.nextLabel : prefix + english.nextLabel,
+    nextName: local ? handWritten.nextName : prefix + english.nextName,
+    stats: [['1 min 20 s', prefix + 'Practice time'], ['72%', prefix + 'Upper-body alignment']],
+    highlight: local ? handWritten.highlight : prefix + english.highlight,
+    shareLabel: prefix + 'Share / Save card', homeLabel: prefix + 'Back to practice',
   })
+  if (local) {
+    expect(translated.highlight).not.toBe(english.highlight)
+    expect(translated.subtitle).not.toMatch(/December|Morning/)
+    const pose = { ...practice, flowId: undefined, flow: 'Five-Pointed Star' }
+    const single = await translateRecap(pose, 'desk', target, signal)
+    expect(single.subtitle).toContain(poseName('five-pointed-star', target as keyof typeof languages))
+    expect(single.customName).toBeUndefined()
+  }
+
+  const rest = await translateRecap(preview, 'desk', target, signal)
+  const { texts } = JSON.parse(String(fetcher.mock.calls[1][1].body))
+  const label = 'Guided preview · Camera off'
+  const subtitle = recapText(preview, 'desk', target).subtitle
+  expect(texts).toEqual(['Preview complete.', 'Poses previewed', 'Preview time', local ? label : subtitle])
+  expect(rest.subtitle).toBe(local ? subtitle.replace(label, prefix + label) : prefix + subtitle)
+  expect(rest.highlight).toBeUndefined()
+  expect(await translateRecap(practice, 'desk', target, signal)).toEqual(translated)
+  expect(fetcher).toHaveBeenCalledTimes(2)
 })
 
-it('does not cache an incomplete, offline or failed translation as a successful recap', async () => {
-  const preview = recapText({ simulated: true, stats: [], date: '28 December', flowId: 'desk' }, 'desk', 'en-IN')
-  expect(preview.subtitle).toContain('Desk & Seated Calm · Guided preview · Camera off')
-  expect(preview.highlight).toBeUndefined()
+it('keeps custom routine names private and reuses translations across new values and sessions', async () => {
+  const translateRecap = await freshTranslator()
+  const fetcher = translator()
+  const result = { simulated: false, date: '28 December', flow: 'రోజూ కొద్దిసేపు', stats: [['1', 'Poses completed']] }
+  for (const code of ['hi-IN', 'ur-IN'] as const) {
+    const first = await translateRecap(result, 'desk', code, signal)
+    expect(first.customName).toBe(result.flow)
+    const next = { ...result, flow: 'Another private title', stats: [['15', 'Poses completed']] }
+    const second = await translateRecap(next, 'desk', code, signal)
+    expect(second.customName).toBe(next.flow)
+    expect(second.stats).toEqual([['15', code + ' Poses completed']])
+  }
+  expect(fetcher).toHaveBeenCalledTimes(2)
+  for (const [, init] of fetcher.mock.calls) expect(String(init.body)).not.toMatch(/రోజూ|Another private title/)
+})
+
+it('bounds the cache and requests only evicted or unseen strings on a later visit', async () => {
+  const translateRecap = await freshTranslator()
+  const fetcher = translator()
+  const recap = (index: number) => translateRecap({
+    ...preview, stats: [['1', 'Label ' + index]],
+  }, 'desk', 'bn-IN', signal)
+  for (let i = 0; i < 270; i++) await recap(i)
+  fetcher.mockClear()
+  await recap(269)
+  expect(fetcher).not.toHaveBeenCalled()
+  await recap(0)
+  expect(JSON.parse(String(fetcher.mock.calls[0][1].body)).texts).toEqual(['Label 0'])
+})
+
+it('does not cache an incomplete, offline, cancelled or failed translation', async () => {
+  const translateRecap = await freshTranslator()
+  translator()
+  await translateRecap(preview, 'desk', 'sa-IN', signal)
   const fetcher = vi.fn()
   vi.stubGlobal('fetch', fetcher)
-  for (const response of [new Response(null, { status: 500 }), Response.json({ texts: ['A'] }),
-    Response.json({ texts: ['A', 'B', 'C', 'D'], fallback: true }), Response.json({ texts: ['A', 2, 'C', 'D'] })]) {
+  const result = { ...preview, stats: [['1', 'Uncached label']] }
+  for (const response of [new Response(null, { status: 500 }), Response.json({ texts: [] }),
+    Response.json({ texts: ['A'], fallback: true }), Response.json({ texts: [2] })]) {
     fetcher.mockResolvedValueOnce(response)
-    await expect(translateRecap(preview, 'sa-IN', new AbortController().signal)).rejects.toThrow()
+    await expect(translateRecap(result, 'desk', 'sa-IN', signal)).rejects.toThrow()
   }
+  expect(fetcher).toHaveBeenCalledTimes(4)
+  const controller = new AbortController()
+  fetcher.mockImplementationOnce(async () => {
+    controller.abort()
+    return Response.json({ texts: ['A'] })
+  })
+  await expect(translateRecap(result, 'desk', 'sa-IN', controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+  const retry = translator()
+  await translateRecap(result, 'desk', 'sa-IN', signal)
+  expect(retry).toHaveBeenCalledOnce()
 })

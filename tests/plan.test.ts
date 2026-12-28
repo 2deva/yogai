@@ -4,7 +4,8 @@ import { languages, poses, type Language } from '../src/catalog'
 import { formatMinutes } from '../src/duration'
 import { practicePlan } from '../src/engine/comfort'
 import { legacyTags } from '../src/engine/noteTypes'
-import { fallbackRoutine, offlineRoutine, type RoutinePlan } from '../src/engine/routinePlan'
+import { fallbackRoutine, offlineRoutine, requestedMinutes, routineLanguage, type RoutinePlan } from '../src/engine/routinePlan'
+import { initial } from '../src/engine/sessionMachine'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -66,7 +67,8 @@ it('checks comfort before sharing only the request and validated preferences wit
   const body = JSON.parse(String(calls[1][1].body))
   expect(body).toMatchObject({ model: 'gemma4', temperature: 0.2, max_tokens: 500, response_format: { type: 'json_object' } })
   expect(JSON.parse(body.messages[1].content)).toEqual({ prompt, guardrails: ['knee-gentle'] })
-  expect(body.messages[0].content).not.toMatch(/chair|warrior|tree|goddess|five-pointed-star/)
+  expect(body.messages[0].content).not.toMatch(/chair|warrior|tree|goddess/)
+  expect(body.messages[0].content).toContain('five-pointed-star')
   expect(result).toEqual({
     title: routine.title, goal: routine.goal, rationale: routine.rationale, poseIndices: [0, 1, 5],
     poseSlugs: routine.poses, estimatedSeconds: 80, language_code: 'en-IN', guardrails: ['knee-gentle'], fallback: false,
@@ -95,7 +97,7 @@ it.each([
   ['knee-gentle', ['tree', 'chair', 'warrior-i', 'warrior-ii', 'goddess']],
   ['back-gentle', ['standing-side-bend', 'seated-side-stretch', 'triangle']],
   ['shoulder-gentle', ['raised-arms', 'warrior-i', 'chair', 'standing-side-bend', 'seated-side-stretch']],
-  ['balance-support', ['tree', 'triangle', 'mountain', 'raised-arms']],
+  ['balance-support', ['tree', 'triangle', 'mountain', 'raised-arms', 'five-pointed-star']],
 ] as const)('filters poses that conflict with %s even when generation ignores instructions', async (id, blocked) => {
   service({ ...routine, poses: [...blocked, 'seated-namaste', 'seated-cactus'] }, { [id]: 0.7 })
   expect(await create()).toMatchObject({
@@ -103,7 +105,7 @@ it.each([
   })
 })
 
-it('permits only the twelve specified poses, retaining the order and nonadjacent repeats', async () => {
+it('permits all thirteen catalog poses, retaining the order and nonadjacent repeats', async () => {
   const calls = service({
     ...routine, title: '  Slow    start\n', poses: [
       'five-pointed-star', 4, 'chair', 'chair', 'fake', {}, null, 'chair', 'warrior-i',
@@ -112,13 +114,21 @@ it('permits only the twelve specified poses, retaining the order and nonadjacent
   })
   const result = await create()
   expect(result).toMatchObject({
-    title: 'Slow start', fallback: false, poseIndices: [8, 9, 0, 8, 7],
-    poseSlugs: ['chair', 'warrior-i', 'mountain', 'chair', 'triangle'],
+    title: 'Slow start', fallback: false, poseIndices: [2, 8, 9, 0, 8],
+    poseSlugs: ['five-pointed-star', 'chair', 'warrior-i', 'mountain', 'chair'],
   })
   expect(result.estimatedSeconds).toBe(practicePlan(result.poseIndices, []).estimatedSeconds)
-  expect(formatMinutes(result.estimatedSeconds)).toBe('3 min')
+  expect(formatMinutes(result.estimatedSeconds)).toBe('2 min')
   const system = JSON.parse(String(calls[1][1].body)).messages[0].content
-  for (const pose of poses) expect(system.includes(pose.slug)).toBe(pose.slug !== 'five-pointed-star')
+  for (const pose of poses) expect(system).toContain(pose.slug)
+})
+
+it('permits the grounded, low-arm star variation with shoulder, knee and back limits', async () => {
+  service({ ...routine, poses: ['raised-arms', 'five-pointed-star', 'mountain'] })
+  const guardrails = ['shoulder-gentle', 'knee-gentle', 'back-gentle']
+  const plan = await create({ prompt, guardrails })
+  expect(plan.poseSlugs).toEqual(['five-pointed-star', 'mountain'])
+  expect(initial(plan)).toMatchObject({ ids: [2, 0], comfort: { shoulders: true, knees: true, back: true } })
 })
 
 it.each([
@@ -126,7 +136,7 @@ it.each([
   { bad: new Response(null, { status: 429 }) },
   { bad: 'Some words before {"poses":[]}' },
   { bad: null },
-  { bad: { ...routine, poses: ['mountain', 'five-pointed-star', 'mountain'] } },
+  { bad: { ...routine, poses: ['mountain', 'triangle', 'mountain'] } },
   { bad: { ...routine, poses: 'mountain' } },
   { bad: { ...routine, title: '<a>Try this</a>' } },
   { bad: { ...routine, title: ' ' } },
@@ -143,9 +153,9 @@ it.each([
 })
 
 it('keeps planning after a scoring timeout, using explicit multilingual findings', async () => {
-  const calls = service(routine, new DOMException('Out of time', 'TimeoutError'))
-  const result = await create({ prompt: 'घुटने में दर्द है।' })
-  expect(result).toMatchObject({ guardrails: ['knee-gentle'], fallback: false })
+  const calls = service({ ...offlineRoutine('hi-IN', []), poses: routine.poses }, new DOMException('Out of time', 'TimeoutError'))
+  const result = await create({ prompt: 'घुटने में दर्द है।', language_code: 'ta-IN' })
+  expect(result).toMatchObject({ guardrails: ['knee-gentle'], language_code: 'hi-IN', fallback: false })
   expect(calls).toHaveLength(2)
 })
 
@@ -164,7 +174,54 @@ it.each(codes)('produces native %s routine descriptions with or without generati
   const calls = service({ ...routine, title, goal, rationale })
   const generated = await create(body)
   expect(generated).toMatchObject({ language_code: code, title, goal, rationale, fallback: false })
-  expect(JSON.parse(String(calls[1][1].body)).messages[0].content).toContain(code)
+  const system = JSON.parse(String(calls[1][1].body)).messages[0].content
+  expect(system).toContain('natural, everyday yoga wording')
+  if (code === 'en-IN') {
+    expect(system).toContain('Write all three descriptions in clear English.')
+    expect(system).not.toMatch(/native script|en-IN|English \(India\)/)
+  } else expect(system).toContain(`${code}) in native script`)
+})
+
+it.each([
+  ['5 minutes', 5], ['5 min', 5], ['Just 4.5 mins.', 5], ['4.49-minute routine', 4], ['6MIN', 6],
+  ['5 मिनट', 5], ['५ मिनट', 5], ['५.५ मिनिटे', 6], ['5 నిమిషాలు', 5], ['౭ నిమిషాల యోగా', 7],
+  ['௯ நிமிடங்கள்', 9], ['೩ ನಿಮಿಷಗಳು', 3], ['൨ മിനിറ്റ്', 2], ['৮ মিনিট', 8], ['૪ મિનિટ', 4],
+  ['੬ ਮਿੰਟ', 6], ['୫ ମିନିଟ୍', 5], ['० मिनट', 1], ['0.3 min', 1], ['२१ मिनट', 15],
+  ['5 poses, 30 seconds each', undefined], ['2 mindfulness poses', undefined],
+] as const)('parses and rounds the requested time in “%s”', (text, minutes) => {
+  expect(requestedMinutes(text)).toBe(minutes)
+})
+
+it.each([
+  ['సాధన', 'hi-IN', 'te-IN'], ['ஓய்வு', 'te-IN', 'ta-IN'], ['योग', 'en-IN', 'hi-IN'],
+  ['যোগ', 'ta-IN', 'bn-IN'], ['ವಿರಾಮ', 'te-IN', 'kn-IN'], ['യോഗ', 'mr-IN', 'ml-IN'],
+  ['યોગ', 'bn-IN', 'gu-IN'], ['ਯੋਗ', 'kn-IN', 'pa-IN'], ['ଯୋଗ', 'ml-IN', 'od-IN'],
+  ['५ मिनट योग', 'mr-IN', 'mr-IN'], ['५ min seated', 'pa-IN', 'pa-IN'],
+  ['मुझे थोड़ी देर योग करना है', 'te-IN', 'hi-IN'],
+  ['A short mental break', 'mr-IN', 'mr-IN'], ['बसे తెలుగు', 'gu-IN', 'gu-IN'],
+] as const)('resolves “%s” against the previous voice language %s', (text, previous, expected) => {
+  expect(routineLanguage(text, previous)).toBe(expected)
+})
+
+it.each([
+  ['seated-namaste', 'seated-cactus'],
+  ['seated-namaste', 'seated-cactus', 'seated-side-stretch', 'seated-namaste'],
+  ['standing-side-bend', 'triangle'],
+  ['mountain', 'warrior-i', 'tree', 'warrior-ii', 'mountain'],
+])('fits %s and the rest of its sequence to 1–15 minutes, including both sides', async (...slugs) => {
+  service({ ...routine, poses: slugs })
+  for (let minutes = 1; minutes <= 15; minutes++) {
+    const plan = await create({ prompt: `A ${minutes} minute practice` })
+    expect(plan.fallback).toBe(false)
+    expect(plan.poseSlugs.every((slug, i) => slugs.includes(slug) && slug !== plan.poseSlugs[i - 1])).toBe(true)
+    expect(plan.estimatedSeconds).toBe(minutes * 60)
+    const practice = initial(plan)
+    expect(practice.ids).toEqual(plan.poseIndices)
+    expect(practice.holdSeconds).toEqual(plan.holdSeconds)
+    expect(practice.holdSeconds.every(hold => Number.isInteger(hold) && hold >= 15 && hold <= 25)).toBe(true)
+    expect(practice.estimatedSeconds).toBe(minutes * 60)
+    expect(practice.releasePauseSeconds).toBe(0)
+  }
 })
 
 it('uses localized copy when generation ignores the requested language', async () => {

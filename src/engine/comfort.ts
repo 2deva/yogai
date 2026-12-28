@@ -113,13 +113,17 @@ export function practicePlan(request: PracticeRequest, guardrails: readonly stri
     if (comfort.knees) reasons.push('Stay seated to avoid deep knee bends.')
   }
   const ids = [...past, ...adapted]
-  const holdSeconds = ids.map((id, index) => routine?.holdSeconds?.[index] ?? poses[id].holdSeconds)
-  const releasePauseSeconds = routine?.releasePauseSeconds ?? 0
+  // Explicit custom holds budget active practice per side. A coincidental
+  // match with a guided flow must not add its timings or release pauses.
+  const holds = isCustomRoutine(request) ? request.holdSeconds : undefined
+  const timing = holds ? undefined : routine
+  const holdSeconds = ids.map((id, index) => holds?.[index] ?? timing?.holdSeconds?.[index] ?? poses[id].holdSeconds)
+  const releasePauseSeconds = timing?.releasePauseSeconds ?? 0
   // Estimate setup and release for each actual side, including substitutions.
   // These seconds are never credited as measured practice.
   const estimatedSeconds = ids.reduce((total, id, index) => total +
     (poses[id].activeScreenSide ? 2 : 1) *
-    (holdSeconds[index] + releasePauseSeconds + (routine?.guidanceSeconds ?? 0)), 0)
+    (holdSeconds[index] + releasePauseSeconds + (timing?.guidanceSeconds ?? 0)), 0)
   return {
     flowId: isCustomRoutine(request) ? undefined : routine?.id, request, requestedIds, ids, holdSeconds, releasePauseSeconds, estimatedSeconds,
     comfort, swaps, adaptationReason: reasons.join(' '),

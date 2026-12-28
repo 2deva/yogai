@@ -8,7 +8,8 @@ import { languages, type Language, type PracticeRequest } from '../src/catalog'
 import { savePreferences, preferences } from '../src/engine/guardrails'
 import { fallbackRoutine, offlineRoutine } from '../src/engine/routinePlan'
 import { practiceHistory, sessionFlow } from '../src/practiceHistory'
-import { initial, updatePlan } from '../src/engine/sessionMachine'
+import { initial, targetMs, tick, updatePlan } from '../src/engine/sessionMachine'
+import { finishHold, practicing } from './sessionFixture'
 
 vi.mock('zustand', () => ({ useStore: (store: { getState(): unknown }) => store.getState() }))
 
@@ -91,6 +92,64 @@ it('sends only the request, voice language and current preferences, and falls ba
     prompt: 'A short break', language_code: 'te-IN', guardrails: saved,
   })
   for (let i = 0; i < 3; i++) expect(await request()).toEqual(offlineRoutine('te-IN', saved))
+})
+
+it('practices the requested minutes from the preview, with temporary limits and bilateral holds', async () => {
+  const prompt = '౫ నిమిషాలు కూర్చొని యోగా'
+  const plan = fallbackRoutine(prompt, 'te-IN', ['knee-gentle'])
+  const network = vi.fn().mockResolvedValue(Response.json(plan))
+  vi.stubGlobal('fetch', network)
+  const received = await createRoutine(prompt, 'hi-IN', [], new AbortController().signal)
+  expect(JSON.parse(network.mock.calls[0][1].body).language_code).toBe('te-IN')
+  expect(received).toEqual(plan)
+  expect(received.poseIndices.length).toBeGreaterThan(5)
+  const start = vi.fn<(request: PracticeRequest) => void>()
+  expect(renderToStaticMarkup(createElement(RoutinePreview, { start, plan }))).toContain('5 min')
+  findButton(RoutinePreview({ start, plan: received }))!()
+  let s = practicing(start.mock.calls[0][0])
+  expect(s.ids).toEqual(plan.poseIndices)
+  expect(s.holdSeconds).toEqual(plan.holdSeconds)
+  expect(s.comfort.knees).toBe(true)
+  s = updatePlan(s, ['balance-support'])
+  expect(s.comfort).toMatchObject({ knees: true, balance: true })
+  expect(s.holdSeconds).toEqual(plan.holdSeconds)
+  let now = 0
+  while (s.lifecycle.phase === 'active') {
+    const hold = targetMs(s)
+    expect(hold).toBe(plan.holdSeconds![s.index] * 1000)
+    for (let t = 0; t <= hold; t += 1000) s = tick(s, now + t, 100)
+    expect(s.lifecycle.phase).toBe('completing')
+    s = finishHold(s, now + hold)
+    now += hold + 4000
+  }
+  expect(s.lifecycle.phase).toBe('done')
+  expect(s.completed).toBe(plan.poseIndices.length)
+  expect(s.elapsed).toBe(300000)
+  expect(s.poseMetrics['seated-side-stretch']?.sides?.LEFT?.practiceMs).toBeGreaterThan(0)
+})
+
+it('keeps the requested time and language when the service fails or returns invalid holds', async () => {
+  const prompt = '३.५ मिनट के लिए योग'
+  const saved = ['shoulder-gentle']
+  const fallback = offlineRoutine('hi-IN', saved, prompt)
+  const bad = { ...fallback, fallback: false }
+  const network = vi.fn().mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(Response.json({ ...bad, holdSeconds: [] }))
+    .mockResolvedValueOnce(Response.json({ ...bad, holdSeconds: [30, 10, ...bad.holdSeconds!.slice(2)] }))
+    .mockResolvedValueOnce(Response.json({ ...bad, estimatedSeconds: 100 }))
+  vi.stubGlobal('fetch', network)
+  expect(fallback.estimatedSeconds).toBe(240)
+  for (let i = 0; i < 4; i++)
+    expect(await createRoutine(prompt, 'ta-IN', saved, new AbortController().signal)).toEqual(fallback)
+})
+
+it('keeps long sequences keyboard accessible and numbers every previewed step', () => {
+  const plan = offlineRoutine('en-IN', [], '15 minutes')
+  const html = renderToStaticMarkup(createElement(RoutinePreview, { start: vi.fn(), plan }))
+  expect(html).toMatch(/<ol [^>]*tabindex="0"/i)
+  expect(html.match(/<li>/g)).toHaveLength(45)
+  expect(html).toContain('45. Seated Calm Breath')
+  expect(html.match(/<small>20 s<\/small>/g)).toHaveLength(45)
 })
 
 it('stops the Home microphone before opening practice and never uploads that recording', async () => {

@@ -15,13 +15,26 @@ afterEach(() => {
   noteScan.setState({ reading: false, status: '' })
 })
 
-function clipRequest(language?: string, purpose?: string, bytes = 'voice') {
+function clipRequest(language?: string, purpose?: string, bytes = 'voice', type = 'audio/webm') {
   const form = new FormData()
-  form.set('file', new Blob([bytes], { type: 'audio/webm' }), 'note.webm')
+  form.set('file', new Blob([bytes], { type }), 'note.webm')
   if (language) form.set('language_code', language)
   if (purpose) form.set('purpose', purpose)
   return new Request('https://localhost/api/dictate', { method: 'POST', body: form })
 }
+
+it.each(['audio/webm;codecs=opus', 'video/webm;codecs=opus', 'video/mp4;codecs=mp4a.40.2', 'audio/mp4',
+  'application/ogg; codecs=opus', 'application/octet-stream; codecs=opus'])(
+  'accepts recorder clips with MIME type %s', async type => {
+    vi.stubEnv('SARVAM_API_KEY', 'test-key')
+    const send = vi.fn(async () => Response.json({ text: 'A short stretch.' }))
+    vi.stubGlobal('fetch', send)
+    const response = await dictate(clipRequest('en-IN', 'comfort', 'speech', type))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ text: 'A short stretch.' })
+    expect(send).toHaveBeenCalledOnce()
+  },
+)
 
 it.each([...documentCodes, 'or-IN', 'auto', 'unknown', undefined])(
   'sends the short clip and clean writing preferences for %s', async code => {
@@ -76,6 +89,7 @@ it('rejects invalid uploads and stays offline without a key', async () => {
     new Request('https://localhost/', { method: 'POST', body: new FormData() }),
     new Request('https://localhost/', { method: 'POST', body: 'text' }),
     clipRequest('hi-IN', 'unknown-purpose'), clipRequest('en-IN', 'routine', ''),
+    clipRequest('en-IN', 'comfort', 'invalid', 'video/avi;codecs=opus'),
   ]) expect((await dictate(req)).status).toBe(400)
   vi.stubEnv('SARVAM_API_KEY', '')
   expect(await (await dictate(clipRequest())).json()).toMatchObject({ offline: true, text: '' })

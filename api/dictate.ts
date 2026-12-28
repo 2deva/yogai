@@ -13,9 +13,11 @@ export default endpoint({ text: '', transcript: '', language_code: 'auto', degra
   const input = await req.formData().catch(() => null)
   const file = input?.get('file')
   const purpose = input?.get('purpose') ?? 'comfort'
-  if (!(file instanceof Blob) || !file.size || (purpose !== 'comfort' && purpose !== 'routine') ||
-      (file.type && !file.type.startsWith('audio/') &&
-        !['application/octet-stream', 'application/ogg', 'video/webm', 'video/mp4'].includes(file.type)))
+  if (!(file instanceof Blob) || !file.size || (purpose !== 'comfort' && purpose !== 'routine'))
+    return new Response(null, { status: 400 })
+  const mime = file.type.split(';')[0].trim().toLowerCase()
+  if (file.type && !mime.startsWith('audio/') &&
+      !['application/octet-stream', 'application/ogg', 'video/webm', 'video/mp4'].includes(mime))
     return new Response(null, { status: 400 })
   if (file.size > 8 * 1024 * 1024) return new Response(null, { status: 413 })
   const language = documentLanguage(input?.get('language_code'))

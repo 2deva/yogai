@@ -27,7 +27,7 @@ import {
 } from 'lucide-react'
 import { isCustomRoutine, isStandingPlaceholder, languages, poses, type Language, type PracticeRequest } from './catalog'
 import { documentLanguages, type DocumentLanguage } from './engine/noteTypes'
-import { recapText, translateRecap, type RecapText } from './recapTranslation'
+import { recapDirection, recapText, translateRecap, type RecapText } from './recapTranslation'
 import { coachLanguage } from './engine/coachLanguage'
 import { Lotus } from './Art'
 import { adaptationQuestion, Home, trial } from './Home'
@@ -508,9 +508,7 @@ function summary(s: ReturnType<typeof initial>, language?: Language): RecapSumma
     poseMetrics: s.simulated ? undefined : s.poseMetrics,
     completed: s.simulated ? undefined : s.completed,
     language,
-    date: new Date().toLocaleDateString('en-IN', {
-      day: 'numeric', month: 'long', year: 'numeric',
-    }),
+    date: new Date().toISOString(),
   }
 }
 function Recap({ home, result, start }: {
@@ -520,106 +518,107 @@ function Recap({ home, result, start }: {
 }) {
   const { guardrails } = useStore(preferences)
   const [error, setError] = useState(false)
-  const [selected, setSelected] = useState<DocumentLanguage | ''>('')
-  const [translations, setTranslations] = useState<Partial<Record<DocumentLanguage, RecapText>>>({})
-  const [unavailable, setUnavailable] = useState(false)
-  const request = useRef<AbortController | null>(null)
-  useEffect(() => () => request.current?.abort(), [])
-  if (!result) return (
+  const original = result?.language && result.language !== 'unknown' && Object.hasOwn(documentLanguages, result.language)
+    ? result.language : 'en-IN'
+  const [selected, setSelected] = useState<DocumentLanguage>(original)
+  const [translation, setTranslation] = useState<RecapText | null>()
+  const next = result && recommendedFlow(result.flowId ?? result.flow, guardrails,
+    result.simulated ? undefined : result.poseMetrics, result.completed).id
+
+  useEffect(() => {
+    if (!result || !next || selected === 'en-IN') return
+    const controller = new AbortController()
+    translateRecap(result, next, selected, controller.signal).then(
+      copy => { if (!controller.signal.aborted) setTranslation(copy) },
+      () => { if (!controller.signal.aborted) setTranslation(null) },
+    )
+    return () => controller.abort()
+  }, [result, next, selected])
+
+  if (!result || !next) return (
     <section className="recap">
       <h1>No practice to recap yet.</h1>
       <button className="pill" onClick={home}>Back to practice <ArrowRight /></button>
     </section>
   )
   const { simulated } = result
-  const original = !result.language || result.language === 'unknown' ? 'en-IN' : result.language
-  const next = recommendedFlow(result.flowId ?? result.flow, guardrails,
-    simulated ? undefined : result.poseMetrics, result.completed)
-  const english = recapText(result, next.id, 'en-IN')
-  const translated = selected === 'en-IN' ? english : selected ? translations[selected] : undefined
-  const loading = !!selected && !translated
-  const language = translated && selected ? selected : original
-  const labelLanguage = translated && selected ? selected : 'en-IN'
-  const copy = translated ?? (original === 'en-IN' ? english : recapText(result, next.id, original))
+  const loading = selected !== 'en-IN' && translation === undefined
+  const language = (translation || Object.hasOwn(languages, selected)) ? selected : original
+  const labelLanguage = translation ? selected : 'en-IN'
+  const direction = recapDirection(language)
+  const copy = translation ?? recapText(result, next, language)
   const { stats, highlight } = copy
   const subtitle = [copy.customName, copy.subtitle].filter(Boolean).join(' · ')
 
-  async function readIn(code: DocumentLanguage | '') {
-    request.current?.abort()
-    setSelected(code)
-    setUnavailable(false)
-    if (!code || code === 'en-IN' || translations[code]) return
-    const controller = request.current = new AbortController()
-    try {
-      const text = await translateRecap(english, code, controller.signal)
-      if (!controller.signal.aborted) setTranslations(cache => ({ ...cache, [code]: text }))
-    } catch {
-      if (controller.signal.aborted) return
-      setSelected('')
-      setUnavailable(true)
-    }
-  }
   return (
     <motion.section
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       className="recap"
+      lang={language}
+      dir={direction}
     >
-      <div className="brand">
+      <div className="brand" dir="ltr">
         <Lotus />
         YOGAI
       </div>
-      <label className="recap-language">
-        Read recap in
-        <select
-          aria-label="Read recap in"
-          value={selected || (original === 'en-IN' ? 'en-IN' : '')}
-          onChange={event => void readIn(event.target.value as DocumentLanguage | '')}
-        >
-          {original !== 'en-IN' && <option value="">Original</option>}
-          {Object.entries(documentLanguages).map(([code, name]) => (
-            <option key={code} value={code} lang={code}>{name}</option>
-          ))}
-        </select>
-      </label>
-      {loading && <p className="translation-status" role="status">Translating recap…</p>}
-      {unavailable && <p className="translation-status" role="status">Translation unavailable. Showing your original recap.</p>}
-      <p lang={language}>{subtitle}</p>
-      <h1 lang={labelLanguage} dir="auto">
+      <p lang={language}>{copy.customName && <><bdi>{copy.customName}</bdi> · </>}{copy.subtitle}</p>
+      <h1 lang={labelLanguage}>
         {labelLanguage !== 'en-IN' ? copy.headline : <>{simulated ? 'Preview' : 'Practice'} <em>complete.</em></>}
       </h1>
       <div className="stats" lang={labelLanguage}>
         {stats.map(([v, k], index) => (
           <div key={index}>
-            {v}
-            <small dir="auto">{k}</small>
+            <bdi dir="ltr">{v}</bdi>
+            <small>{k}</small>
           </div>
         ))}
       </div>
-      {highlight && <p className="practice-highlight" lang={language} dir="auto">{highlight}</p>}
-      <button className="next-flow" onClick={() => start(next.id, simulated)}>
-        <span lang={language} dir="auto">
+      {highlight && <p className="practice-highlight">{highlight}</p>}
+      <button className="next-flow" onClick={() => start(next, simulated)}>
+        <span>
           <small>{copy.nextLabel}</small>
           {copy.nextName}
         </span>
         <ArrowRight />
       </button>
-      <div className="recap-actions">
+      <div className="recap-actions" lang={labelLanguage}>
         <button
           className="pill primary"
           disabled={loading}
           onClick={() => {
             setError(false)
-            void shareCard(subtitle, stats, copy).catch(() => setError(true))
+            void shareCard(subtitle, stats, copy, direction).catch(() => setError(true))
           }}
         >
-          <Share2 /> Share / Save card
+          <Share2 /> {copy.shareLabel}
         </button>
         <button className="pill" onClick={home}>
-          Back to practice <ArrowRight />
+          {copy.homeLabel} <ArrowRight />
         </button>
       </div>
-      {error && <p role="alert">Couldn’t save your card. Please try again.</p>}
+      {error && <p role="alert" lang="en" dir="ltr">Couldn’t save your card. Please try again.</p>}
+      <label className="recap-language" lang={selected} dir={recapDirection(selected)}>
+        <Globe2 />
+        {documentLanguages[selected]}
+        <ChevronDown />
+        <select
+          aria-label="Read recap in"
+          value={selected}
+          onChange={event => {
+            setTranslation(undefined)
+            setSelected(event.target.value as DocumentLanguage)
+          }}
+        >
+          {Object.entries(documentLanguages).map(([code, name]) => (
+            <option key={code} value={code} lang={code} dir="auto">{name}</option>
+          ))}
+        </select>
+      </label>
+      {loading && <p className="translation-status" role="status" lang="en" dir="ltr">Translating recap…</p>}
+      {translation === null && <p className="translation-status" role="status" lang="en" dir="ltr">
+        Translation unavailable. You can still save this recap.
+      </p>}
     </motion.section>
   )
 }
@@ -640,7 +639,10 @@ function App() {
   function start(request: PracticeRequest, demo = false) {
     const next = navigation.start(demo)
     if (!next) return
-    if (isCustomRoutine(request) && language === 'unknown') setDetected(request.language_code)
+    if (isCustomRoutine(request)) {
+      setDetected(request.language_code)
+      if (language !== 'unknown') setLanguage(request.language_code)
+    }
     setMedia(requestPracticeMedia(demo, next.exit))
     session.setState(initial(request, demo, preferences.getState().guardrails))
     setPage(next)

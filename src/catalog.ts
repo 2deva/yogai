@@ -156,6 +156,7 @@ export type FlowId = 'desk' | 'surya' | 'morning' | 'balance-strength' | 'streng
 export type CustomPractice = {
   title: string
   poseIndices: readonly number[]
+  holdSeconds?: readonly number[]
   guardrails: readonly string[]
   language_code: Exclude<Language, 'unknown'>
 }

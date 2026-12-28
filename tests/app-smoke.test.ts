@@ -132,6 +132,9 @@ it.each(routines.flatMap(flow => voices.map(language => ({ flow, language }))))(
     const name = flowCopy(flow.id, language).name
     expect(html).toContain(`<p lang="${language}">${name} · Guided preview`)
     expect(html).toContain(`<small>${nextFlowLabel(language)}</small>${name}`)
+    expect(html).toMatch(new RegExp(`<option value="${language}"[^>]*selected=""`))
+    expect(html).not.toContain('Original')
+    expect(html.includes('Translating recap…')).toBe(language !== 'en-IN')
     if (language !== 'en-IN') expect(html).not.toContain(flow.name)
   },
 )
@@ -379,11 +382,12 @@ it('starts the adapted stretch and removes one reviewed protection without clear
   }
 })
 
-it('offers all 23 reading languages on the recap alone, with no automatic translation', async () => {
+it('offers all 23 reading languages and defaults an unset session language to English', async () => {
   const fetcher = vi.fn()
   vi.stubGlobal('fetch', fetcher)
   const html = await renderRoute('/?screen=recap')
   expect(html).toContain('aria-label="Read recap in"')
+  expect(html).toMatch(/<option value="en-IN"[^>]*selected=""/)
   expect(html.match(/<option /g)).toHaveLength(23)
   for (const [code, name] of Object.entries(documentLanguages)) {
     expect(html).toContain('value="' + code + '"')
@@ -391,4 +395,14 @@ it('offers all 23 reading languages on the recap alone, with no automatic transl
   }
   expect(html).not.toMatch(/Auto-detect|Mayura|Sarvam/)
   expect(fetcher).not.toHaveBeenCalled()
+})
+
+it('isolates numeric values and keeps an unknown-language session in English', async () => {
+  const html = await renderRoute('/#recap', {
+    simulated: false, language: 'unknown', date: '28 December', stats: [['100%', 'Alignment'], ['2 min', 'Practice time']],
+  })
+  expect(html).toContain('<bdi dir="ltr">100%</bdi>')
+  expect(html).toContain('<bdi dir="ltr">2 min</bdi>')
+  expect(html).toMatch(/<option value="en-IN"[^>]*selected=""/)
+  expect(html).not.toMatch(/Translating recap|Original/)
 })

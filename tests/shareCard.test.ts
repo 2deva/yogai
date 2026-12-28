@@ -11,6 +11,8 @@ afterEach(() => {
 function setup() {
   vi.useFakeTimers()
   const ctx = {
+    direction: 'inherit',
+    font: '',
     createLinearGradient: () => ({ addColorStop: vi.fn() }),
     fillRect: vi.fn(),
     beginPath: vi.fn(),
@@ -21,6 +23,7 @@ function setup() {
   }
   const link = { click: vi.fn(), download: '' }
   const canvas = {
+    height: 0,
     getContext: () => ctx,
     toBlob: (done: BlobCallback, type: string) => done(new Blob([], { type })),
   }
@@ -30,7 +33,7 @@ function setup() {
   const share = vi.fn()
   const canShare = vi.fn(() => true)
   vi.stubGlobal('navigator', { share, canShare })
-  return { share, canShare, link, ctx }
+  return { share, canShare, link, ctx, canvas }
 }
 
 it('shares a preview PNG without claiming a measured alignment', async () => {
@@ -101,4 +104,69 @@ it('saves the translated headline, labels, recommendation and coaching takeaway 
   ])
   expect(ctx).toMatchObject({ direction: 'rtl' })
   expect(share).toHaveBeenCalledOnce()
+})
+
+it('measures and draws RTL columns from the right while keeping durations and percentages LTR', async () => {
+  const { ctx } = setup()
+  const measured = new Map<string, string>()
+  const drawn = new Map<string, { x: number, dir: string }>()
+  ctx.measureText = text => {
+    measured.set(text, ctx.direction)
+    return { width: text.length * 20 }
+  }
+  ctx.fillText.mockImplementation((text, x) => drawn.set(text, { x, dir: ctx.direction }))
+  await shareCard('مشق', [['2 min', 'وقت'], ['100%', 'توازن']], {
+    headline: 'Practice complete.', highlight: undefined, nextLabel: 'اگلی مشق', nextName: 'آرام',
+  }, 'rtl')
+  for (const text of ['وقت', 'توازن', '2 min', '100%']) {
+    const expected = ['2 min', '100%'].includes(text) ? 'ltr' : 'rtl'
+    expect(measured.get(text)).toBe(expected)
+    expect(drawn.get(text)?.dir).toBe(expected)
+  }
+  expect(drawn.get('وقت')?.x).toBeGreaterThan(drawn.get('توازن')!.x)
+  expect(drawn.get('وقت')?.x).toBe(drawn.get('2 min')?.x)
+})
+
+it('wraps long Indic text without squeezing it or letting tall labels overlap the next row', async () => {
+  const { ctx, canvas } = setup()
+  const subtitle = 'മേശയ്ക്കരികിൽ ഇരുന്നുള്ള വ്യായാമം · ക്യാമറ പ്രവർത്തിക്കുന്നില്ല · ഡിസംബർ 28'
+  const headline = 'ഇന്നത്തെ നിങ്ങളുടെ യോഗ പരിശീലനം വിജയകരമായി പൂർത്തിയാക്കി'
+  const label = 'മുകളിലെ ശരീരഭാഗത്തിന്റെ വിന്യാസം'
+  const word = 'किं'.repeat(13)
+  const nextName = 'కూర్చుని చేసే వ్యాయామం '.repeat(3).trim()
+  await shareCard(subtitle, [['5', label], ['2 min', word], ['1 min', 'ഹോൾഡ്'], ['100%', 'നില'], ['2', 'മാറ്റങ്ങൾ']],
+    { headline, highlight: undefined, nextLabel: 'తరువాత', nextName })
+  const calls = ctx.fillText.mock.calls
+  const between = (start: string, end: string) =>
+    calls.slice(calls.findIndex(([text]) => text === start) + 1, calls.findIndex(([text]) => text === end))
+  const header = between('Y O G A I', '5')
+  expect(header.length).toBeGreaterThanOrEqual(4)
+  expect(header.map(([text]) => text).join(' ')).toBe(subtitle + ' ' + headline)
+  expect(between('5', '2 min').map(([text]) => text).join(' ')).toBe(label)
+  const parts = between('2 min', '1 min')
+  expect(parts.map(([text]) => text).join('')).toBe(word)
+  expect(parts.every(([text]) => /^(?:किं)+$/u.test(text))).toBe(true)
+  const secondRow = calls.find(([text]) => text === '100%')!
+  expect(secondRow[2]).toBeGreaterThan(Math.max(...between('5', '100%').map(([, , y]) => y)))
+  for (const [line] of between('5', '100%')) expect(ctx.measureText(line).width).toBeLessThanOrEqual(336)
+  for (const call of calls) {
+    const [text, , y] = call
+    expect(call).toHaveLength(3)
+    expect(ctx.measureText(text).width).toBeLessThanOrEqual(1060)
+    expect(y).toBeLessThan(canvas.height - 60)
+  }
+  expect(canvas.height).toBeGreaterThan(900)
+})
+
+it('leaves space for tall glyphs in a wrapped Tamil headline', async () => {
+  const { ctx } = setup()
+  ctx.measureText = text => /\p{Script=Tamil}/u.test(text)
+    ? { width: text.includes(' ') ? 1200 : 600, actualBoundingBoxAscent: 105, actualBoundingBoxDescent: 40 }
+    : { width: text.length * 20 }
+  await shareCard('Today', [], {
+    headline: 'பயிற்சி முடிந்தது', highlight: undefined, nextLabel: 'Next', nextName: 'Desk',
+  })
+  const first = ctx.fillText.mock.calls.find(([line]) => line === 'பயிற்சி')!
+  const second = ctx.fillText.mock.calls.find(([line]) => line === 'முடிந்தது')!
+  expect(second[2] - 105).toBeGreaterThan(first[2] + 40)
 })

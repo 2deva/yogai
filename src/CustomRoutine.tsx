@@ -5,10 +5,9 @@ import { PosePoster } from './ComfortPose'
 import { SpeakButton, type HomeMic } from './Dictation'
 import { languages, poses, type Language, type PracticeRequest } from './catalog'
 import { formatMinutes } from './duration'
-import { inferredLanguage } from './engine/coaching'
-import { comfortMode } from './engine/comfort'
+import { comfortMode, practicePlan } from './engine/comfort'
 import { legacyTags } from './engine/noteTypes'
-import { offlineRoutine, type RoutinePlan } from './engine/routinePlan'
+import { offlineRoutine, requestedMinutes, routineLanguage, type RoutinePlan } from './engine/routinePlan'
 import { poseName } from './engine/guidedLines'
 
 type Start = (request: PracticeRequest) => void
@@ -17,11 +16,26 @@ function voiceLanguage(code: string): code is Exclude<Language, 'unknown'> {
   return code !== 'unknown' && Object.hasOwn(languages, code)
 }
 
+function validRoutine(plan: RoutinePlan, code: Language, saved: string[], minutes?: number) {
+  if (!Array.isArray(plan?.poseIndices) || plan.poseIndices.length < 2 || plan.poseIndices.length > (minutes ? minutes * 4 : 5))
+    return false
+  const { poseIndices, poseSlugs, holdSeconds, guardrails } = plan
+  if (plan.language_code !== code || typeof plan.title !== 'string' || typeof plan.goal !== 'string' ||
+    !Array.isArray(guardrails) || !guardrails.every(id => typeof id === 'string' && Object.hasOwn(legacyTags, id)) ||
+    !saved.every(id => guardrails.includes(id)) ||
+    !poseIndices.every((id, i) => Number.isInteger(id) && poses[id] && poses[id].slug === poseSlugs?.[i] &&
+      id !== poseIndices[i - 1])) return false
+  if (minutes) {
+    if (plan.estimatedSeconds !== minutes * 60 || !Array.isArray(holdSeconds) || holdSeconds.length !== poseIndices.length ||
+      !holdSeconds.every(hold => Number.isInteger(hold) && hold >= 15 && hold <= 25)) return false
+  } else if (holdSeconds !== undefined) return false
+  const practice = practicePlan(plan, saved)
+  return practice.estimatedSeconds === plan.estimatedSeconds && practice.ids.every((id, i) => id === poseIndices[i])
+}
+
 export async function createRoutine(prompt: string, language: Language, guardrails: string[], signal: AbortSignal) {
-  // On a first visit there may be no voice selection yet. Reuse the coach's
-  // script hints for typed prompts, without guessing from English substrings.
-  const code = language !== 'unknown' ? language : /[\u0900-\u0d7f]/u.test(prompt)
-    ? inferredLanguage(prompt, language) : 'en-IN'
+  const code = routineLanguage(prompt, language)
+  const minutes = requestedMinutes(prompt)
   try {
     const response = await fetch('/api/plan', {
       method: 'POST',
@@ -31,20 +45,16 @@ export async function createRoutine(prompt: string, language: Language, guardrai
     })
     if (response.ok) {
       const plan: RoutinePlan = await response.json()
-      if (Array.isArray(plan?.poseIndices) && plan.poseIndices.length >= 2 && plan.poseIndices.length <= 5 &&
-        plan.poseIndices.every((id, i) => Number.isInteger(id) && poses[id] && poses[id].slug === plan.poseSlugs?.[i]) &&
-        Array.isArray(plan.guardrails) && plan.guardrails.every(id => typeof id === 'string' && Object.hasOwn(legacyTags, id)) &&
-        guardrails.every(id => plan.guardrails.includes(id)) && plan.language_code === code &&
-        typeof plan.title === 'string' && typeof plan.goal === 'string' && Number.isFinite(plan.estimatedSeconds)) return plan
+      if (validRoutine(plan, code, guardrails, minutes)) return plan
     }
   } catch {
     // A static build can still offer a gentle routine without an API route.
   }
-  return offlineRoutine(code, guardrails)
+  return offlineRoutine(code, guardrails, prompt)
 }
 
 export function RoutinePreview({ plan, start }: { plan: RoutinePlan; start: Start }) {
-  const { title, goal, poseIndices, estimatedSeconds, guardrails, language_code } = plan
+  const { title, goal, poseIndices, holdSeconds, estimatedSeconds, guardrails, language_code } = plan
   const comfort = comfortMode(guardrails)
   return (
     <article className="routine-preview tone1">
@@ -52,17 +62,18 @@ export function RoutinePreview({ plan, start }: { plan: RoutinePlan; start: Star
         <h3 lang={language_code} dir="auto">{title}</h3>
         <p lang={language_code} dir="auto">{goal}</p>
         <Badges guardrails={guardrails} />
-        <div className="meta"><Clock3 />{formatMinutes(estimatedSeconds)} <i /> {poseIndices.length} poses</div>
+        <div className="meta"><Clock3 />{formatMinutes(estimatedSeconds)} <i /> {poseIndices.length} steps</div>
       </div>
-      <ol className="strip" aria-label="Routine poses" lang={language_code}>
+      <ol className="strip" aria-label="Routine poses" lang={language_code} tabIndex={poseIndices.length > 5 ? 0 : undefined}>
         {poseIndices.map((id, i) => (
           <li key={i}>
             <PosePoster pose={poses[id]} comfort={comfort} />
-            {poseName(poses[id].slug, language_code)}
+            {poseIndices.length > 5 && `${i + 1}. `}{poseName(poses[id].slug, language_code)}
+            {holdSeconds && <small>{holdSeconds[i]} s{poses[id].activeScreenSide && ' × 2'}</small>}
           </li>
         ))}
       </ol>
-      <button className="pill primary" onClick={() => start({ title, poseIndices, guardrails, language_code })}>
+      <button className="pill primary" onClick={() => start({ title, poseIndices, holdSeconds, guardrails, language_code })}>
         <Play size={16} fill="currentColor" /> Start routine
       </button>
     </article>
@@ -111,7 +122,7 @@ export function CustomRoutine({ start, mic, guardrails, language }: {
               setPrompt(event.target.value)
               setStatus('')
               setPlan(undefined)
-              if (!event.target.value.trim()) setSpoken(undefined)
+              setSpoken(undefined)
             }} />
           <SpeakButton mic={mic} purpose="routine" disabled={!!pending} status={setStatus}
             receive={({ text, language_code }) => {

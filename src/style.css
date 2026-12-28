@@ -551,14 +551,23 @@ h2 small {
   gap: 8px;
   align-items: flex-start;
   justify-content: center;
+  flex-wrap: wrap;
+  max-height: 17rem;
+  overflow-y: auto;
   max-width: 50%;
 }
 .routine-preview li {
-  flex: 1;
+  flex: 1 0 78px;
   max-width: 90px;
   text-align: center;
   font-size: 12px;
   line-height: 1.4;
+}
+.routine-preview li small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #574e44;
 }
 .routine-preview .strip :is(img, .comfort-pose):first-child {
   display: block;
@@ -673,6 +682,7 @@ h2 small {
 
 .recap h1 {
   font-size: clamp(36px, 4vw, 58px);
+  text-wrap: balance;
 }
 .stats small {
   display: block;
@@ -723,7 +733,7 @@ h2 small {
   color: #34563b;
   background: #e3ebdf;
   border-radius: 18px;
-  text-align: left;
+  text-align: start;
   font: 24px var(--serif);
 }
 .next-flow:hover {
@@ -744,6 +754,21 @@ h2 small {
   flex-wrap: wrap;
   gap: 12px;
 }
+.recap-actions .pill {
+  height: auto;
+  min-height: 44px;
+  padding-block: 9px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.recap-actions svg {
+  flex: none;
+}
+.recap[dir="rtl"] .lucide-arrow-right {
+  transform: scaleX(-1);
+}
 .recap .brand {
   justify-content: center;
   margin: auto;
@@ -758,8 +783,11 @@ h2 small {
 .recap p {
   margin: 12px 0 36px;
   color: #78675b;
+  line-height: 1.6;
+  text-wrap: balance;
 }
 .stats {
+  align-items: start;
   flex-wrap: wrap;
   gap: 24px 0;
   justify-content: space-evenly;
@@ -768,6 +796,12 @@ h2 small {
 }
 .stats > div {
   flex-basis: 32%;
+  min-width: 0;
+  padding-inline: 4px;
+}
+.stats bdi {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 @media (max-width: 1000px) {
   .flow {
@@ -966,12 +1000,8 @@ h2 small {
     font-size: 14px;
     align-self: stretch;
   }
-  .routine-preview .strip {
-    flex-wrap: wrap;
-    gap: 12px 8px;
-  }
   .routine-preview li {
-    flex: 1 1 28%;
+    flex-basis: 28%;
     max-width: 100px;
   }
   .note-actions {
@@ -985,15 +1015,34 @@ h2 small {
   }
   .stats {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    font-size: 25px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: clamp(18px, 6vw, 28px);
     gap: 20px 8px;
+    margin: 24px 0;
   }
   .stats > div:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
   .stats small {
     font-size: 9px;
+  }
+  .recap {
+    margin: 18px auto;
+    padding: 24px 14px 12px;
+  }
+  .recap p {
+    margin: 8px 0 20px;
+  }
+  .recap .practice-highlight {
+    margin: 0 auto 18px;
+  }
+  .recap .next-flow {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    font-size: 21px;
+  }
+  .recap-actions {
+    gap: 8px;
   }
 }
 @media (max-width: 510px) {
@@ -2184,25 +2233,33 @@ header:has(+ main .studio) nav {
 }
 
 .recap-language {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 16px;
-  max-width: 100%;
-  color: #61412e;
+  gap: 6px;
+  margin-top: 10px;
+  min-height: 44px;
+  color: #73675b;
   font-size: 14px;
 }
+.recap-language svg {
+  width: 16px;
+  height: 16px;
+}
 .recap-language select {
-  min-width: 0;
-  padding: 8px 12px;
-  border-radius: 20px;
-  background: #fffcf6;
-  border: 1px solid #33201129;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.recap-language:hover {
   color: var(--ink);
 }
-.recap-language select:focus-visible {
+.recap-language:focus-within {
   outline: 3px solid var(--terra);
   outline-offset: 3px;
+  border-radius: 8px;
 }
 .recap .translation-status {
   margin: 8px 0;
@@ -2214,14 +2271,20 @@ header:has(+ main .studio) nav {
   overflow-wrap: anywhere;
 }
 .recap h1:not(:lang(en)),
-.recap .stats:not(:lang(en)) small {
+.recap .stats:not(:lang(en)) small,
+.recap .next-flow:not(:lang(en)),
+.recap .next-flow:not(:lang(en)) small {
   letter-spacing: normal;
-  line-height: 1.4;
+  line-height: 1.65;
+}
+.recap h1:not(:lang(en)) {
+  font-size: clamp(28px, 4vw, 48px);
 }
 .recap .stats:not(:lang(en)) small {
   font-size: 13px;
   text-transform: none;
+  text-wrap: balance;
 }
 .recap .next-flow span {
-  text-align: start;
+  min-width: 0;
 }

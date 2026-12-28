@@ -11,8 +11,7 @@ export default async function translate(req: Request) {
   const target = documentLanguage(body?.target_language_code)
   const hint = body?.source_language_code ?? 'auto'
   const source = documentLanguage(hint)
-  // A recap has at most ten lines. Bound the number of upstream requests
-  // before starting any work, including for malformed or oversized batches.
+  // Bound the number of upstream requests before starting any work.
   if (target === 'auto' || (source === 'auto' && hint !== 'auto') ||
       !Array.isArray(texts) || !texts.length || texts.length > 16 ||
       !texts.every((text): text is string => typeof text === 'string'))
@@ -28,7 +27,7 @@ export default async function translate(req: Request) {
     source_language_code: !core && source === 'auto' ? 'en-IN' : source,
     target_language_code: target,
     model: core ? 'mayura:v1' : 'sarvam-translate:v1',
-    mode: core ? 'modern-colloquial' : 'formal',
+    mode: 'formal',
     speaker_gender: 'Male',
   }
   const signal = AbortSignal.timeout(10000)

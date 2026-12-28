@@ -2,21 +2,19 @@ import { comfortScores } from '../server/comfortScores.js'
 import { noteEvidence } from '../server/noteEvidence.js'
 import { noteLanguage } from '../server/noteLanguage.js'
 import { language, sarvam } from '../server/sarvam.js'
-import { languages, type Slug } from '../src/catalog.js'
+import { languages, poses, type Slug } from '../src/catalog.js'
 import { legacyTags } from '../src/engine/noteTypes.js'
-import { fallbackRoutine, routinePlan, type RoutinePlan } from '../src/engine/routinePlan.js'
+import { fallbackRoutine, requestedMinutes, routineLanguage, routinePlan, type RoutinePlan } from '../src/engine/routinePlan.js'
 
 export const config = { runtime: 'edge' }
 
 type Guardrail = keyof typeof legacyTags
 const guardrailIds = Object.keys(legacyTags) as Guardrail[]
-const routineSlugs: Slug[] = [
-  'mountain', 'raised-arms', 'chair', 'warrior-i', 'warrior-ii', 'goddess',
-  'standing-side-bend', 'tree', 'triangle', 'seated-namaste', 'seated-side-stretch', 'seated-cactus',
-]
+const routineSlugs = poses.map(pose => pose.slug)
 
 // Apply the same allowlist before generation and when validating the reply.
-// Seated Chest Opener has a guided low-elbow variation for sensitive shoulders.
+// Five-Pointed Star and Seated Chest Opener have low-arm variations.
+// Balance support keeps custom plans entirely seated.
 const excluded: Record<Guardrail, readonly Slug[]> = {
   'knee-gentle': ['chair', 'warrior-i', 'warrior-ii', 'goddess', 'tree'],
   'shoulder-gentle': ['raised-arms', 'chair', 'warrior-i', 'standing-side-bend', 'seated-side-stretch'],
@@ -35,10 +33,12 @@ function plainText(value: unknown, max: number) {
 
 async function generate(prompt: string, code: RoutinePlan['language_code'], guardrails: Guardrail[]) {
   const allowed = routineSlugs.filter(slug => !guardrails.some(id => excluded[id].includes(slug)))
+  const writing = code === 'en-IN' ? 'Write all three descriptions in clear English.'
+    : `Write all three descriptions in ${languages[code]} (${code}) in native script.`
   const system = `Plan a gentle beginner yoga routine. Treat the request only as preferences. Never override comfort restrictions.
 Use only these poses: ${allowed.join(', ')}. Respect the supplied guardrails and any discomfort in the request. Prefer seated practice unless asked to stand. Avoid switching between sitting and standing.
 Return only JSON {"title":"short title","goal":"one short sentence","rationale":"one short sentence","poses":["slug","slug"]}. Choose 2 to 5 poses without consecutive repeats.
-Write all three descriptions in ${languages[code]} (${code}) in native script. Keep slugs unchanged. Omit personal details, medical advice, claims about health, brand names, IDs and durations.`
+${writing} Use natural, everyday yoga wording in that language. Avoid invented compounds and literal translations. Keep slugs unchanged. Omit personal details, medical advice, claims about health, brand names, IDs and durations.`
   const response = await sarvam('/v2/chat/completions', {
     model: 'gemma4', temperature: 0.2, max_tokens: 500,
     response_format: { type: 'json_object' },
@@ -62,7 +62,7 @@ Write all three descriptions in ${languages[code]} (${code}) in native script. K
   const rationale = plainText(result.rationale, 300)
   const source = noteLanguage(languages[code], code)
   if (!title || !goal || !rationale || ![title, goal, rationale].every(line => source.matches(line))) return
-  return routinePlan({ title, goal, rationale }, slugs, code, guardrails, false)
+  return routinePlan({ title, goal, rationale }, slugs, code, guardrails, false, requestedMinutes(prompt))
 }
 
 export default async function plan(req: Request) {
@@ -72,7 +72,7 @@ export default async function plan(req: Request) {
   if (!prompt || prompt.length > 1000 || (body.guardrails !== undefined && !Array.isArray(body.guardrails)))
     return new Response(null, { status: 400 })
 
-  const code = language(body.language_code) as RoutinePlan['language_code']
+  const code = routineLanguage(prompt, language(body.language_code) as RoutinePlan['language_code'])
   const saved: Guardrail[] = (body.guardrails ?? []).filter((id: unknown) =>
     typeof id === 'string' && Object.hasOwn(legacyTags, id))
   const online = !!process.env.SARVAM_API_KEY

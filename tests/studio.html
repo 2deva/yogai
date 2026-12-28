@@ -254,6 +254,46 @@
     }
   }
 
+  async function checkRecap(language) {
+    const app = frame.contentWindow
+    const originalFetch = app.fetch
+    const requests = []
+    const indic = 'ഇന്നത്തെ നിങ്ങളുടെ യോഗ പരിശീലനം വിജയകരമായി പൂർത്തിയാക്കി'
+    const rtl = 'آپ کی آج کی مشق مکمل ہو گئی۔'
+    app.fetch = async (url, init) => {
+      if (url !== '/api/translate') return originalFetch.call(app, url, init)
+      const { texts, target_language_code: code } = JSON.parse(init.body)
+      requests.push(code)
+      const sample = code === 'ml-IN' ? indic : code === language ? 'ଅଭ୍ୟାସ ସମ୍ପୂର୍ଣ୍ଣ ହେଲା।' : rtl
+      return Response.json({ texts: texts.map(() => sample) })
+    }
+    try {
+      find('.controls button:last-child').click()
+      await until(() => find('.recap') && app.location.hash === '#recap' &&
+        !find('.translation-status'), 'Recap did not open in the session language')
+      const select = find('.recap-language select')
+      if (select.value !== language || select.options.length !== 23 || requests[0] !== language ||
+          !find('.recap p').textContent.includes(flowCopy('desk', language).name) || find('.stats').textContent.includes('%'))
+        throw Error('Incorrect preview language, flow or measurements')
+      for (const code of ['ml-IN', 'ur-IN', 'ks-IN', 'sd-IN', 'ml-IN']) {
+        select.value = code
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+        const direction = code === 'ml-IN' ? 'ltr' : 'rtl'
+        await until(() => find('.recap').lang === code && find('.recap').dir === direction &&
+          !find('.translation-status'), 'Translation failed for ' + code)
+        if (find('.stats bdi').dir !== 'ltr' || find('.recap h1').textContent !== (direction === 'rtl' ? rtl : indic))
+          throw Error('Incorrect translated heading or number direction for ' + code)
+        for (const el of frame.contentDocument.querySelectorAll('.recap, .recap h1, .recap p, .stats > div, .recap button')) {
+          if (el.scrollWidth > el.clientWidth + 1)
+            throw Error('Recap text overflows in ' + code + ' at ' + frame.width + '×' + frame.height)
+        }
+      }
+      if (requests.length !== 5) throw Error('A cached recap was fetched again')
+    } finally {
+      app.fetch = originalFetch
+    }
+  }
+
   async function check(width, height) {
     frame.width = width
     frame.height = height
@@ -307,10 +347,7 @@
     if (width > height) checkHomeLayouts()
     find('.try-demo').click()
     await until(() => seatedPreview() && app.location.hash === '#session', 'Try demo opened a different practice')
-    find('.controls button:last-child').click()
-    await until(() => find('.recap') && app.location.hash === '#recap', 'Recap route failed')
-    if (!find('.recap p').textContent.includes(flowCopy('desk', select.value).name) || find('.stats').textContent.includes('%'))
-      throw Error('Preview recap should show its flow and omit camera measurements')
+    await checkRecap(select.value)
     find('.next-flow').click()
     await until(() => find('.placeholder') && app.location.hash === '#session', 'Recommended preview failed')
     find('.controls button:last-child').click()

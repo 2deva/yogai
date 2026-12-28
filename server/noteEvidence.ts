@@ -32,6 +32,7 @@ const regions: Record<Protection, RegExp> = {
   ),
   'balance-support': anyOf(balanceSymptoms, /support|सहार|سہار/),
 }
+const mentionsRegion = (clause: string) => protections.some(id => regions[id].test(clause))
 
 // Absence can be a separate word or part of the symptom (e.g. ನೋವಿಲ್ಲ).
 const absence = anyOf(
@@ -55,7 +56,7 @@ const condition = anyOf(
   /माथा घूम|মাথা ঘোর|মূৰ ঘূৰ|ચક્કર|ತಲೆಸುತ್ತ|തലകറക്ക|ମୁଣ୍ଡ ବୁଲ|ਚੱਕਰ|தலைச்சுற்ற|తల తిర|కళ్ళు తిర|چکر|چڪر/,
 )
 const withoutSymptom = /बिना|रहित|বিহীন|ছাড়া|વિના|વગર|ರಹಿತ|ல்லாத|ல்லாமல்/
-const negative = /\b(?:no|not|without|never|denies|denied|doesn['’]t|don['’]t|hasn['’]t|free of|free from|absent|none|resolved|nil|negative for|na)\b|(?:^|\s)(?:न|ना|নাই|না|ન|ના|نہ|نه)(?=\s|$)/
+const negative = /\b(?:no|not|without|never|denies|denied|doesn['’]t|don['’]t|hasn['’]t|free of|free from|absent|none|resolved|nil|negative for|na)\b|(?:^|\s)(?:न|ना|मत|নাই|না|ન|ના|ନ|ਨਾ|نہ|مت|نه)(?=\s|$)/
 const clearance = /\b(?:cleared|unrestricted|asymptomatic|pain[- ]free|no contraindications?|ruled out)\b/
 const identifier = new RegExp(Object.entries(legacyTags).flat().join('|'))
 
@@ -70,6 +71,10 @@ const pending = anyOf(
   /\b(?:tak|jabtak|tabtak|jadon takk|jadun tagar|jabat|tabat|yavat|tavat|jaisar|varaku|varai|vare|porjonto|parjanta|parjyanta|sudhi|yotam|phaoba|habij|jestain)\b|(?:paryant|varege|samma|yasim|loi ?ke)\b/,
 )
 const movement = anyOf(
+  /\b(?:sit|sits|sitting|crouch\w*|baith\w*|bosben|boshben|basantu|kurch\w*|koorch\w*|utkaar\w*|utkar\w*)\b/,
+  /बैठ|बैस|बसू|बस्न|उकड़|उकड|टेक|उपविश|বস|বহি|ঝুঁক|নত হ|বাঁক|બેસ|વળ|બેઠ|ਬੈਠ|ਟੇਕ|ବସ|ଆଣ୍ଠେଇ|ଝୁକ/,
+  /ಕುಳಿತ|ಕೂರ|ಮಂಡಿಯೂರ|ಬಾಗ|ಬಗ್ಗ|ഇരിക്ക|ഇരുന്ന|മുട്ടുകുത്ത|കുനി|அமர|உட்கார|குந்த|மண்டியிட|குனி|కూర్చ|మోకరిల్ల|వంగ/,
+  /بیٹھ|ٹیک|ويه|ويھ|گوڏا کوڙ|ꯐꯝ|ᱫᱩᱲᱩᱵ/,
   /\b(?:squat\w*|kneel\w*|rais\w*|lift\w*|reach\w*|overhead|bend\w*|twist\w*|stand\w*|avoid|use support|modantu|nobhongabo|modo|vakay|nakhumchyaunuhos|namayet|korben|tola|tulben)\b/,
   /उठा|उचल|डाल|झुक|मोड़|मोड|चढा|वाकव|वाकय|बचें|स्क्व[ाैॉ]ट|तोल्नु|खुम्च|नमय|नमा|उत्थाप|ऊर्ध्व|सिर के ऊपर|माथ्यावरून|डोक्याच्या वर|टाउकोमाथि/,
   /তুল|তোল|উঠ|ভাঁজ|ভঙ|বাঁকা|নম|স্কোয়াট|স্কুৱাট|মাথার উপর|মূৰৰ ওপৰ/,
@@ -79,9 +84,13 @@ const movement = anyOf(
 )
 const noRestriction = /\b(?:no|without)(?:\s+[a-z-]+){0,4}\s+(?:restrictions?|limitations?|precautions?|contraindications?)\b/
 const negativeImperative = anyOf(
+  /\b(?:(?:do|must|should) not|don['’]t|never) (?:sit|crouch)\b/,
+  /(?:^| )(?:न|ना|मत|नहीं|नहि|नेईं)\s*(?:बैठ|बैस|बस्न|टेक|उपविश)|(?:نہ|مت)\s*(?:بیٹھ|ٹیک)|نه\s*(?:ويه|ويھ)|ਨਾ\s*(?:ਬੈਠ|ਟੇਕ)|ન\s*(?:બેસ|વળ)/,
+  /(?:বসবেন|বসো|বসিস|ঝুঁকবেন|বাঁকবেন)\s*না|নবহিব|(?:ବସନ୍ତୁ|ବସିବେ|ଆଣ୍ଠେଇବେ|ମୋଡ଼ନ୍ତୁ)\s*ନାହିଁ/,
+  /(?:அமர|உட்கார|குந்த|மண்டியிட|குனிய|வளைக்க)ாதீ(?:ர்|ங்க)|(?:కూర్చో|మోకరిల్ల|వంగ|వంచ)(?:వద్దు|కండి)/,
   /\b(?:(?:do|must|should) not|don['’]t|never|no) (?:(?:perform|do|attempt) )?(?:deep |overhead )?(?:knee )?(?:raise|reach|lift|bend|twist|squat|kneel|overhead (?:arm|exercise|press|work|movement)|stand)/,
   /(?:^| )(?:न|नहीं|ना|नहि|नेईं)\s*(?:उठा|उचल|झुक|डाल|मोड़|मोड|नमय|खुम्च)| न हों|نہ\s*(?:اٹھا|موڑ|جھک)|نه\s*(?:موڙ|اٺا|جهڪ)|ਨਾ\s*(?:ਮੋੜ|ਚੁੱਕ|ਝੁਕ)|ન\s*(?:વાળ|ઊંચ|ઝૂક)|(?:করবেন|তুলবেন|তোলা যাবে|করা যাবে|বাঁকাবেন)\s*না/,
-  /\b(?:na|nahi|mat) (?:utha|mod|mor|valo|jhuk)|vaddu\b|vendaam|vendam|aruthu\b|bedi\b|\bnakat?\b|korben na|\bmat karo\b/,
+  /\b(?:na|nahi|mat) (?:utha|mod|mor|valo|jhuk|baith)|vaddu\b|vendaam|vendam|aruthu\b|bedi\b|\bnakat?\b|korben na|\bmat karo\b/,
 )
 const prohibited = anyOf(
   /\b(?:prohibited|forbidden|not (?:recommended|allowed|cleared|advised))\b/,
@@ -111,7 +120,8 @@ function classify(clause: string) {
   if (directive) return 'limit'
   if (negative.test(clause) && (condition.test(clause) || /\b(?:need|require|recommended|support)\b/.test(clause))) return 'denial'
   if (withoutSymptom.test(clause) && condition.test(clause)) return 'denial'
-  if (absence.test(clause) && (condition.test(clause) || !movement.test(clause))) return 'denial'
+  // A bare absence such as “নেই” has no symptom or region to deny.
+  if (absence.test(clause) && (condition.test(clause) || mentionsRegion(clause))) return 'denial'
   if (limit.test(clause)) return 'limit'
   return condition.test(clause) ? 'finding' : 'neutral'
 }
@@ -127,20 +137,24 @@ const predicate = anyOf(condition, identifier, negativeImperative, prohibited, c
 function* clauses(text: string) {
   const normalized = text.normalize('NFKC').toLowerCase().replace(/[\u200b-\u200d]/g, '').replace(/[^\S\n]+/g, ' ')
   for (const sentence of normalized.split(boundary)) {
-    // A conjunction/comma separates findings only if both have predicates.
-    // Bare regions inherit the predicate on either side of a list.
+    // Keep a bare list of regions together. After a complete finding, a
+    // negative starts a new clause even if its spoken verb is unfamiliar.
     let clause = ''
     let hasPredicate = false
     for (const part of sentence.split(conjunction)) {
       const next = part.trim()
       if (!next) continue
       const hasNextPredicate = predicate.test(next) || hasDirective(next)
-      if (hasPredicate && hasNextPredicate) {
+      const negated = negative.test(next)
+      if (hasPredicate && (hasNextPredicate || negated)) {
         yield clause
         clause = ''
+        hasPredicate = false
       }
       clause = clause ? clause + ' ' + next : next
-      hasPredicate ||= hasNextPredicate
+      // “Don't overdo it, knee pain” has two clauses. “No knee and
+      // shoulder pain” instead shares the denial across the bare regions.
+      hasPredicate ||= hasNextPredicate || (negated && !mentionsRegion(next))
     }
     if (clause) yield clause
   }

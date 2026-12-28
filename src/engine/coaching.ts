@@ -1,5 +1,6 @@
 import { poses, type Language } from '../catalog'
 import { coachLanguage } from './coachLanguage'
+import { nativeVoiceLanguage } from './voiceLanguage'
 import { cueKeyFor, cueText, isLimitCue } from '../voice/cues'
 import { directionalCue } from './formCues'
 import { guidedLines, poseName } from './guidedLines'
@@ -311,16 +312,11 @@ export function commandReply(action: string, code: Language, snap?: SessionSnaps
 }
 
 export function inferredLanguage(t: string, current: Language): Language {
-  if (/\p{Script=Devanagari}/u.test(t)) return current === 'mr-IN' || /किती|पुढे|कसे|घ्यावा|आहे/.test(t) ? 'mr-IN' : 'hi-IN'
-  if (/\p{Script=Telugu}|entha|enta|tarva|tharva|shvasa|ela che|sarig/u.test(t)) return 'te-IN'
+  // Spoken questions can switch language via distinctive Marathi words.
+  const native = nativeVoiceLanguage(t, current === 'mr-IN' ? current : 'unknown')
+  if (native) return native
+  if (/entha|enta|tarva|tharva|shvasa|ela che|sarig/u.test(t)) return 'te-IN'
   if (/kitn|agla|saans|kaise|sahi/.test(t)) return 'hi-IN'
-  if (/\p{Script=Tamil}/u.test(t)) return 'ta-IN'
-  if (/\p{Script=Kannada}/u.test(t)) return 'kn-IN'
-  if (/\p{Script=Malayalam}/u.test(t)) return 'ml-IN'
-  if (/\p{Script=Bengali}/u.test(t)) return 'bn-IN'
-  if (/\p{Script=Gujarati}/u.test(t)) return 'gu-IN'
-  if (/\p{Script=Gurmukhi}/u.test(t)) return 'pa-IN'
-  if (/\p{Script=Oriya}/u.test(t)) return 'od-IN'
   return 'en-IN'
 }
 

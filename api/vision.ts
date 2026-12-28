@@ -23,6 +23,7 @@ const extractionPrompt = [
   '- "back-gentle": back, waist, spine, or neck pain/injury, or advice to avoid deep bends or twists',
   '- "balance-support": balance issues, dizziness, vertigo, fall risk, or advice to use support',
   'Evaluate each clause independently. Any stated current pain, discomfort, injury, dizziness, or movement prohibition for a body region is a clear restriction (outcome "restrictions") even without explicit exercise advice. Denying pain or restrictions in one body region never cancels affirmative pain or a limit stated for another body region in the same sentence or note.',
+  'In spoken notes, a negative instruction about sitting, bending, squatting or kneeling limits movement. It does not negate a preceding symptom, even when the speaker omits the body region in the instruction.',
   'A limit stays active until a future clearance, test result or recovery. A shared denial applies to every listed body region. Distinguish past injuries from present pain and findings at rest from symptoms during movement.',
   'Exclude symptoms or restrictions the document denies, including negation suffixes and transliterations. Clearance for normal practice is not a restriction.',
   'Use outcome "restrictions" whenever at least one affirmative symptom or movement limit applies. Use "none" only when the note denies all symptoms/restrictions or clears normal practice with no remaining affirmative pain or limit. Use "uncertain" only if the note is incomplete, unreadable, or inconclusive.',

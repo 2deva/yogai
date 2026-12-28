@@ -22,34 +22,89 @@ export function recapStats(s: SessionState) {
   return stats
 }
 
-function wrapTakeaway(ctx: CanvasRenderingContext2D, text: string) {
-  ctx.font = '30px Arial, sans-serif'
+function wrapText(ctx: CanvasRenderingContext2D, text: string, width: number) {
   const lines: string[] = []
   let line = ''
-  for (const word of text.split(/\s+/)) {
+  for (const word of text.trim().split(/\s+/)) {
     const joined = line ? line + ' ' + word : word
-    if (line && ctx.measureText(joined).width > 1040) {
-      lines.push(line)
-      line = word
-    } else line = joined
+    if (ctx.measureText(joined).width <= width) {
+      line = joined
+      continue
+    }
+    if (line) lines.push(line)
+    line = word
+    if (ctx.measureText(word).width <= width) continue
+
+    // Long compounds may have no spaces. Keep vowel signs and conjuncts together.
+    const clusters = typeof Intl.Segmenter === 'function'
+      ? Array.from(new Intl.Segmenter().segment(word), part => part.segment) : Array.from(word)
+    line = ''
+    for (const cluster of clusters) {
+      if (line && ctx.measureText(line + cluster).width > width) {
+        lines.push(line)
+        line = ''
+      }
+      line += cluster
+    }
   }
   return [...lines, line]
 }
+
+type Direction = 'ltr' | 'rtl'
+type CardLine = { text: string, x: number, y: number, font: string, color: string, dir: Direction }
 
 export async function shareCard(
   subtitle: string,
   stats: string[][],
   copy: string | Pick<RecapText, 'headline' | 'highlight' | 'nextLabel' | 'nextName'> = 'Practice',
+  direction?: Direction,
 ) {
   const canvas = document.createElement('canvas')
   canvas.width = 1200
   const ctx = canvas.getContext('2d')
   if (!ctx) throw Error('Canvas unavailable')
   const headline = typeof copy === 'string' ? copy + ' complete.' : copy.headline
-  const takeaway = typeof copy !== 'string' && copy.highlight ? wrapTakeaway(ctx, copy.highlight) : []
-  const next = typeof copy === 'string' ? '' : copy.nextLabel + ' · ' + copy.nextName
-  canvas.height = 720 + takeaway.length * 46 + (next ? 62 : 0)
-  ctx.direction = /\p{Script=Arabic}/u.test(headline) ? 'rtl' : 'ltr'
+  const reading = direction ?? (/\p{Script=Arabic}/u.test(headline) ? 'rtl' : 'ltr')
+  const lines: CardLine[] = []
+  // Lay out each block using its final font and direction before sizing the canvas.
+  const block = (text: string, y: number, font: string, color: string, lineHeight: number,
+    { x = 600, width = 1060, dir = reading }: { x?: number, width?: number, dir?: Direction } = {}) => {
+    ctx.font = font
+    ctx.direction = dir
+    let bottom = -Infinity
+    for (const line of wrapText(ctx, text, width)) {
+      // Some fallback fonts have taller vowel marks than the nominal line height.
+      const { actualBoundingBoxAscent = 0, actualBoundingBoxDescent = 0 } = ctx.measureText(line)
+      y = Math.max(y, bottom + actualBoundingBoxAscent + Math.ceil(lineHeight / 8))
+      lines.push({ text: line, x, y, font, color, dir })
+      bottom = y + actualBoundingBoxDescent
+      y += lineHeight
+    }
+    return y - lineHeight
+  }
+  block('Y O G A I', 135, '44px Georgia, serif', '#b54521', 56, { dir: 'ltr' })
+  let y = block(subtitle, 200, '28px Arial, sans-serif', '#78675b', 44)
+  // Keep complex scripts upright when the device would synthesize italics.
+  const headingFont = /^\p{Script=Latin}/u.test(headline) ? 'italic 92px Georgia, serif' : '80px sans-serif'
+  y = block(headline, y + 135, headingFont, '#302a25', 132)
+  const rows = stats.length > 4 ? [stats.slice(0, 3), stats.slice(3)] : [stats]
+  for (const row of rows) {
+    if (!row.length) continue
+    const width = 1080 / row.length
+    const top = y + (rows.length === 1 ? 165 : 105)
+    for (const [index, [value, label]] of row.entries()) {
+      const column = reading === 'rtl' ? row.length - 1 - index : index
+      const cell = { x: 60 + (column + 0.5) * width, width: width - 24 }
+      const bottom = block(value, top, '56px Georgia, serif', '#4f775c', 68, { ...cell, dir: 'ltr' })
+      y = Math.max(y, block(typeof copy === 'string' ? label.toUpperCase() : label,
+        bottom + 44, '23px Arial, sans-serif', '#78675b', 36, cell))
+    }
+  }
+  if (typeof copy !== 'string') {
+    if (copy.highlight) y = block(copy.highlight, y + 78, '30px Arial, sans-serif', '#61412e', 46)
+    y = block(copy.nextLabel + ' · ' + copy.nextName, y + 66, '30px Arial, sans-serif', '#4f775c', 46)
+  }
+  canvas.height = Math.max(720, y + 96)
   const paper = ctx.createLinearGradient(0, 0, 0, canvas.height)
   paper.addColorStop(0, '#f6e3d2')
   paper.addColorStop(1, '#fffcf6')
@@ -61,35 +116,11 @@ export async function shareCard(
   ctx.roundRect(30, 30, 1140, canvas.height - 60, 36)
   ctx.stroke()
   ctx.textAlign = 'center'
-  ctx.fillStyle = '#b54521'
-  ctx.font = '44px Georgia, serif'
-  ctx.fillText('Y O G A I', 600, 135)
-  ctx.fillStyle = '#78675b'
-  ctx.font = '28px Arial, sans-serif'
-  ctx.fillText(subtitle, 600, 200, 1060)
-  ctx.fillStyle = '#302a25'
-  ctx.font = 'italic 92px Georgia, serif'
-  ctx.fillText(headline, 600, 335, 1060)
-  stats.forEach(([value, label], i) => {
-    // Give longer durations and labels room by wrapping the live metrics.
-    const wrap = stats.length > 4
-    const secondRow = wrap && i >= 3
-    const column = 1080 / (wrap ? (secondRow ? stats.length - 3 : 3) : stats.length)
-    const x = 60 + (i - (secondRow ? 3 : 0) + 0.5) * column
-    const y = wrap ? (secondRow ? 580 : 445) : 520
-    ctx.fillStyle = '#4f775c'
-    ctx.font = '56px Georgia, serif'
-    ctx.fillText(value, x, y, column - 18)
-    ctx.fillStyle = '#78675b'
-    ctx.font = '23px Arial, sans-serif'
-    ctx.fillText(typeof copy === 'string' ? label.toUpperCase() : label, x, y + 44, column - 18)
-  })
-  ctx.fillStyle = '#61412e'
-  ctx.font = '30px Arial, sans-serif'
-  takeaway.forEach((line, index) => ctx.fillText(line, 600, 702 + index * 46, 1060))
-  if (next) {
-    ctx.fillStyle = '#4f775c'
-    ctx.fillText(next, 600, canvas.height - 72, 1060)
+  for (const line of lines) {
+    ctx.direction = line.dir
+    ctx.font = line.font
+    ctx.fillStyle = line.color
+    ctx.fillText(line.text, line.x, line.y)
   }
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/png'),
