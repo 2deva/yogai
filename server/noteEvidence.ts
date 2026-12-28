@@ -4,19 +4,31 @@ type Protection = keyof typeof legacyTags
 const protections = Object.keys(legacyTags) as Protection[]
 const anyOf = (...patterns: RegExp[]) => new RegExp(patterns.map(p => p.source).join('|'), 'u')
 
-// Region roots scope evidence to proposed IDs. They never create an ID.
+// Region roots scope evidence to protections across all 23 Document AI languages.
 const regions: Record<Protection, RegExp> = {
   'knee-gentle': anyOf(
     /knee|squat|ghutn|ghuntan|ghund|gudgh|mokal|muzhang|monakalu|kaalmutt|hantu|anthu|\bathu\b|\bgod[ea]\b|thehun|\bjanu(?:ni)?\b/,
-    /घुट|गुडघ|घुँड|घुंड|गोड|ठेहुन|जानु|हानथु|स्क्व[ाैॉ]ट|হাঁটু|আঁঠু|স্কোয়াট|স্কুৱাট|ઘૂંટણ|ಮೊಣಕಾಲ|കാൽമുട്ട|മുട്ടു|ଆଣ୍ଠୁ|ਗੋਡ|முழங்கா|మోకా/,
-    /گھٹن|گوڏ|زٲنگ|کوٹھ|سکواٹ|ꯈꯨꯕꯨ|ꯈꯨꯛꯎ|ꯁ꯭ꯀ꯭ꯋꯥꯠ|ᱜᱚᱱᱴᱷᱮ|ᱥᱠᱣᱟᱴ/,
+    /घुट|गुडघ|घुँड|घुंड|गोड|ठेहुन|जानु|हानथु|स्क्व[ाैॉ]ट|হাঁটু|আঁঠু|স্কোয়াট|স্কুৱাট|ઘૂંટણ|સ્ક્વોટ|ಮೊಣಕಾಲ|ಸ್ಕ್ವಾಟ್|കാൽമുട്ട|മുട്ടു|സ്ക്വാട്ട്|ଆଣ୍ଠୁ|ସ୍କ୍ୱାଟ|ਗੋਡ|ਸਕੁਐਟ|முழங்கா|ஸ்குவாட்|మోకా|స్క్వాట్/,
+    /گھٹن|گوڏ|زٲنگ|کوٹھ|سکواٹ|اسکواٹ|ꯈꯨꯕꯨ|ꯈꯨꯛꯎ|ꯁ꯭ꯀ꯭ꯋꯥꯠ|ᱜᱚᱱᱴᱷᱮ|ᱴᱷᱤᱴᱩ|ᱥᱠᱣᱟᱴ/,
   ),
   'shoulder-gentle': anyOf(
     /shoulder|overhead|\barms?\b|kandh|khand|khambh|khabh|bhuj|thol|modh|skandh|kaandh/,
-    /कंध|कन्ध|खांद|स्कन्ध|काँध|कान्ह|मोढ|फाफलि|কাঁধ|কান্ধ|ખભ|ಭುಜ|തോൾ|തോള|କାନ୍ଧ|ਮੋਢ|தோள|భుజ|کندھ|ڪله|پھۄک|ꯂꯦꯡꯕꯥꯟ|ᱛᱟᱨᱮᱱ/,
+    /कंध|कन्ध|खांद|स्कन्ध|काँध|कान्ह|मोढ|फाफलि|फाखं|अंस|सिर के ऊपर|माथ्यावरून|डोक्याच्या वर|टाउकोमाथि/,
+    /কাঁধ|কান্ধ|মাথার উপর|মূৰৰ ওপৰ|ખભ|માથા ઉપર|ಭುಜ|ತಲೆಯ ಮೇಲ|തോൾ|തോള|തലയ്ക്ക് മുകള|କାନ୍ଧ|ମୁଣ୍ଡ ଉପର|ਮੋਢ|ਸਿਰ ਤੋਂ ਉੱਪਰ|தோள|தலைக்கு மேல்|భుజ|తల పైకి/,
+    /کندھ|ڪله|پھۄک|سر سے اوپر|سر کان مٿي|ꯂꯦꯡꯕꯥꯟ|ᱛᱟᱨᱮᱱ/,
   ),
-  'back-gentle': /back|spine|spinal|neck|lumbar|twist|deep bends?|kamar|nadumu|mudugu|peeth|pith|पीठ|पाठ|कमर|गर्दन|ढाड|रीढ़|पृष्ठ|পিঠ|কোমর|কঁকাল|ঘাড়|પીઠ|કમર|ગરદન|ಬೆನ್ನ|ಸೊಂಟ|ಕುತ್ತಿಗ|മുതുക|പുറം|കഴുത്ത|ପିଠି|ଅଣ୍ଟା|ବେକ|ਪਿੱਠ|ਲੱਕ|ਗਰਦਨ|முதுக|கழுத்த|వెన్న|నడుము|మెడ|کمر|گردن|چيلهه/,
-  'balance-support': /balance|dizz|vertigo|fall|support|chakkar|चक्कर|संतुलन|तोल|सहार|माथा घूम|মাথা ঘোর|ভারসাম্য|ચક્કર|સંતુલન|ತಲೆಸುತ್ತ|ಸಮತೋಲನ|തലകറക്ക|ബാലൻസ്|ମୁଣ୍ଡ ବୁଲ|ସନ୍ତୁଳନ|ਚੱਕਰ|ਸੰਤੁਲਨ|தலைச்சுற்ற|சமநிலை|తల తిర|కళ్ళు తిర|సమతుల్య|چکر|توازن/,
+  'back-gentle': anyOf(
+    /back|spine|spinal|neck|lumbar|twist|deep bends?|kamar|nadumu|mudugu|peeth|pith/,
+    /पीठ|पिठ|पाठ|फाट|कमर|कंबर|कम्मर|गर्दन|घाँटी|ढाड|रीढ़|पृष्ठ|कटि|ग्रीवा|बिखुं|गोदोना|डाँड़|लक्क/,
+    /পিঠ|কোমর|কঁকাল|ঘাড়|ডিঙি|પીઠ|કમર|ગરદન|ಬೆನ್ನ|ಸೊಂಟ|ಕುತ್ತಿಗ|മുതുക|പുറം|കഴുത്ത|ପିଠି|ଅଣ୍ଟା|ବେକ|ਪਿੱਠ|ਲੱਕ|ਗਰਦਨ|முதுக|கழுத்த|వెన్న|నడుము|మెడ/,
+    /کمر|گردن|پٔٹ|چيلهه|پٺي|ꯅꯝꯒꯜ|ꯉꯛ|ᱫᱮᱭᱟ|ᱰᱟᱱᱰᱟ/,
+  ),
+  'balance-support': anyOf(
+    /balance|dizz|vertigo|fall|support|chakkar/,
+    /चक्कर|संतुलन|तोल|सहार|माथा घूम|खर'\s*गिदिंनाय|भ्रम|চক্কর|মাথা ঘোর|মূৰ ঘূৰ|ভারসাম্য|ভাৰসাম্য/,
+    /ચક્કર|સંતુલન|ತಲೆಸುತ್ತ|ಸಮತೋಲನ|തലകറക്ക|ബാലൻസ്|ମୁଣ୍ଡ ବୁଲ|ସନ୍ତୁଳନ|ਚੱਕਰ|ਸੰਤੁਲਨ|தலைச்சுற்ற|சமநிலை|తల తిర|కళ్ళు తిర|సమతుల్య/,
+    /چکر|توازن|چڪر|ꯀꯣꯛ\s*ꯉꯥꯎ|ᱵᱚᱦᱚᱜ\s*ᱟᱹᱪᱩᱨ/,
+  ),
 }
 
 // Absence can be a separate word or part of the symptom (e.g. ನೋವಿಲ್ಲ).
@@ -31,14 +43,14 @@ const absence = anyOf(
 )
 const pain = anyOf(
   /\b(?:pain(?:ful|s)?|hurts?|(?:back|neck|knee|shoulder)?aches?|soreness|discomfort|dard|darad|noppi|vali|novu|vedana|byatha|batha|betha|bikh|pida|peeda|jantrana|yantrana|hasu|naba|soor|dukh\w*)\b/,
-  /दर्द|दरद|पीडा|शूल|दुख|वेदना|पीड़ा|सानाय|ব্যথা|বিষ|দুখ|દુખ|ನೋವ|വേദന|ଯନ୍ତ୍ରଣା|ବ୍ୟଥା|ਦਰਦ|வலி|నొప్పి|درد|سور|ᱦᱟᱹ?ᱥᱩ|ꯅꯥꯕ/,
+  /दर्द|दरद|पीडा|पीड़|शूल|दुख|वेदना|पीड़ा|रुजा|सानाय|ব্যথা|বিষ|দুখ|দূখ|દુખ|ನೋವ|വേദന|ଯନ୍ତ୍ରଣା|ବ୍ୟଥା|ਦਰਦ|வலி|నొప్పి|درد|دگ|سور|ᱦᱟᱹ?ᱥᱩ|ꯅꯥꯕ|ꯅꯥꯏ|ꯅꯥꯔꯦ/,
 )
 const injury = /injur|strain|sprain|fracture|\btear\b|chot|gaayam|kaayam|aghat|parikku|चोट|मोच|आघात|जखम|আঘাত|ઈજા|ಗಾಯ|പരിക്ക|ଆଘାତ|ਸੱਟ|காயம்|గాయం|چوٹ|ᱪᱚᱴ|ꯁꯣꯛ/
 const condition = anyOf(
   pain, injury,
   /restrict|limit|protection|precaution|adjustment|modification|guardrail|contraindication|problem|issue|trouble|symptom|dizz|vertigo|fall risk|imbalance|chakkar/,
   /चक्कर|रोक|प्रतिबंध|निर्बंध|बंदी|निषेध|बेराम|सावस्रिनि नट|বাধা|પ્રતિબંધ|ನಿರ್ಬಂಧ|നിയന്ത്രണ|କଟକଣା|ਰੋਕ|தடை|ఆంక్ష|پابندی/,
-  /माथा घूम|মাথা ঘোর|ચક્કર|ತಲೆಸುತ್ತ|തലകറക്ക|ମୁଣ୍ଡ ବୁଲ|ਚੱਕਰ|தலைச்சுற்ற|తల తిర|కళ్ళు తిర|چکر/,
+  /माथा घूम|মাথা ঘোর|মূৰ ঘূৰ|ચક્કર|ತಲೆಸುತ್ತ|തലകറക്ക|ମୁଣ୍ଡ ବୁଲ|ਚੱਕਰ|தலைச்சுற்ற|తల తిర|కళ్ళు తిర|چکر|چڪر/,
 )
 const withoutSymptom = /बिना|रहित|বিহীন|ছাড়া|વિના|વગર|ರಹಿತ|ல்லாத|ல்லாமல்/
 const negative = /\b(?:no|not|without|never|denies|denied|doesn['’]t|don['’]t|hasn['’]t|free of|free from|absent|none|resolved|nil|negative for|na)\b|(?:^|\s)(?:न|ना|নাই|না|ન|ના|نہ|نه)(?=\s|$)/
@@ -56,17 +68,30 @@ const pending = anyOf(
   /\b(?:tak|jabtak|tabtak|jadon takk|jadun tagar|jabat|tabat|yavat|tavat|jaisar|varaku|varai|vare|porjonto|parjanta|parjyanta|sudhi|yotam|phaoba|habij|jestain)\b|(?:paryant|varege|samma|yasim|loi ?ke)\b/,
 )
 const movement = anyOf(
-  /\b(?:squat\w*|kneel\w*|rais\w*|lift\w*|reach\w*|overhead|bend\w*|twist\w*|stand\w*|avoid|use support)\b/,
-  /उठा|उचल|डाल|झुक|मोड़|चढा|वाकव|वाकय|बचें|स्क्व[ाैॉ]ट|तोल्नु|खुम्च|नमय|তুল|ভাঁজ|স্কোয়াট|স্কুৱাট|ઊંચ|નમવ|વાળ|ಎತ್ತ|ತಪ್ಪಿಸ|ಬಗ್ಗಿಸ|ഉയർത്ത|മടക്ക|ଉଠା|ମୋଡ଼|ਚੁੱਕ|ਮੋੜ|உயர்த்த|வளைக்க|తీయ|ఎత్త|వంచ|اٹھا|موڑ|موڙ/,
+  /\b(?:squat\w*|kneel\w*|rais\w*|lift\w*|reach\w*|overhead|bend\w*|twist\w*|stand\w*|avoid|use support|modantu|nobhongabo|modo|vakay|nakhumchyaunuhos|namayet|korben|tola|tulben)\b/,
+  /उठा|उचल|डाल|झुक|मोड़|मोड|चढा|वाकव|वाकय|बचें|स्क्व[ाैॉ]ट|तोल्नु|खुम्च|नमय|नमा|उत्थाप|ऊर्ध्व|सिर के ऊपर|माथ्यावरून|डोक्याच्या वर|टाउकोमाथि/,
+  /তুল|তোল|উঠ|ভাঁজ|ভঙ|বাঁকা|নম|স্কোয়াট|স্কুৱাট|মাথার উপর|মূৰৰ ওপৰ/,
+  /ઊંચ|નમવ|વાળ|ઝૂક|સ્ક્વોટ|ಎತ್ತ|ತಪ್ಪಿಸ|ಬಗ್ಗಿಸ|ಮಡಚ|ಸ್ಕ್ವಾಟ್|ഉയർത്ത|മടക്ക|കുനിയ|സ്ക്വാട്ട്|ଉଠା|ମୋଡ଼|ନଇଁ|ବାଙ୍କ|ସ୍କ୍ୱାଟ/,
+  /ਚੁੱਕ|ਮੋੜ|ਝੁਕ|ਸਕੁਐਟ|உயர்த்த|தூக்க|வளைக்க|குனிய|ஸ்குவாட்|తీయ|ఎత్త|వంచ|ఒంగ|స్క్వాట్/,
+  /اٹھا|موڑ|موڙ|جھک|جهڪ|سکواٹ|اسکواٹ|کھس|خَم|ꯁ꯭ꯀ꯭ꯋꯥꯠ|ꯊꯥꯡꯒꯠ|ꯀꯣꯟ|ꯂꯨꯞ|ᱥᱠᱣᱟᱴ|ᱛᱩᱞ|ᱞᱟᱛᱟᱨ|ᱠᱚᱪᱟ/,
 )
 const noRestriction = /\b(?:no|without)(?:\s+[a-z-]+){0,4}\s+(?:restrictions?|limitations?|precautions?|contraindications?)\b/
 const negativeImperative = anyOf(
   /\b(?:(?:do|must|should) not|don['’]t|never|no) (?:(?:perform|do|attempt) )?(?:deep |overhead )?(?:knee )?(?:raise|reach|lift|bend|twist|squat|kneel|overhead (?:arm|exercise|press|work|movement)|stand)/,
-  /(?:^| )(?:न|नहीं|ना|नहि|नेईं)\s*(?:उठा|उचल|झुक|डाल|मोड़|नमय|खुम्च)| न हों|نہ\s*(?:اٹھا|موڑ)|نه موڙ|ਨਾ ਮੋੜ|ન વાળ|করবেন না/,
-  /\b(?:na|nahi|mat) (?:utha|mod|mor|valo|jhuk)|vaddu\b|vendaam|vendam|aruthu\b|bedi\b|\bnaka\b|korben na|\bmat karo\b/,
+  /(?:^| )(?:न|नहीं|ना|नहि|नेईं)\s*(?:उठा|उचल|झुक|डाल|मोड़|मोड|नमय|खुम्च)| न हों|نہ\s*(?:اٹھا|موڑ|جھک)|نه\s*(?:موڙ|اٺا|جهڪ)|ਨਾ\s*(?:ਮੋੜ|ਚੁੱਕ|ਝੁਕ)|ન\s*(?:વાળ|ઊંચ|ઝૂક)|(?:করবেন|তুলবেন|তোলা যাবে|করা যাবে|বাঁকাবেন)\s*না/,
+  /\b(?:na|nahi|mat) (?:utha|mod|mor|valo|jhuk)|vaddu\b|vendaam|vendam|aruthu\b|bedi\b|\bnakat?\b|korben na|\bmat karo\b/,
 )
-const prohibited = /\b(?:prohibited|forbidden|not (?:recommended|allowed|cleared|advised))\b/
-const limit = /\b(?:avoids?|limit|restrict|refrain|stop|skip|use support)\b|बचें|बचाव|टाळा|नका|नाकात|बचावें|निषेध|वर्जयेत्|दा खालाम|এড়িয়ে|এড়িয়ে|নকৰিব|নভঙাব|ટાળ|ತಪ್ಪಿಸ|ಬೇಡಿ|ഒഴിവാക്ക|രുത്|ଏଡ଼ା|ਬਚੋ|வேண்டாம்|தவிர்க்க|వద్దు|నివారించ|پرهیز|مہٕ ک|ꯇꯧꯒꯅꯨ|ᱟᱞᱚᱢ/
+const prohibited = anyOf(
+  /\b(?:prohibited|forbidden|not (?:recommended|allowed|cleared|advised))\b/,
+  /मना|मनाही|मनाइ|निषेध|निषिद्ध|वर्जित|वर्जयेत्|उचित नहीं|যাবে না|উচিত নয়|নিষেধ|বারণ|নকৰিব|নাপায়|মনা|منع|ممنوع|جائز نہیں|ممنوع آهي/,
+  /ಕೂಡದು|ಬಾರದು|പാടില്ല|கூடாது|కూడదు|କରିବେ ନାହିଁ|ਮਨ੍ਹਾ|મનાઈ|ꯇꯧꯔꯣꯏ|ᱵᱟᱝ\s*ᱜᱟᱱᱚᱜ/,
+)
+const limit = /\b(?:avoids?|limit|restrict|refrain|stop|skip|use support)\b|बचें|बचाव|टाळा|नका|नाकात|बचावें|निषेध|वर्जयेत्|दा खालाम|এড়িয়ে|এড়িয়ে|নকৰিব|নভঙাব|নুঠাব|ટાળ|ತಪ್ಪಿಸ|ಬೇಡಿ|ഒഴിവാക്ക|രുത്|ଏଡ଼ା|ਬਚੋ|வேண்டாம்|தவிர்க்க|వద్దు|నివారించ|پرهیز|مہٕ ک|ꯇꯧꯒꯅꯨ|ᱟᱞᱚᱢ/
+
+function hasDirective(clause: string) {
+  return negativeImperative.test(clause) ||
+    (movement.test(clause) && (prohibited.test(clause) || (!condition.test(clause) && (negative.test(clause) || absence.test(clause)))))
+}
 
 function classify(clause: string) {
   if (identifier.test(clause) && (negative.test(clause) || /\b(?:avoid|remove|exclude)\b/.test(clause))) return 'denial'
@@ -75,7 +100,7 @@ function classify(clause: string) {
   // are lifted" prohibits movement now, even if the same words occur later.
   if (noRestriction.test(future ? clause.slice(0, future.index) : clause) ||
       /\b(?:no need to|not required to|no longer (?:needs?|requires?))\b/.test(clause)) return 'denial'
-  const directive = negativeImperative.test(clause) || movement.test(clause) && prohibited.test(clause)
+  const directive = hasDirective(clause)
   if (future) {
     if (directive || limit.test(clause) || movement.test(clause)) return 'limit'
     if (condition.test(clause) || clearance.test(clause) || /clearance|pending|awaiting/.test(clause)) return 'pending'
@@ -107,7 +132,7 @@ function* clauses(text: string) {
     for (const part of sentence.split(conjunction)) {
       const next = part.trim()
       if (!next) continue
-      const hasNextPredicate = predicate.test(next)
+      const hasNextPredicate = predicate.test(next) || hasDirective(next)
       if (hasPredicate && hasNextPredicate) {
         yield clause
         clause = ''
@@ -175,15 +200,21 @@ export function noteEvidence(text: string) {
     }
   }
   const hasDenial = unscoped || rejected.size > 0
+  const contradicts = (id: Protection, source: 'note' | 'summary') => {
+    if (explicitLimits.has(id)) return false
+    const denials = rejected.get(id)
+    if (denials) return !findings.get(id)?.some(finding => denials.every(denial => independent(finding, denial)))
+    return !mentioned.has(id) && (unscoped || source === 'note' && hasDenial)
+  }
+  const supported = protections.filter(id =>
+    (explicitLimits.has(id) || (findings.get(id)?.some(finding => !finding.past) ?? false)) &&
+    !contradicts(id, 'note'),
+  )
   return {
     onlyDenials: hasDenial && onlyDenials,
     conflictsWithNone,
     hasScopedEvidence,
-    contradicts(id: Protection, source: 'note' | 'summary') {
-      if (explicitLimits.has(id)) return false
-      const denials = rejected.get(id)
-      if (denials) return !findings.get(id)?.some(finding => denials.every(denial => independent(finding, denial)))
-      return !mentioned.has(id) && (unscoped || source === 'note' && hasDenial)
-    },
+    supported,
+    contradicts,
   }
 }

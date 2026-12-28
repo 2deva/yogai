@@ -431,10 +431,10 @@ it.each([
   expect(result).toMatchObject({ outcome: 'uncertain', guardrails: [], tags: [] })
 })
 
-it('keeps an omitted positive finding uncertain even with a well-formed clearance summary', async () => {
+it('applies a clear note-supported restriction even when the model returns a clearance summary', async () => {
   const result = await scan('No previous knee injury. Current knee pain.', {
     is_medical_note: true, outcome: 'none', guardrails: [], summary: 'No restrictions found.',
   })
   expect(fetch).toHaveBeenCalledTimes(5)
-  expect(result).toMatchObject({ outcome: 'uncertain', guardrails: [], tags: [] })
+  expect(result).toMatchObject({ outcome: 'restrictions', guardrails: ['knee-gentle'], tags: ['gentle_knees'] })
 })

@@ -115,15 +115,29 @@ function validate(note: string, source: Source, result: Record<string, unknown>,
   const { raw, hasIdentifier } = proposed
   const validSummary = !hasIdentifier && raw.length <= 300 && !/<[^>]+>/.test(raw) && source.matches(raw, language_code)
   const retry = validSummary ? null : 'summary'
-  if (outcome === 'uncertain') return { scan: malformed.scan, retry: raw ? retry : null }
 
   const evidence = noteEvidence(note)
   const isMedical = medical ?? (looksMedical(note) || evidence.hasScopedEvidence)
   if (!isMedical) {
+    if (outcome === 'uncertain') return { scan: malformed.scan, retry: raw ? retry : null }
     if (medical === undefined && !Array.isArray(guardrails) && !Array.isArray(tags)) return malformed
     return { scan: fallback(source, 'unrelated', language_code), retry: raw ? retry : null }
   }
   if (outcome === 'unrelated') return malformed
+  if (outcome === 'uncertain') {
+    if (evidence.supported.length && !proposed.ids.length && !proposed.malformed) {
+      return {
+        scan: {
+          outcome: 'restrictions',
+          guardrails: evidence.supported,
+          tags: evidence.supported.map(id => legacyTags[id]),
+          summary: source.fallback('restrictions', language_code),
+        },
+        retry: null,
+      }
+    }
+    return { scan: malformed.scan, retry: raw ? retry : null }
+  }
 
   if (proposed.malformed) return malformed
   if (evidence.onlyDenials) return { scan: fallback(source, 'none', language_code), retry: null }
@@ -132,8 +146,17 @@ function validate(note: string, source: Source, result: Record<string, unknown>,
   if (!ids.length) {
     if (conflict) return { scan: malformed.scan, retry: null }
     if (outcome !== 'none' || !Array.isArray(guardrails) || guardrails.length || (Array.isArray(tags) && tags.length)) return malformed
-    // An omission needs review. Never turn a suspected limit into either
-    // confirmed clearance or a new protection the extractor didn't supply.
+    if (evidence.supported.length) {
+      return {
+        scan: {
+          outcome: 'restrictions',
+          guardrails: evidence.supported,
+          tags: evidence.supported.map(id => legacyTags[id]),
+          summary: source.fallback('restrictions', language_code),
+        },
+        retry: null,
+      }
+    }
     if (evidence.conflictsWithNone) return { scan: malformed.scan, retry: null }
     return { scan: fallback(source, 'none', language_code), retry }
   }
@@ -165,11 +188,13 @@ async function extract(note: string, hint: unknown, signal: AbortSignal) {
       const result = await chat(prompt, { note }, signal, [], false, 0)
       const proposed = proposal(result)
       const checked = validate(note, source, result, proposed)
-      if ((first?.known && first.ids.join() !== proposed.ids.join()) ||
+      const summaryAgreement = previous?.retry === 'summary' &&
+        previous.scan.outcome === checked.scan.outcome &&
+        previous.scan.guardrails.join() === checked.scan.guardrails.join()
+      if ((!summaryAgreement && first?.known && first.ids.join() !== proposed.ids.join()) ||
           (first?.stated && first.stated !== (proposed.stated ?? checked.scan.outcome)) ||
           first?.denied.some(id => proposed.ids.includes(id) && !proposed.denied.includes(id)) ||
-          (previous?.retry === 'summary' && (previous.scan.outcome !== checked.scan.outcome ||
-            previous.scan.guardrails.join() !== checked.scan.guardrails.join()))) {
+          (previous?.retry === 'summary' && !summaryAgreement)) {
         return fallback(source, 'uncertain', result.language_code)
       }
       first = proposed

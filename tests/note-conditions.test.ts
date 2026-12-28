@@ -135,7 +135,7 @@ it.each(limits)('keeps limits pending recovery in $language_code — $note', ({ 
   })).toMatchObject({ outcome: 'restrictions', guardrails: ['knee-gentle'] })
   expect(extractComfortResult(note, {
     ...proposal, outcome: 'none', guardrails: [],
-  })).toMatchObject({ outcome: 'uncertain', guardrails: [] })
+  })).toMatchObject({ outcome: 'restrictions', guardrails: ['knee-gentle'] })
   expect(extractComfortResult(note, { language_code, guardrails: ['knee-gentle'] }))
     .toMatchObject({ outcome: 'restrictions', guardrails: ['knee-gentle'] })
 })
