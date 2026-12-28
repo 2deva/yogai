@@ -7,8 +7,11 @@ import { localIntent, snapshot, beat } from '../src/engine/coaching'
 import { adaptedSeatedIds, comfortMode } from '../src/engine/comfort'
 import { sessionFlow } from '../src/practiceHistory'
 import { hasNextSide, initial } from '../src/engine/sessionMachine'
+import { cueText } from '../src/voice/cueLibrary'
+import { practicing } from './sessionFixture'
 
 const markup = renderToStaticMarkup(createElement(Home, { start: () => {} }))
+const hero = markup.split('</section>')[0]
 
 it('features both short beginner flows first and rounds all nine estimates', () => {
   const cards = markup.split('class="flow tone').slice(1).map(card => card.split('</button>')[0])
@@ -43,24 +46,35 @@ it('queues both sides of each stretch and comes back to Mountain in Surya', () =
 })
 
 it('features the seated instructor without loading any practice videos on Home', () => {
-  const portrait = markup.split('Scan a comfort note')[0].match(/<img\b[^>]*>/)?.[0] ?? ''
+  const portrait = hero.match(/<img\b[^>]*>/)?.[0] ?? ''
   expect(portrait).toContain('src="/poses/seated-namaste.jpg"')
   expect(portrait).toContain('width="720"')
   expect(portrait).toContain('height="720"')
   expect(portrait).toMatch(/fetchpriority="high"/i)
   expect(markup).not.toMatch(/<video|\.mp4/)
-  expect(markup).toContain('Follow gentle voice cues in 11 languages.')
+})
+
+it('explains live posture checks, pose guidance and hands-free coaching in the hero', () => {
+  expect(hero).toContain('Your live AI yoga coach')
+  expect(hero).toContain('Find your <em>flow.</em>')
+  expect(hero).toContain('Your camera checks your posture in real time.')
+  expect(hero).toContain('A live pose guide shows you what to adjust.')
+  expect(hero).toContain('Get hands-free voice coaching in 11 languages.')
+  expect(hero).toContain('In practice, ask')
+  expect(hero).toContain('Your coach answers in the language you speak.')
 })
 
 it('keeps the beginner trial and comfort notes accessible on Home', () => {
   expect(trial).toBe(flows[0].ids)
   expect(trial.map(id => poses[id].slug)).toEqual(['seated-namaste', 'seated-side-stretch', 'seated-cactus'])
-  expect(markup).toContain('Try seated coaching')
+  expect(hero).toContain('Try seated coaching')
   expect(markup).not.toContain('Two beginner poses')
-  expect(markup).toContain('Stay seated. We’ll ask for camera and microphone access.')
+  expect(hero).toContain('Stay seated. We’ll ask for camera and microphone access.')
   expect(markup).not.toContain('Mountain → Raised Arms')
-  expect(markup.indexOf('Scan a comfort note')).toBeLessThan(markup.indexOf('Guided flows'))
-  expect(markup).toContain('Scan a comfort note')
+  expect(markup).toContain('Adapt yoga to your comfort')
+  expect(markup).toContain('adjust poses around pain or injury')
+  expect(markup).toContain('PDF, photo or voice note')
+  expect(markup).toContain('Share what to avoid')
   expect(markup).toContain('Try a sample')
   expect(markup).toContain('22 Indian languages + English')
   expect(markup).not.toContain('Hindi sample')
@@ -71,8 +85,8 @@ it('keeps the beginner trial and comfort notes accessible on Home', () => {
   expect([...markup.matchAll(/<q lang="([^"]+)"/g)].map(match => match[1])).toEqual([
     'en-IN', 'hi-IN', 'te-IN', 'ta-IN', 'kn-IN', 'ml-IN', 'bn-IN', 'gu-IN', 'mr-IN', 'pa-IN', 'od-IN',
   ])
-  expect(markup).toMatch(/<q lang="en-IN"[^>]*>How can I relax my shoulders\?<\/q>/)
-  expect(markup).toMatch(/<q lang="te-IN"[^>]*>భుజాలను ఎలా సడలించాలి\?<\/q>/)
+  expect(hero).toMatch(/<q lang="en-IN"[^>]*>Am I doing the pose correctly\?<\/q>/)
+  expect(hero).toMatch(/<q lang="te-IN"[^>]*>ఈ ఆసనం సరిగ్గా చేస్తున్నానా\?<\/q>/)
   expect(markup).not.toContain('Auto-detect')
   expect(markup).not.toContain('<select')
   expect(markup).toContain('<details class="note-languages">')
@@ -102,9 +116,15 @@ it('starts the cycle with the active language and exposes only that question to 
     expect(quotes.filter(([, , attrs]) => !attrs.includes('aria-hidden="true"'))).toEqual([quotes[0]])
     expect(html).not.toContain('<select')
     expect(html).not.toContain('Auto-detect')
-    const s = initial(trial)
-    const live = { cue: null, score: 100, guardrails: [], framing: 'upper', language, steadyCue: null, cueKey: null }
-    expect(localIntent(question, snapshot(s, beat(s, live), live), language)).toBeNull()
+    const s = practicing(trial)
+    const live = {
+      cue: 'Bring your palms together at your chest', score: 50,
+      guardrails: [], framing: 'upper', language, steadyCue: null, cueKey: null,
+    }
+    const context = snapshot(s, beat(s, live), live)
+    const answer = { kind: 'answer', text: cueText('palms_together', language) }
+    expect(localIntent(question, context, language)).toEqual(answer)
+    expect(localIntent(question, context)).toEqual(answer)
   }
 })
 

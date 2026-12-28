@@ -49,12 +49,12 @@ const exampleOrder = [
 ] as const
 
 export const voiceExample: Record<Exclude<Language, 'unknown'>, string> = {
-  'en-IN': 'How can I relax my shoulders?', 'hi-IN': 'कंधों को कैसे ढीला छोड़ूँ?',
-  'bn-IN': 'কাঁধ কীভাবে শিথিল করব?', 'gu-IN': 'ખભા કેવી રીતે ઢીલા મૂકું?',
-  'kn-IN': 'ಭುಜಗಳನ್ನು ಹೇಗೆ ಸಡಿಲಗೊಳಿಸಲಿ?', 'ml-IN': 'തോളുകൾ എങ്ങനെ അയയ്ക്കാം?',
-  'mr-IN': 'खांदे सैल कसे सोडू?', 'od-IN': 'କାନ୍ଧ କେମିତି ଢିଲା କରିବି?',
-  'pa-IN': 'ਮੋਢੇ ਢਿੱਲੇ ਕਿਵੇਂ ਛੱਡਾਂ?', 'ta-IN': 'தோள்களை எப்படித் தளர்த்துவது?',
-  'te-IN': 'భుజాలను ఎలా సడలించాలి?',
+  'en-IN': 'Am I doing the pose correctly?', 'hi-IN': 'क्या मेरा आसन सही है?',
+  'bn-IN': 'আমি কি আসনটা ঠিক করছি?', 'gu-IN': 'મારું આસન બરાબર છે?',
+  'kn-IN': 'ಈ ಆಸನವನ್ನು ಸರಿಯಾಗಿ ಮಾಡುತ್ತಿದ್ದೇನಾ?', 'ml-IN': 'എന്റെ ആസനം ശരിയാണോ?',
+  'mr-IN': 'माझं आसन बरोबर आहे का?', 'od-IN': 'ମୁଁ ଏହି ଆସନ ଠିକ୍ କରୁଛି କି?',
+  'pa-IN': 'ਕੀ ਮੈਂ ਇਹ ਆਸਣ ਸਹੀ ਕਰ ਰਿਹਾ ਹਾਂ?', 'ta-IN': 'சரியாகச் செய்கிறேனா?',
+  'te-IN': 'ఈ ఆసనం సరిగ్గా చేస్తున్నానా?',
 }
 const changeQuestion: Record<Exclude<Language, 'unknown'>, [string, string]> = {
   'en-IN': ['Why did the pose change?', 'Why are we staying seated?'],
@@ -106,8 +106,8 @@ export function Home({ start, language = 'unknown', exit }: {
       <section className="health" aria-label="Comfort note">
         <ShieldPlus aria-hidden="true" />
         <div>
-          <h2>Scan a comfort note</h2>
-          <p>Share a PDF, photo or voice note about movements to avoid.</p>
+          <h2>Adapt yoga to your comfort</h2>
+          <p>We’ll adjust poses around pain or injury. Share what to avoid in a PDF, photo or voice note.</p>
           <details className="note-languages">
             <summary>22 Indian languages + English</summary>
             {Object.entries(documentLanguages).map(([code, name]) =>
@@ -167,6 +167,7 @@ export function Home({ start, language = 'unknown', exit }: {
           </button>
         </div>
       </section>
+      <CustomRoutine start={start} guardrails={saved.guardrails} language={language} mic={mic} />
       <section className="guided">
         <h2>Guided flows</h2>
         <div className="flows">
@@ -214,7 +215,6 @@ export function Home({ start, language = 'unknown', exit }: {
             )
           })}
         </div>
-        <CustomRoutine start={start} guardrails={saved.guardrails} language={language} mic={mic} />
       </section>
       {recent.length > 0 && (
         <details className="recent">

@@ -251,6 +251,29 @@
         frame.height = h
         frame.getBoundingClientRect()
         flushSync(() => root.render(createElement(Home, { start() {} })))
+        const page = frame.contentDocument.documentElement
+        const viewport = { top: 0, left: 0, right: page.clientWidth, bottom: page.clientHeight }
+        const start = rect('.start-row .primary')
+        const access = rect('.access-note')
+        if (page.scrollWidth > page.clientWidth || !inside(start, viewport) ||
+            !inside(access, viewport) || start.bottom > access.top)
+          throw Error('Home overflows or obscures seated coaching at ' + w + '×' + h)
+        const builder = find('.custom-routine')
+        const summary = rect('.custom-routine > summary')
+        if (builder.open || summary.top < rect('.health').bottom || summary.bottom > rect('.guided h2').top)
+          throw Error('Expected a collapsed routine builder between comfort and flows at ' + w + '×' + h)
+        if (w >= 1440 && rect('.flow').top >= viewport.bottom)
+          throw Error('Guided flows are below the fold at ' + w + '×' + h)
+        if (w === 390 && !inside(rect('.sample-note'), viewport))
+          throw Error('The sample is below the fold at ' + w + '×' + h)
+        frame.contentWindow.scrollTo(0, rect('.health').top - 16)
+        for (const action of ['.scan-note', '.speak-clip', '.sample-note']) {
+          const button = find('.health ' + action)
+          const bounds = button.getBoundingClientRect()
+          if (!inside(bounds, viewport) || !inside(bounds, rect('.health')) || button.scrollWidth > button.clientWidth + 1)
+            throw Error('Clipped comfort action ' + action + ' at ' + w + '×' + h)
+        }
+        frame.contentWindow.scrollTo(0, 0)
         const example = find('.hero .voice-example')
         const quotes = [...example.querySelectorAll('q')]
         const box = example.getBoundingClientRect()
@@ -259,7 +282,7 @@
         if (quotes.map(q => q.lang).join() !== Object.keys(scripts).join() ||
             quotes.some(q => q.scrollWidth > q.clientWidth + 1 || !inside(q.getBoundingClientRect(), box) ||
               !sameBox(q.getBoundingClientRect(), quotes[0].getBoundingClientRect())) ||
-            box.top < rect('.access-note').bottom ||
+            box.top < access.bottom ||
             (box.top < rect('.hero-scene').bottom && box.right >= portrait.left + .15 * portrait.width))
           throw Error('Clipped or overlapping voice example at ' + w + '×' + h)
         const credit = rect('.brand small')
@@ -270,6 +293,8 @@
         if (![360, 390, 1280].includes(w)) continue
         for (const language of Object.keys(scripts)) {
           flushSync(() => root.render(createElement(Home, { language, start() {} })))
+          if (!sameBox(rect('.hero .voice-example'), box))
+            throw Error('Voice example shifted for ' + language + ' at ' + w + '×' + h)
           checkFlowCards(language)
         }
       }

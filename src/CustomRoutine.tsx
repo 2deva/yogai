@@ -144,7 +144,11 @@ export function CustomRoutine({ start, mic, guardrails, language }: {
     <details className="custom-routine" onToggle={event => {
       if (!event.currentTarget.open && recording) mic.cancel()
     }}>
-      <summary><Leaf size={20} /> Build a custom routine <ChevronDown size={18} /></summary>
+      <summary>
+        <Leaf size={20} />
+        <span>Create your own routine <small>Say or type what you need.</small></span>
+        <ChevronDown size={18} />
+      </summary>
       <form onSubmit={event => { event.preventDefault(); void create() }}>
         <div className="routine-request">
           <input type="text" aria-label="What would you like to practise?" placeholder="A gentle break at my desk"

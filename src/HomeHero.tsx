@@ -28,10 +28,14 @@ export function HomeHero({ children, onStart }: { children: ReactNode; onStart: 
           <svg viewBox="0 0 44 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
             <path d="M2 11v2m5-5v8m5-12v16m5-12v8m5-14v20m5-16v12m5-9v6m5-8v10m5-6v2" />
           </svg>
-          Your AI yoga coach
+          Your live AI yoga coach
         </span>
         <h1>Find your <em>flow.</em></h1>
-        <p>Follow gentle voice cues in 11 languages.</p>
+        <p>
+          Your camera checks your posture in real time.{' '}
+          <span>A live pose guide shows you what to adjust.</span>{' '}
+          Get hands-free voice coaching in 11 languages.
+        </p>
       </div>
       <div className="hero-scene">
         <div className="hero-sun" />
@@ -50,6 +54,7 @@ export function HomeHero({ children, onStart }: { children: ReactNode; onStart: 
           <Mic aria-hidden="true" />
           <span>In practice, ask</span>
           <div>{children}</div>
+          <small>Your coach answers in the language you speak.</small>
         </div>
       </div>
     </section>
