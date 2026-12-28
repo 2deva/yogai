@@ -1,14 +1,21 @@
 import type { Side } from './mirrorMath'
 import { MAX_FRAME_GAP_MS, RECOVERY_MS } from './reinforcement'
 
-// Positive angles and offsets point to the student's right. All horizontal
+// Positive angles and offsets point to the student's right. All projected
 // distances use camera widths, independent of the size of the visible card.
 type LeanSample = {
   nose: number
   span: number
+  headHeight: number
   slope: number
   overShoulders: number
   hips?: { tilt: number; overHips: number }
+}
+
+function validSample(frame: LeanSample) {
+  return frame.headHeight > 0 && frame.span > 0 &&
+    Number.isFinite(frame.nose + frame.overShoulders + frame.slope + frame.headHeight + frame.span) &&
+    (!frame.hips || Number.isFinite(frame.hips.tilt + frame.hips.overHips))
 }
 
 function average(frames: LeanSample[]): LeanSample {
@@ -17,6 +24,7 @@ function average(frames: LeanSample[]): LeanSample {
   return {
     nose: mean(s => s.nose),
     span: mean(s => s.span),
+    headHeight: mean(s => s.headHeight),
     slope: mean(s => s.slope),
     overShoulders: mean(s => s.overShoulders),
     hips: frames.every(s => s.hips) ? {
@@ -51,8 +59,9 @@ export function seatedLeanTracker() {
   let previousEntry: number | undefined, previousSide: Side | undefined
   function observe(
     frame: LeanSample | undefined, now: number, ratio: number,
-    entry: number, side: Side, minimum: number,
+    entry: number, side: Side, minimum: number, maximum = 32,
   ) {
+    if (frame && !validSample(frame)) frame = undefined
     if (Math.abs(ratio - aspect) > 0.05) {
       reference = undefined
       neutral.length = 0
@@ -68,19 +77,26 @@ export function seatedLeanTracker() {
     previousSide = side
     if (!frame) return NaN
     const sign = side === 'RIGHT' ? 1 : -1
-    // Resting shoulder asymmetry alone is never a reason to reject a
-    // reference. Check the visible torso, or the head at desk distance.
-    const centered = frame.hips ? Math.abs(frame.hips.tilt) <= 2
-      : Math.abs(frame.overShoulders) <= 0.06 * frame.span
-    // A small opposite lean can still fit inside that head tolerance.
-    // If the head and shoulders both started on the other side and finish
-    // centered and level, collect a new neutral instead of scoring the return.
-    // Crossing this position briefly must not erase a valid resting slope.
-    const recenter = reference && minimum && !frame.hips && centered &&
-      sign * reference.slope <= -minimum && sign * reference.overShoulders < 0 &&
-      Math.abs(frame.slope) <= 0.5
+    const start = reference ?? frame
+    const minTravel = 0.03 * start.span
+    const change = sign * (frame.hips && start.hips
+      ? frame.hips.tilt - start.hips.tilt : frame.slope - start.slope)
+    const relativeTravel = sign * (frame.hips && start.hips
+      ? frame.hips.overHips - start.hips.overHips : frame.overShoulders - start.overShoulders)
+    const angle = sign * (frame.hips?.tilt ?? frame.slope)
+    const excessive = angle > maximum || change > maximum
+    // A head offset can hide an opposite tilt during calibration. When hips
+    // are cropped, verify rotation away from upright by the shortening of both
+    // the horizontal shoulder span and the vertical nose-to-shoulder distance.
+    // A return to upright can finish just outside the initial head tolerance.
+    const shortened = frame.span < start.span - 1e-6 && frame.headHeight < start.headHeight - 1e-6
+    const recenter = minimum && !frame.hips && !shortened && !excessive &&
+      change >= minimum && relativeTravel >= minTravel
     if (!reference || recenter) {
       count = 0
+      // Allow one extra head-travel threshold only on a return.
+      const centered = frame.hips ? Math.abs(frame.hips.tilt) <= 2
+        : Math.abs(frame.overShoulders) <= 0.06 * frame.span + (recenter ? minTravel : 0)
       if (!centered) {
         neutral.length = 0
         return 0
@@ -101,24 +117,18 @@ export function seatedLeanTracker() {
     }
 
     neutral.length = 0
-    const minTravel = 0.03 * reference.span
     const travel = sign * (frame.nose - reference.nose)
-    const change = sign * (frame.hips && reference.hips
-      ? frame.hips.tilt - reference.hips.tilt : frame.slope - reference.slope)
-    const relativeTravel = sign * (frame.hips && reference.hips
-      ? frame.hips.overHips - reference.hips.overHips : frame.overShoulders - reference.overShoulders)
-    const angle = sign * (frame.hips?.tilt ?? frame.slope)
     // Without hips, require head travel relative to the shoulders AND
     // independent travel of the shoulder midpoint. Subtracting half the
     // span change excludes apparent translation from just one moving joint.
     const midpointTravel = travel - relativeTravel
     const supported = frame.hips ? angle >= minimum
-      : sign * frame.overShoulders >= minTravel && midpointTravel >= 2 * minTravel &&
+      : shortened && sign * frame.overShoulders >= minTravel && midpointTravel >= 2 * minTravel &&
         midpointTravel > Math.abs(frame.span - reference.span) / 2 + 1e-6
     if (!minimum || !supported || change < minimum || travel < minTravel ||
-        relativeTravel < minTravel || angle > 32 || change > 32) {
+        relativeTravel < minTravel || excessive) {
       count = 0
-      return angle > 32 || change > 32 ? Math.max(angle, change) : 0
+      return excessive ? Math.max(angle, change) : 0
     }
     // Smoothing an excessive bend passes through the allowed range. Only
     // confirm a settled angle, never a few samples in transit to 40°.

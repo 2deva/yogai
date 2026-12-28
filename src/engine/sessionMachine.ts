@@ -176,8 +176,10 @@ export function updatePlan(s: State, guardrails: readonly string[]): State {
   if (pose && s.lifecycle.phase !== 'done') {
     if (plan.ids[s.index] !== s.ids[s.index]) {
       current = { ...repeat(s), side: 'RIGHT', held: zero(), upperHeld: zero(), practice: zero(), extra: zero() }
-    } else if (modifiesArms(pose.slug, s.comfort) !== modifiesArms(pose.slug, plan.comfort)) {
-      // Restart the demonstration and introduce the new arm placement.
+    } else if (modifiesArms(pose.slug, s.comfort) !== modifiesArms(pose.slug, plan.comfort) ||
+        (!pose.slug.startsWith('seated-') && s.comfort.balance !== plan.comfort.balance) ||
+        (pose.slug === 'seated-side-stretch' && s.comfort.back !== plan.comfort.back)) {
+      // Restart the demonstration and introduce the changed variation.
       current = repeat(s)
     }
   }

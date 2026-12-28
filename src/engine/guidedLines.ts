@@ -1,7 +1,8 @@
 import { poses, type FlowId, type Language, type Slug } from '../catalog'
 import { flowCopy } from './scripts/flows'
+import { coachReplies } from './scripts/coachReplies'
 import type { Side } from './mirrorMath'
-import { armVariation, comfortMode, type ComfortMode } from './comfort'
+import { adaptedPose, armVariation, comfortMode, eligiblePose, type ComfortMode } from './comfort'
 import { bn } from './scripts/bn'
 import { gu } from './scripts/gu'
 import { hi } from './scripts/hi'
@@ -31,6 +32,20 @@ const scripts: Record<Exclude<Code, 'en-IN'>, PoseScripts> = {
   'hi-IN': hi, 'te-IN': te, 'ta-IN': ta, 'kn-IN': kn, 'ml-IN': ml, 'bn-IN': bn,
   'gu-IN': gu, 'mr-IN': mr, 'pa-IN': pa, 'od-IN': od,
 }
+export const variationReasons: Record<Code, [shoulders: string, easier: string, back: string]> = {
+  'en-IN': ['For shoulder comfort', 'Easier variation', 'For back comfort, keep the side stretch small.'],
+  'hi-IN': ['कंधों के आराम के लिए', 'आसान तरीका', 'पीठ के आराम के लिए बगल में थोड़ा ही झुकिए।'],
+  'te-IN': ['భుజాల సౌకర్యం కోసం', 'సులభమైన పద్ధతి', 'వీపుకు ఇబ్బంది లేకుండా పక్కకు కొద్దిగానే వంగండి.'],
+  'ta-IN': ['தோள்களின் வசதிக்காக', 'எளிய முறை', 'முதுகுக்கு இதமாகப் பக்கவாட்டில் சற்றே சாயுங்கள்.'],
+  'kn-IN': ['ಭುಜಗಳ ಆರಾಮಕ್ಕಾಗಿ', 'ಸುಲಭ ವಿಧಾನ', 'ಬೆನ್ನಿನ ಆರಾಮಕ್ಕಾಗಿ ಬದಿಗೆ ಸ್ವಲ್ಪವೇ ಬಾಗಿ.'],
+  'ml-IN': ['തോളുകളുടെ ആശ്വാസത്തിന്', 'എളുപ്പമുള്ള രീതി', 'പുറത്തിന് ആയാസമാകാതെ വശത്തേക്ക് അല്പം മാത്രം ചരിയൂ.'],
+  'bn-IN': ['কাঁধের আরামের জন্য', 'সহজ পদ্ধতি', 'পিঠের আরামের জন্য পাশে অল্প ঝুঁকুন।'],
+  'gu-IN': ['ખભાના આરામ માટે', 'સરળ રીત', 'પીઠના આરામ માટે બાજુ તરફ થોડું જ નમો.'],
+  'mr-IN': ['खांद्यांच्या आरामासाठी', 'सोपा पर्याय', 'पाठीच्या आरामासाठी बाजूला थोडेच वाका.'],
+  'pa-IN': ['ਮੋਢਿਆਂ ਦੇ ਆਰਾਮ ਲਈ', 'ਸੌਖਾ ਤਰੀਕਾ', 'ਪਿੱਠ ਦੇ ਆਰਾਮ ਲਈ ਪਾਸੇ ਵੱਲ ਥੋੜ੍ਹਾ ਜਿਹਾ ਹੀ ਝੁਕੋ।'],
+  'od-IN': ['କାନ୍ଧର ଆରାମ ପାଇଁ', 'ସହଜ ଉପାୟ', 'ପିଠିର ଆରାମ ପାଇଁ ପାର୍ଶ୍ୱକୁ ଅଳ୍ପ ନଅଁନ୍ତୁ।'],
+}
+
 const introduce: Record<Code, (name: string) => string> = {
   'en-IN': name => `Next, ${name}.`,
   'hi-IN': name => `अब ${name}।`,
@@ -82,15 +97,16 @@ function script(slug: Slug, code: Code): Script {
 
 const resolve = (line: Setup, side: Side) => typeof line === 'string' ? line : line(side === 'RIGHT')
 
-// During a hold, repeat the low-arm placement with the lean direction,
+// During a hold, repeat the protected setup with the lean direction,
 // without replaying the side-switch announcement from the introduction.
 export function gentleLean(
   slug: Slug, language: Language, guardrails: readonly string[], side: Side, easier = false,
 ) {
   if (slug !== 'seated-side-stretch' && slug !== 'standing-side-bend' && slug !== 'triangle') return
-  if (!armVariation(slug, comfortMode(guardrails), easier)) return
-  const pose = script(slug, language === 'unknown' ? 'en-IN' : language)
-  return resolve(pose.gentle ?? pose.modification, side)
+  const mode = comfortMode(guardrails)
+  if (!eligiblePose(slug, mode) || (!mode.back && !armVariation(slug, mode, easier))) return
+  const { setup } = guidedLines(slug, language, mode, side, easier)
+  return setup.slice(inlineSideSwitch(language, side).length)
 }
 
 export function poseName(slug: Slug, language: Language) {
@@ -116,19 +132,23 @@ export function inlineSideSwitch(language: Language, side: string | null) {
 }
 
 export function guidedLines(
-  slug: Slug,
+  requested: Slug,
   language: Language,
   guardrails: readonly string[] | ComfortMode = [],
   side: Side = 'RIGHT',
   easier = false,
 ): Lines {
   const code = language === 'unknown' ? 'en-IN' : language
-  const variation = armVariation(slug, comfortMode(guardrails), easier)
+  const mode = comfortMode(guardrails)
+  const slug = adaptedPose(requested, mode)
+  const variation = armVariation(slug, mode, easier)
   const pose = script(slug, code)
   const lowArms = resolve(pose.gentle ?? pose.modification, side)
   const instruction = easier && (!variation || variation === 'hips') ? pose.modification
     : variation ? lowArms : resolve(pose.setup, side)
-  const setup = inlineSideSwitch(code, side) + instruction
+  const hint = mode.back && slug === 'seated-side-stretch' ? variationReasons[code][2] + ' '
+    : mode.balance && !slug.startsWith('seated-') ? coachReplies[code].balance + ' ' : ''
+  const setup = inlineSideSwitch(code, side) + hint + instruction
   const relaxedArms = ((variation || easier) && slug === 'raised-arms') ||
     (variation === 'hips' && slug === 'five-pointed-star')
   return {
@@ -138,7 +158,7 @@ export function guidedLines(
     release: pose.release,
     // The command reply is prepared from the snapshot before "easier" takes
     // effect. Include the correct lean direction even on that first reply.
-    modification: slug.startsWith('seated-') || (variation && slug === 'raised-arms')
-      ? lowArms : pose.modification,
+    modification: hint + (slug.startsWith('seated-') || (variation && slug === 'raised-arms')
+      ? lowArms : pose.modification),
   }
 }

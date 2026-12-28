@@ -88,9 +88,10 @@ it.each(raised)('replaces the $slug recording with its spoken shoulder variation
     }
   }
   // Open Star below the ceiling and lean into the seated stretch.
-  const p = pose.slug === 'seated-side-stretch' ? gentleLean() : fixture(pose.slug)
+  const active = poses[s.ids[0]].slug
+  const p = active === 'seated-side-stretch' ? gentleLean() : fixture(active)
   for (const i of [0, 1]) {
-    if (pose.slug === 'five-pointed-star') {
+    if (active === 'five-pointed-star') {
       p[13 + i].y += 0.02
       p[15 + i].y += 0.04
       continue

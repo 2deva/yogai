@@ -1,4 +1,5 @@
 import { poses, type Language, type Slug } from '../catalog'
+import { noteEvidence } from '../../server/noteEvidence'
 import { practicePlan } from './comfort'
 import { nativeVoiceLanguage } from './voiceLanguage'
 
@@ -146,13 +147,18 @@ function localRoutine(prompt: string, language: Language, guardrails: readonly s
 
 const seatedBreak = ['seated-namaste', 'seated-cactus'] as const
 
-// A missing route means the request has not been checked for discomfort.
-// Stay seated and avoid overhead reaches or bends in this case.
-export function offlineRoutine(language: Language, guardrails: readonly string[], prompt = '') {
-  return localRoutine(prompt, language, guardrails, seatedBreak)
+// The local recognizer is deterministic and also runs when the browser
+// cannot reach the planner. Keep these findings with the practice itself.
+export function routineGuardrails<T extends string>(prompt: string, saved: readonly T[]) {
+  return [...new Set([...saved, ...noteEvidence(prompt).supported])]
 }
 
-export function fallbackRoutine(prompt: string, language: Language, guardrails: readonly string[]) {
+export function offlineRoutine(language: Language, guardrails: readonly string[], prompt = '') {
+  return localRoutine(prompt, language, routineGuardrails(prompt, guardrails), seatedBreak)
+}
+
+export function fallbackRoutine(prompt: string, language: Language, saved: readonly string[]) {
+  const guardrails = routineGuardrails(prompt, saved)
   const short = /\b(?:quick|short|brief|one[- ]minute|1\s*min)|छोट|చిన్న|சிறிய|ಚಿಕ್ಕ|ചെറിയ|ছোট|ટૂંક|लहान|ਛੋਟ|ଛୋଟ/i.test(prompt)
   const standing = !guardrails.length &&
     /\b(?:standing|stand)\b|खड़|खड[े़]|నిలబడి|நின்று|ನಿಂತು|നിന്നു|দাঁড়িয়ে|ઊભા|उभे|ਖੜ੍ਹੇ|ଠିଆ/i.test(prompt) &&
@@ -160,7 +166,7 @@ export function fallbackRoutine(prompt: string, language: Language, guardrails: 
   if (standing) return localRoutine(prompt, language, guardrails, short
     ? ['mountain', 'raised-arms'] : ['mountain', 'raised-arms', 'standing-side-bend'])
   if (short || guardrails.includes('back-gentle') || guardrails.includes('shoulder-gentle'))
-    return offlineRoutine(language, guardrails, prompt)
+    return localRoutine(prompt, language, guardrails, seatedBreak)
   const seated: Slug[] = [...seatedBreak, 'seated-side-stretch']
   if (/\b(?:evening|wind down|bedtime|3\s*min)|शाम|संध्याकाळ|సాయంత్ర|மாலை|ಸಂಜೆ|വൈകുന്നേര|সন্ধ্যা|સાંજ|ਸ਼ਾਮ|ସନ୍ଧ୍ୟା/i.test(prompt))
     seated.push('seated-namaste')

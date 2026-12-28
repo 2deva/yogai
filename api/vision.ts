@@ -121,56 +121,47 @@ function validate(note: string, source: Source, result: Record<string, unknown>,
   const evidence = noteEvidence(note)
   const isMedical = medical ?? (looksMedical(note) || evidence.hasScopedEvidence)
   if (!isMedical) {
+    // A document classifier cannot clear a locally evidenced restriction.
+    if (evidence.supported.length) return { scan: malformed.scan, retry: null }
     if (outcome === 'uncertain') return { scan: malformed.scan, retry: raw ? retry : null }
     if (medical === undefined && !Array.isArray(guardrails) && !Array.isArray(tags)) return malformed
     return { scan: fallback(source, 'unrelated', language_code), retry: raw ? retry : null }
   }
-  if (outcome === 'unrelated') return malformed
-  if (outcome === 'uncertain') {
-    if (evidence.supported.length && !proposed.ids.length && !proposed.malformed) {
-      return {
-        scan: {
-          outcome: 'restrictions',
-          guardrails: evidence.supported,
-          tags: evidence.supported.map(id => legacyTags[id]),
-          summary: source.fallback('restrictions', language_code),
-        },
-        retry: null,
-      }
-    }
+  if (outcome === 'unrelated' || proposed.malformed) return malformed
+  const local = evidence.supported
+  if (outcome === 'uncertain' && (!local.length || proposed.ids.some(id => !local.includes(id))))
     return { scan: malformed.scan, retry: raw ? retry : null }
-  }
-
-  if (proposed.malformed) return malformed
   if (evidence.onlyDenials) return { scan: fallback(source, 'none', language_code), retry: null }
-  const ids = proposed.ids.filter(id => !evidence.contradicts(id, 'note') && !proposed.denied.includes(id))
-  const conflict = ids.length !== proposed.ids.length
-  if (!ids.length) {
-    if (conflict) return { scan: malformed.scan, retry: null }
-    if (outcome !== 'none' || !Array.isArray(guardrails) || guardrails.length || (Array.isArray(tags) && tags.length)) return malformed
-    if (evidence.supported.length) {
-      return {
-        scan: {
-          outcome: 'restrictions',
-          guardrails: evidence.supported,
-          tags: evidence.supported.map(id => legacyTags[id]),
-          summary: source.fallback('restrictions', language_code),
-        },
-        retry: null,
-      }
-    }
+  if (outcome === 'none' && (!Array.isArray(guardrails) || guardrails.length || proposed.ids.length ||
+      (Array.isArray(tags) && tags.length)))
+    return malformed
+  if (!proposed.ids.length && !local.length) {
+    if (outcome !== 'none') return malformed
     if (evidence.conflictsWithNone) return { scan: malformed.scan, retry: null }
     return { scan: fallback(source, 'none', language_code), retry }
   }
-  if (outcome === 'none') return malformed
+
+  // A partial proposal is no more authoritative than an empty one. Reconcile
+  // each region, and never reuse a summary that describes a different set.
+  const accepted = proposed.ids.filter(id => !evidence.contradicts(id, 'note') && !proposed.denied.includes(id))
+  const conflict = accepted.length !== proposed.ids.length
+  const ids = allowedGuardrails.filter(id => accepted.includes(id) || local.includes(id))
+  // If every candidate is directly contradicted, request review. An
+  // independent omission is still recoverable, even on a disputed proposal.
+  if (!ids.length || ids.every(id => proposed.ids.includes(id) && proposed.denied.includes(id)))
+    return { scan: malformed.scan, retry: null }
+  const supplemented = ids.length > accepted.length || outcome === 'uncertain'
+  // Keep the local protections during format repair, even if it times out.
+  const repairList = !proposed.ids.length && (outcome === 'restrictions' ||
+    (outcome === undefined && !Array.isArray(guardrails) && !Array.isArray(tags)))
   return {
     scan: {
       outcome: 'restrictions',
       guardrails: ids,
       tags: ids.map(id => legacyTags[id]),
-      summary: validSummary && !conflict ? raw : source.fallback('restrictions', language_code),
+      summary: validSummary && !conflict && !supplemented ? raw : source.fallback('restrictions', language_code),
     },
-    retry,
+    retry: repairList ? 'format' : proposed.ids.length ? retry : null,
   }
 }
 
@@ -193,7 +184,7 @@ async function extract(note: string, hint: unknown, signal: AbortSignal) {
       const summaryAgreement = previous?.retry === 'summary' &&
         previous.scan.outcome === checked.scan.outcome &&
         previous.scan.guardrails.join() === checked.scan.guardrails.join()
-      if ((!summaryAgreement && first?.known && first.ids.join() !== proposed.ids.join()) ||
+      if ((first?.known && first.ids.join() !== proposed.ids.join()) ||
           (first?.stated && first.stated !== (proposed.stated ?? checked.scan.outcome)) ||
           first?.denied.some(id => proposed.ids.includes(id) && !proposed.denied.includes(id)) ||
           (previous?.retry === 'summary' && !summaryAgreement)) {

@@ -1,4 +1,4 @@
-import type { DocumentLanguage } from '../src/engine/noteTypes'
+import { documentLanguages, type DocumentLanguage } from '../src/engine/noteTypes'
 import { noteLanguage } from '../server/noteLanguage'
 import { afterEach, expect, it, vi } from 'vitest'
 import vision, { documentLanguage, extractComfortResult, looksMedical } from '../api/vision'
@@ -35,14 +35,16 @@ it.each(sources)('accepts %s and localizes each fallback when the medical flag i
   const restrictions = extractComfortResult(note, { guardrails: ['knee-gentle'], language_code: code })
   const none = extractComfortResult(denials[code as DocumentLanguage], { outcome: 'none', guardrails: [] }, code)
   const omitted = extractComfortResult(note, { outcome: 'none', guardrails: [] }, code)
-  const unrelated = extractComfortResult(note, { is_medical_note: false, guardrails: [] }, code)
+  const unrelated = extractComfortResult(documentLanguages[code as DocumentLanguage], { is_medical_note: false, guardrails: [] }, code)
+  const disputed = extractComfortResult(note, { is_medical_note: false, guardrails: [] }, code)
   const uncertain = extractComfortResult('123', { outcome: 'uncertain' }, code)
   expect(restrictions.guardrails).toEqual(['knee-gentle'])
   expect([restrictions.outcome, none.outcome, unrelated.outcome, uncertain.outcome])
     .toEqual(['restrictions', 'none', 'unrelated', 'uncertain'])
   expect(omitted.outcome).toBe(note.match(/सावस्रिनि|ꯗꯥꯛꯇꯔ|ᱰᱟᱠᱛᱚᱨ/) ? 'uncertain' : 'restrictions')
+  expect(disputed.outcome).toBe(omitted.outcome === 'restrictions' ? 'uncertain' : 'unrelated')
   if (omitted.outcome === 'restrictions') expect(omitted.guardrails).toEqual(['knee-gentle'])
-  for (const result of [restrictions, none, omitted, unrelated, uncertain]) {
+  for (const result of [restrictions, none, omitted, unrelated, disputed, uncertain]) {
     expect(result.summary).toMatch(script)
     if (code !== 'en-IN') expect(result.summary).not.toMatch(/[a-z]/i)
   }
@@ -318,7 +320,7 @@ it.each(sources)('resolves %s without metadata and respects transliterated text 
 
 it('preserves predominantly English summaries and distinguishes a short Latin header', () => {
   const summary = 'Use a shallow bend and keep your knees comfortable.'
-  expect(extractComfortResult('Patient reports knee pain and should avoid deep bends. दर्द', {
+  expect(extractComfortResult('Patient reports knee pain and should avoid deep knee bends. दर्द', {
     is_medical_note: true, guardrails: ['knee-gentle'], summary,
   }).summary).toBe(summary)
   expect(noteLanguage('Clinic report\nமுழங்கால் வலி', undefined).script).toBe('Tamil')

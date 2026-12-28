@@ -162,6 +162,74 @@ it('keeps planning after a scoring timeout, using explicit multilingual findings
   expect(calls).toHaveLength(2)
 })
 
+const shoulderRequests = {
+  'en-IN': 'Standing practice. My shoulder hurts.',
+  'hi-IN': 'खड़े होकर अभ्यास। मेरे कंधे में दर्द है।',
+  'te-IN': 'నిలబడి సాధన. నా భుజం నొప్పిగా ఉంది.',
+  'ta-IN': 'நின்று பயிற்சி. என் தோளில் வலி உள்ளது.',
+  'kn-IN': 'ನಿಂತು ಅಭ್ಯಾಸ. ನನ್ನ ಭುಜದಲ್ಲಿ ನೋವಿದೆ.',
+  'ml-IN': 'നിന്നു പരിശീലിക്കാം. തോളിൽ വേദനയുണ്ട്.',
+  'bn-IN': 'দাঁড়িয়ে অনুশীলন। আমার কাঁধে ব্যথা আছে।',
+  'gu-IN': 'ઊભા રહીને અભ્યાસ. મારા ખભામાં દુખાવો છે.',
+  'mr-IN': 'उभे राहून सराव. माझा खांदा दुखतो.',
+  'pa-IN': 'ਖੜ੍ਹੇ ਹੋ ਕੇ ਅਭਿਆਸ। ਮੇਰੇ ਮੋਢੇ ਵਿੱਚ ਦਰਦ ਹੈ।',
+  'od-IN': 'ଠିଆ ହୋଇ ଅଭ୍ୟାସ। ମୋ କାନ୍ଧରେ ଯନ୍ତ୍ରଣା ଅଛି।',
+} satisfies Record<Exclude<Language, 'unknown'>, string>
+
+it.each(Object.entries(shoulderRequests))('protects %s shoulder pain below, at and without the scoring threshold', async (language_code, prompt) => {
+  const expected = {
+    guardrails: ['shoulder-gentle'], fallback: true, language_code,
+    poseSlugs: ['seated-namaste', 'seated-cactus'],
+  }
+  for (const score of [0.69, 0.70, undefined]) {
+    const calls = service(new Error('Unavailable'), score === undefined
+      ? new Error('Unavailable') : { 'shoulder-gentle': score })
+    const result = await create({ prompt, language_code })
+    expect(result).toMatchObject(expected)
+    expect(initial(result).comfort.shoulders).toBe(true)
+    const { messages } = JSON.parse(String(calls[1][1].body))
+    expect(JSON.parse(messages[1].content).guardrails).toEqual(expected.guardrails)
+    expect(messages[0].content).not.toContain('raised-arms')
+  }
+  const code = language_code as Exclude<Language, 'unknown'>
+  expect(fallbackRoutine(prompt, code, [])).toMatchObject(expected)
+  expect(offlineRoutine(code, [], prompt)).toMatchObject(expected)
+})
+
+it.each([
+  ['My back hurts. I wear a back support.', ['back-gentle']],
+  ['Back support for back pain.', ['back-gentle']],
+  ['Standing practice with a back support for back pain.', ['back-gentle']],
+  ['Standing practice without a chair.', []],
+  ['I cannot stand without a chair.', ['balance-support']],
+  ['I do not need support to stand.', []],
+  ['Feedback on standing practice. My shoulder is sore.', ['shoulder-gentle']],
+  ['I can\'t lift my hands above my head.', ['shoulder-gentle']],
+  ['Standing practice. My shoulder hurts. I feel dizzy.', ['shoulder-gentle', 'balance-support']],
+  ['నడుము నొప్పి. తల తిరుగుతుంది.', ['back-gentle', 'balance-support']],
+  ['கைகளைத் தலைக்கு மேலே உயர்த்தாதீர்கள்.', ['shoulder-gentle']],
+  ['মাথার ওপরে হাত তুলবেন না। হাঁটু বেশি ভাঁজ করবেন না।', ['knee-gentle', 'shoulder-gentle']],
+  ['गुडघ्याला दुखापत आहे.', ['knee-gentle']],
+  ['No deep knee flexion due to knee pain.', ['knee-gentle']],
+  ['Shoulder injury. No knee pain.', ['shoulder-gentle']],
+  ['Standing practice. No shoulder pain.', []],
+] as const)('keeps only evidenced restrictions with near-zero scores in “%s”', async (prompt, guardrails) => {
+  service(new Error('Unavailable'), Object.fromEntries(Object.keys(legacyTags).map(id => [id, 0.01])))
+  expect((await create({ prompt })).guardrails).toEqual(guardrails)
+})
+
+it('merges saved, confidently classified and local restrictions before validating a generated routine', async () => {
+  service({ ...routine, poses: ['tree', 'chair', 'raised-arms', 'triangle', 'mountain', 'five-pointed-star'] }, {
+    'knee-gentle': 0, 'back-gentle': 0.95, 'shoulder-gentle': 0.69, 'balance-support': 0.01,
+  })
+  const result = await create({ prompt: 'Standing practice. My shoulder hurts.', guardrails: ['knee-gentle'] })
+  expect(result).toMatchObject({
+    fallback: false, poseSlugs: ['mountain', 'five-pointed-star'],
+    guardrails: ['knee-gentle', 'back-gentle', 'shoulder-gentle'],
+  })
+  expect(initial(result).comfort).toMatchObject({ knees: true, shoulders: true, back: true, balance: false })
+})
+
 const codes = (Object.keys(languages) as Language[]).filter(code => code !== 'unknown')
 it.each(codes)('produces native %s routine descriptions with or without generation', async code => {
   vi.stubEnv('SARVAM_API_KEY', '')

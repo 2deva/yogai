@@ -125,6 +125,23 @@ it('replaces an inconsistent summary after removing a spurious balance restricti
   expect(body.summary).not.toMatch(/balance|chair/i)
 })
 
+it.each([
+  ['en-IN', 'Knee pain.', 'Avoid overhead lifting.'],
+  ['te-IN', 'మోకాలి నొప్పి ఉంది.', 'చేతులు తలపైకి ఎత్తకండి.'],
+  ['bn-IN', 'হাঁটুতে ব্যথা আছে।', 'মাথার উপরে হাত তুলবেন না।'],
+  ['ur-IN', 'گھٹنے میں درد ہے۔', 'سر سے اوپر ہاتھ نہ اٹھائیں۔'],
+])('removes only unsupported balance advice from a partially extracted %s spoken note', async (language_code, summary, limit) => {
+  services({
+    'balance-support': { type: 'noul', noul: 0.01 }, 'shoulder-gentle': { type: 'noul', noul: 0 },
+  }, { ...proposal, language_code, guardrails: ['knee-gentle', 'balance-support'], summary })
+  const result = await (await vision(request({ language_code, text: summary + ' ' + limit }))).json()
+  expect(result).toMatchObject({
+    outcome: 'restrictions', guardrails: ['knee-gentle', 'shoulder-gentle'],
+    tags: ['gentle_knees', 'gentle_shoulders'],
+  })
+  expect(result.summary).not.toBe(summary)
+})
+
 it('keeps the validated note when calibration times out', async () => {
   services(new DOMException('Timed out', 'TimeoutError'), proposal)
   const body = await (await vision(request({ text: 'My back hurts.' }))).json()

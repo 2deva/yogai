@@ -85,7 +85,8 @@ it('allows a shallower Chair hinge for back comfort without asking for a deeper 
 it('keeps visible Chair limits ahead of framing when one ankle is hidden', () => {
   const p = chairAt(60)
   p[28].visibility = 0
-  const tags = ['back-gentle', 'knee-gentle']
+  // Knee protection substitutes Star, so exercise the actual Chair limits here.
+  const tags = ['back-gentle']
   const state = practicing([8], false, tags)
   function check(key: string) {
     const { score, primaryCueKey: cue } = evaluatePose('chair', p, 'RIGHT', undefined, tags, 'upper')

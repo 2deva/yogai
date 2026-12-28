@@ -1,7 +1,7 @@
 import { poses, type Language } from '../catalog'
 import { cues } from '../voice/cueLibrary'
-import { armVariation, comfortMode } from './comfort'
-import { cueKeyFor, directionalCue, isFormCue } from './formCues'
+import { comfortMode, eligiblePose } from './comfort'
+import { applicableCue, cueKeyFor, directionalCue, isFormCue } from './formCues'
 import { gentleLean, poseName } from './guidedLines'
 import { feedbackLines } from './scripts/feedback'
 
@@ -43,9 +43,10 @@ export function remarkInstruction(remark: Remark, code: Language, session: Remar
   const pose = poses.find(p => p.name === session.pose)
   if (!pose || code === 'unknown') return
   const mode = comfortMode(session.guardrails ?? [])
+  if (!eligiblePose(pose.slug, mode)) return
   if (remark.moment === 'transition_preview') {
     const next = poses.find(p => p.name === session.nextPose)
-    if (!next || next.name !== remark.nextPose || mode.swaps.some(swap => swap.from === next.slug)) return
+    if (!next || next.name !== remark.nextPose || !eligiblePose(next.slug, mode)) return
     const name = poseName(next.slug, code)
     return feedbackLines(code).upcoming(name)
   }
@@ -53,26 +54,12 @@ export function remarkInstruction(remark: Remark, code: Language, session: Remar
   if (!isFormCue(remark.cue)) return
   const key = cueKeyFor(remark.cue, 50)
   const side = session.side === 'left' ? 'LEFT' : session.side === 'right' ? 'RIGHT' : undefined
+  if (!applicableCue(key, pose.slug, side, mode, session.easier)) return
   if (key === 'lean_left' || key === 'lean_right') {
     const lean = key === 'lean_left' ? 'LEFT' : 'RIGHT'
-    if ((side && side !== lean) || !['seated-side-stretch', 'standing-side-bend', 'triangle'].includes(pose.slug)) return
     const low = gentleLean(pose.slug, code, mode.guardrails, lean, session.easier)
     if (low) return low
   }
-  // A stale correction from a different variation must not survive a change
-  // in comfort settings. Leave such requests to the local scripted fallback.
-  const variation = armVariation(pose.slug, mode, session.easier)
-  const lowArms = mode.shoulders || variation
-  if (lowArms && pose.slug === 'seated-side-stretch' && key !== 'relax_lower_shoulder') return
-  if (key === 'hands_on_hips' && variation !== 'hips') return
-  if ((key === 'palms_together' || key === 'show_hands') && (pose.slug !== 'seated-namaste' || session.easier)) return
-  if (key === 'open_arms' && (pose.slug !== 'five-pointed-star' || variation !== 'low')) return
-  if (lowArms && /^(reach_higher|shoulder_height|lift_wrists|triangle_arms|elbows_level)$/.test(key)) return
-  if ((mode.knees || session.easier) && /^(adjust_knee|bend_.*_knee)$/.test(key)) return
-  if ((mode.back || session.easier) && key === 'chair_hinge') return
-  if (/^lift_.*_foot$/.test(key) &&
-      (mode.balance || session.easier || pose.slug !== 'tree' || key !== `lift_${session.side}_foot`)) return
-  if (pose.slug === 'tree' && /^(bend|ease)_.*_knee$/.test(key) && !key.endsWith(`_${session.side}_knee`)) return
   if (!side && key === 'reach_higher' && pose.activeScreenSide) return
   const localized = directionalCue(key, pose.slug, side ?? 'RIGHT')
   return localized ? cues[code][localized]?.text : undefined

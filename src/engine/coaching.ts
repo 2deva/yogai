@@ -2,7 +2,8 @@ import { poses, type Language } from '../catalog'
 import { coachLanguage } from './coachLanguage'
 import { nativeVoiceLanguage } from './voiceLanguage'
 import { cueKeyFor, cueText, isLimitCue } from '../voice/cues'
-import { directionalCue } from './formCues'
+import { applicableCue, directionalCue } from './formCues'
+import { comfortMode } from './comfort'
 import { guidedLines, poseName } from './guidedLines'
 import { localCommand, negatedCommand, normalizeSpeech } from './commands'
 import { opposite, type Side } from './mirrorMath'
@@ -65,6 +66,12 @@ export function phaseOf(
 
 const secs = (ms: number) => Math.max(0, Math.ceil(ms / 1000))
 
+// An older rendered frame must never clear protections already in the session.
+function activeComfort(s: SessionState, live: readonly string[] = []) {
+  const saved = s.comfort.guardrails
+  return live.every(tag => saved.includes(tag)) ? s.comfort : comfortMode([...new Set([...saved, ...live])])
+}
+
 export function beat(
   s: SessionState,
   live: {
@@ -85,7 +92,8 @@ export function beat(
   const copy = coachLanguage(code)
   if (!pose)
     return { phase: 'release', pill: copy.done, text: '', speak: null, cueKey: null, remainingSeconds: 0 }
-  const lines = guidedLines(pose.slug, code, live.guardrails ?? s.comfort, s.side, s.easier)
+  const mode = activeComfort(s, live.guardrails)
+  const lines = guidedLines(pose.slug, code, mode, s.side, s.easier)
   if (s.paused)
     return {
       phase: phaseOf(s, live.steadyCue, false),
@@ -131,7 +139,8 @@ export function beat(
   if (phase === 'release') return { ...base, text: lines.release, speak: 'release' }
   // The easier instruction introduces the variation once. A sustained
   // failure now describes that variation, even if it was chosen mid-hold.
-  if (live.steadyCue && !live.demo && (s.easier || phase === 'align')) {
+  if (live.steadyCue && !live.demo && (s.easier || phase === 'align') && live.cueKey &&
+      applicableCue(live.cueKey, pose.slug, s.side, mode, s.easier)) {
     const cueKey = directionalCue(live.cueKey, pose.slug, s.side)
     const correction = cueKey ? cueText(cueKey, code) : undefined
     return { ...base, text: correction ?? live.steadyCue + '.', speak: 'correction', cueKey }
@@ -236,7 +245,8 @@ export function snapshot(
 ): SessionClockContext {
   const pose = poses[s.ids[s.index]]
   const language = !live.language || live.language === 'unknown' ? 'en-IN' : live.language
-  const lines = pose && guidedLines(pose.slug, language, live.guardrails, s.side, s.easier)
+  const mode = activeComfort(s, live.guardrails)
+  const lines = pose && guidedLines(pose.slug, language, mode, s.side, s.easier)
   // The UI beat may be a render behind the store when a turn begins.
   const elapsedSec = Math.floor(s.practice[s.side] / 1000)
   const targetSec = pose ? secs(targetMs(s)) : 0
@@ -244,8 +254,9 @@ export function snapshot(
   const preview = s.simulated || live.framing === 'preview'
   const measured = preview ? undefined : observedAlignment(s)
   const alignmentScore = preview || !pose ? null : live.score
-  const topIssue = preview || !pose || cueKeyFor(live.cue, alignmentScore) === 'step_into_view'
-    ? null : live.cue
+  const key = cueKeyFor(live.cue, alignmentScore)
+  const topIssue = !preview && pose && applicableCue(key, pose.slug, s.side, mode, s.easier)
+    ? live.cue : null
   const ease = limitCorrection(topIssue, language, alignmentScore)?.text
   const upper = !!live.partial || pose?.slug.startsWith('seated-')
   const howToSteps = {
@@ -282,7 +293,7 @@ export function snapshot(
     framing: preview ? 'preview' : live.framing,
     cue: topIssue,
     score: alignmentScore,
-    guardrails: live.guardrails,
+    guardrails: mode.guardrails,
     adaptationReason: s.adaptationReason,
     partial: !preview && !!upper,
     paused: s.paused,

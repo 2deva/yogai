@@ -269,6 +269,21 @@ it('calibrates uploaded back notes using the complete extracted text', async () 
   const decision = vi.mocked(fetch).mock.calls.find(([url]) => String(url).endsWith('/v2/systemone'))
   expect(JSON.parse(String(decision?.[1]?.body)).state.trim()).toBe(text)
 })
+
+it.each([
+  ['en-IN', 'No deep knee flexion due to knee pain.', 'No overhead activity due to shoulder pain.'],
+  ['ta-IN', 'முழங்காலை அதிகமாக வளைக்க வேண்டாம்.', 'கைகளைத் தலைக்கு மேலே உயர்த்தாதீர்கள்.'],
+  ['mr-IN', 'गुडघे जास्त वाकवू नका.', 'हात डोक्यावर उचलू नका.'],
+])('restores the restriction missing from a partial %s document response', async (language_code, knee, arms) => {
+  const result = await scan(knee + '\n' + arms, {
+    is_medical_note: true, outcome: 'restrictions', language_code, guardrails: ['knee-gentle'], summary: knee,
+  })
+  expect(result).toMatchObject({
+    outcome: 'restrictions', guardrails: ['knee-gentle', 'shoulder-gentle'],
+    tags: ['gentle_knees', 'gentle_shoulders'],
+  })
+  expect(result.summary).not.toBe(knee)
+})
 it('does not echo body-part cautions when a note yields no guardrails', async () => {
   const out = await scan('Health check-up summary: all values normal.', {
     guardrails: [],

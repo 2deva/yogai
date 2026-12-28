@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import { extractComfortResult } from '../api/vision'
 import { noteEvidence } from '../server/noteEvidence'
+import { practicePlan } from '../src/engine/comfort'
+import { poses } from '../src/catalog'
 import type { DocumentLanguage } from '../src/engine/noteTypes'
 
 // Each row contrasts an active limit pending recovery with a shared denial.
@@ -138,6 +140,93 @@ it.each(limits)('keeps limits pending recovery in $language_code — $note', ({ 
   })).toMatchObject({ outcome: 'restrictions', guardrails: ['knee-gentle'] })
   expect(extractComfortResult(note, { language_code, guardrails: ['knee-gentle'] }))
     .toMatchObject({ outcome: 'restrictions', guardrails: ['knee-gentle'] })
+})
+
+const knee = 'knee-gentle'
+const shoulder = 'shoulder-gentle'
+const both = { outcome: 'restrictions', guardrails: [knee, shoulder], tags: ['gentle_knees', 'gentle_shoulders'] }
+
+it.each([
+  ['No overhead movement until a shoulder tear is ruled out.', shoulder],
+  ['No overhead activity due to shoulder pain.', shoulder],
+  ['No deep knee flexion due to knee pain.', knee],
+  ['No overhead activities because of a shoulder injury.', shoulder],
+  ['No knee flexion following a knee sprain.', knee],
+  ['No overhead arm movements due to shoulder pain.', shoulder],
+  ['No strenuous overhead activity because of a shoulder injury.', shoulder],
+  ['No repetitive knee flexion owing to knee pain.', knee],
+  ['భుజం నొప్పి కారణంగా చేతులు తలపైకి ఎత్తకండి.', shoulder],
+  ['தோள் வலி காரணமாகக் கைகளைத் தலைக்கு மேலே உயர்த்தாதீர்கள்.', shoulder],
+  ['কাঁধে ব্যথার কারণে মাথার উপরে হাত তুলবেন না।', shoulder],
+  ['खांदा दुखत असल्यामुळे हात डोक्यावर उचलू नका.', shoulder],
+  ['گھٹنے میں درد کی وجہ سے گھٹنے زیادہ نہ موڑیں۔', knee],
+])('keeps the movement prohibited in “%s” even when a symptom explains it', (note, id) => {
+  expect(noteEvidence(note)).toMatchObject({ onlyDenials: false, supported: [id] })
+  for (const proposal of [
+    { outcome: 'restrictions', guardrails: [id], summary: note },
+    { outcome: 'none', guardrails: [], summary: 'No restrictions.' },
+    { outcome: 'uncertain', guardrails: [] },
+    { outcome: 'restrictions', guardrails: [] },
+    { guardrails: [] },
+  ]) {
+    const result = extractComfortResult(note, { is_medical_note: true, ...proposal })
+    expect(result).toMatchObject({ outcome: 'restrictions', guardrails: [id] })
+    const standing = practicePlan('surya', result.guardrails).ids.map(index => poses[index].slug)
+    expect(standing).not.toContain(id === shoulder ? 'raised-arms' : 'chair')
+  }
+})
+
+it.each([
+  ['en-IN', 'Knee pain.', 'Avoid overhead lifting.'],
+  ['en-IN', 'No deep knee flexion.', 'No overhead activity.'],
+  ['hi-IN', 'घुटने ज़्यादा न मोड़ें।', 'हाथ सिर से ऊपर मत उठाएँ।'],
+  ['te-IN', 'మోకాళ్లు ఎక్కువగా వంచవద్దు.', 'చేతులు తలపైకి ఎత్తకండి.'],
+  ['ta-IN', 'முழங்காலை அதிகமாக வளைக்க வேண்டாம்.', 'கைகளைத் தலைக்கு மேலே உயர்த்தாதீர்கள்.'],
+  ['bn-IN', 'হাঁটু বেশি ভাঁজ করবেন না।', 'মাথার ওপরে হাত তুলবেন না।'],
+  ['bn-IN', 'হাঁটু বেশি ভাঁজ করতে নেই।', 'মাথার উপরে হাত তুলতে নেই।'],
+  ['mr-IN', 'गुडघे जास्त वाकवू नका.', 'हात डोक्यावर उचलू नका.'],
+  ['gu-IN', 'ઘૂંટણ વધારે ન વાળો.', 'માથા ઉપર હાથ ઊંચા ન કરો.'],
+  ['kn-IN', 'ಮೊಣಕಾಲು ಹೆಚ್ಚು ಬಗ್ಗಿಸಬೇಡಿ.', 'ತಲೆಯ ಮೇಲೆ ಕೈಗಳನ್ನು ಎತ್ತಬೇಡಿ.'],
+  ['ml-IN', 'കാൽമുട്ട് അധികം മടക്കരുത്.', 'തലയ്ക്ക് മുകളിൽ കൈകൾ ഉയർത്തരുത്.'],
+  ['od-IN', 'ଆଣ୍ଠୁ ବେଶି ମୋଡ଼ନ୍ତୁ ନାହିଁ।', 'ମୁଣ୍ଡ ଉପରକୁ ହାତ ଉଠାନ୍ତୁ ନାହିଁ।'],
+  ['pa-IN', 'ਗੋਡੇ ਜ਼ਿਆਦਾ ਨਾ ਮੋੜੋ।', 'ਸਿਰ ਤੋਂ ਉੱਪਰ ਹੱਥ ਨਾ ਚੁੱਕੋ।'],
+  ['as-IN', 'আঁঠু বেছিকৈ নভঙাব।', 'মূৰৰ ওপৰলৈ হাত নুঠাব।'],
+  ['ne-IN', 'घुँडा धेरै नखुम्च्याउनुहोस्।', 'हात टाउकोमाथि नउठाउनुहोस्।'],
+  ['ur-IN', 'گھٹنے زیادہ نہ موڑیں۔', 'سر سے اوپر ہاتھ نہ اٹھائیں۔'],
+])('recovers both regions from empty and partial %s proposals for “%s %s”', (language_code, first, second) => {
+  const note = first + ' ' + second
+  for (const [guardrails, summary] of [[[], ''], [[knee], first], [[shoulder], second]] as const) {
+    const scan = extractComfortResult(note, {
+      is_medical_note: true, language_code, outcome: guardrails.length ? 'restrictions' : 'none', guardrails, summary,
+    })
+    expect(scan).toMatchObject(both)
+    expect(scan.summary).not.toBe(summary)
+    expect(extractComfortResult(note, { language_code, outcome: 'uncertain', guardrails })).toMatchObject(both)
+  }
+})
+
+it.each([
+  'No pain on overhead activity.', 'No overhead arm pain.', 'No restrictions on deep knee flexion.',
+  'No knee pain with deep flexion.', 'No overhead activity restrictions.', 'No shoulder soreness.',
+  'భుజం నొప్పి లేదు.', 'মাথার ওপরে হাত তুললে কাঁধে ব্যথা নেই।',
+])('does not turn a symptom denial or clearance into a prohibition in “%s”', note => {
+  expect(extractComfortResult(note, { is_medical_note: true, outcome: 'none', guardrails: [] }))
+    .toMatchObject({ outcome: 'none', guardrails: [], tags: [] })
+})
+
+it.each(Object.entries(examples))('keeps the native %s limit in a partially extracted mixed note', (language_code, [native]) => {
+  expect(extractComfortResult(native + ' Avoid overhead lifting.', {
+    is_medical_note: true, language_code, outcome: 'restrictions', guardrails: [shoulder],
+  })).toMatchObject(both)
+})
+
+it('reconciles omissions and denied proposals independently across all regions', () => {
+  const note = 'No back pain. Knee pain. Avoid overhead lifting. I need a chair to stand.'
+  expect(extractComfortResult(note, { guardrails: [knee, 'back-gentle'], summary: 'Protect the knees and back.' }))
+    .toMatchObject({
+      outcome: 'restrictions', guardrails: [knee, shoulder, 'balance-support'],
+      tags: ['gentle_knees', 'gentle_shoulders', 'no_balance_holds'],
+    })
 })
 
 it.each(Object.entries(examples))('shares a denial across body regions in %s', (language_code, [, , note]) => {

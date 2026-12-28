@@ -242,7 +242,7 @@ describe('joint targets in the unmirrored camera plane', () => {
     expect(targets).toMatchObject([{ kind: 'ring', ids: [12, 14, 16], to: points[14] }])
   })
 
-  it.each(['RIGHT', 'LEFT'] as const)('uses the %s front hip and reduces the suggested bend with knee comfort', side => {
+  it.each(['RIGHT', 'LEFT'] as const)('uses the %s front hip and removes the bend target with knee comfort', side => {
     const p = fixture('mountain')
     const normal = view('warrior-ii', p, { side })
     const gentle = view('warrior-ii', p, { side, guardrails: ['knee-gentle'] })
@@ -251,8 +251,10 @@ describe('joint targets in the unmirrored camera plane', () => {
     expect(normal.targets).toHaveLength(1)
     expect(normal.targets[0]).toMatchObject({ kind: 'stick', from: hip })
     expect(normal.targets[0].to.x < hip.x).toBe(side === 'RIGHT')
-    expect(normal.targets[0].to.y).toBeLessThan(gentle.targets[0].to.y)
-    expect(gentle.targets[0].to.y).toBeLessThan(easy.targets[0].to.y)
+    expect(normal.targets[0].to.y).toBeLessThan(easy.targets[0].to.y)
+    expect(gentle.frame.slug).toBe('five-pointed-star')
+    expect(gentle.targets).toEqual(view('five-pointed-star', p, { side, guardrails: ['knee-gentle'] }).targets)
+    expect(gentle.targets.flatMap(target => target.ids)).not.toContain(side === 'RIGHT' ? 26 : 25)
   })
 
   it('only guides the over-bent knee when the other leg needs more bend', () => {

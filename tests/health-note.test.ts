@@ -109,9 +109,10 @@ it('keeps balance support when a new note covers only knees, until explicitly re
   expect(standingPose()).toBe('mountain')
   expect(noteScan.getState().status).toBe('')
   removePreference('balance-support')
-  expect(standingPose()).toBe('tree')
+  expect(standingPose()).toBe('mountain')
   expect(preferences.getState()).toMatchObject({ guardrails: ['knee-gentle'], summary: '' })
   removePreference('knee-gentle')
+  expect(standingPose()).toBe('tree')
   expect(preferences.getState()).toEqual({ guardrails: [], summary: '', disclaimer: '' })
 })
 

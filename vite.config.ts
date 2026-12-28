@@ -9,10 +9,11 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        // Cache the native scripts separately from the player. All languages
-        // remain immediately available, including on a mid-session switch.
+        // Cache native scripts and offline note recognition separately from
+        // the player. All languages remain available on a mid-session switch.
         manualChunks(id) {
-          if (id.includes('/src/engine/scripts/') || id.endsWith('/src/engine/coachLanguage.ts') ||
+          if (id.endsWith('/server/noteEvidence.ts') || id.includes('/src/engine/scripts/') ||
+              id.endsWith('/src/engine/coachLanguage.ts') ||
               id.endsWith('/src/engine/recapLanguage.ts') || id.endsWith('/src/engine/commands.ts') ||
               id.endsWith('/public/audio/cues/manifest.json'))
             return 'guidance'

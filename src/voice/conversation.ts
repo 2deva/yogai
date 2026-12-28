@@ -1,6 +1,7 @@
 import { languages, type Language } from '../catalog'
 import { practiceSummary } from '../practiceHistory'
 import { coachLanguage } from '../engine/coachLanguage'
+import { checkedAnswer, reviewedAnswers } from '../engine/coachReply'
 import { commandReply, localIntent, type SessionSnapshot } from '../engine/coaching'
 import { acceptsFallbackAction } from '../engine/commands'
 import type { Playback, Ticket } from './playback'
@@ -75,7 +76,15 @@ export async function respondToSpeech(player: Playback, ticket: Ticket, blob: Bl
       // text. Only an independently confirmed command may change practice.
       if (result.commandConfirmed === true && acceptsFallbackAction(result.action, r.transcript))
         intent = { kind: 'command', action: result.action }
-      else answer = { ...result, action: 'none' }
+      else {
+        // A reply can outlive the variation it was generated for. Recheck
+        // the full line against the live limits before captions or synthesis.
+        const language = supported(result.language_code, code)
+        if (language === 'unknown') throw Error('Unsupported reply language')
+        const reviewed = reviewedAnswers(language, turn.view().live.snapshot(language))
+        const line = reviewed ? checkedAnswer(language, reviewed, result.speech_text, result.caption_text) : result
+        answer = { ...line, language_code: language, action: 'none' }
+      }
     }
     if (intent) {
       const action = intent.kind === 'command' ? intent.action : 'none'

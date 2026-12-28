@@ -214,6 +214,11 @@ function targetsForCue({ result, slug }: Frame, failed: PoseCheck[], p: Point[],
         }
         break
       }
+      case 'grounded': {
+        const raised = p[27].y < p[28].y ? 27 : 28
+        ring(ids, { x: p[raised].x, y: Math.max(p[27].y, p[28].y) })
+        break
+      }
       case 'foot': {
         if (minimum === undefined) break
         const standing = p[28 - active], length = distance(hips(), centre)

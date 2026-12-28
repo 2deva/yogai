@@ -19,13 +19,13 @@ const regions: Record<Protection, RegExp> = {
     /گھٹن|گوڏ|زٲنگ|کوٹھ|سکواٹ|اسکواٹ|ꯈꯨꯕꯨ|ꯈꯨꯛꯎ|ꯁ꯭ꯀ꯭ꯋꯥꯠ|ᱜᱚᱱᱴᱷᱮ|ᱴᱷᱤᱴᱩ|ᱥᱠᱣᱟᱴ/,
   ),
   'shoulder-gentle': anyOf(
-    /shoulder|overhead|\barms?\b|kandh|khand|khambh|khabh|bhuj|thol|modh|skandh|kaandh/,
-    /कंध|कन्ध|खांद|स्कन्ध|काँध|कान्ह|मोढ|फाफलि|फाखं|अंस|सिर के ऊपर|माथ्यावरून|डोक्याच्या वर|टाउकोमाथि/,
-    /কাঁধ|কান্ধ|মাথার উপর|মূৰৰ ওপৰ|ખભ|માથા ઉપર|ಭುಜ|ತಲೆಯ ಮೇಲ|തോൾ|തോള|തലയ്ക്ക് മുകള|କାନ୍ଧ|ମୁଣ୍ଡ ଉପର|ਮੋਢ|ਸਿਰ ਤੋਂ ਉੱਪਰ|தோள|தலைக்கு மேல்|భుజ|తల పైకి/,
-    /کندھ|ڪله|پھۄک|سر سے اوپر|سر کان مٿي|ꯂꯦꯡꯕꯥꯟ|ᱛᱟᱨᱮᱱ/,
+    /shoulder|over[- ]?head|\b(?:above|over) (?:(?:the|your|my) )?head\b|\barms?\b|kandh|khand|khambh|khabh|bhuj|thol|modh|skandh|kaandh/,
+    /कंध|कन्ध|खांद|स्कन्ध|काँध|कान्ह|मोढ|फाफलि|फाखं|अंस|सिर (?:के |से )?ऊपर|माथ्यावर|डोक्या(?:च्या |पेक्षा )?वर|टाउको\s*माथि/,
+    /কাঁধ|কান্ধ|মাথার [উও]পর|মূৰৰ ওপৰ|ખભ|માથા(?:થી)? ઉપર|ಭುಜ|ತಲೆಯ ಮೇಲ|തോൾ|തോള|തലയ്ക്ക[്ു] മുകള|କାନ୍ଧ|ମୁଣ୍ଡ ଉପର|ਮੋਢ|ਸਿਰ ਤੋਂ ਉੱਪਰ/,
+    /தோள|தலைக்கு\s*மேல|భుజ|తల(?:కు)?\s*(?:పై|మీద)|کندھ|ڪله|پھۄک|سر (?:سے |کے )?اوپر|سر کان مٿي|ꯂꯦꯡꯕꯥꯟ|ᱛᱟᱨᱮᱱ/,
   ),
   'back-gentle': anyOf(
-    /back|spine|spinal|neck|lumbar|twist|deep bends?|kamar|nadumu|mudugu|peeth|pith/,
+    /\b(?:low|lower|mid|upper)?back|spine|spinal|neck|lumbar|twist|deep bends?|kamar|nadumu|mudugu|peeth|pith/,
     /पीठ|पिठ|पाठ|फाट|कमर|कंबर|कम्मर|गर्दन|घाँटी|ढाड|रीढ़|पृष्ठ|कटि|ग्रीवा|बिखुं|गोदोना|डाँड़|लक्क/,
     /পিঠ|কোমর|কঁকাল|ঘাড়|ডিঙি|પીઠ|કમર|ગરદન|ಬೆನ್ನ|ಸೊಂಟ|ಕುತ್ತಿಗ|മുതുക|പുറം|കഴുത്ത|ପିଠି|ଅଣ୍ଟା|ବେକ|ਪਿੱਠ|ਲੱਕ|ਗਰਦਨ|முதுக|கழுத்த|వెన్న|నడుము|మెడ/,
     /کمر|گردن|پٔٹ|چيلهه|پٺي|ꯅꯝꯒꯜ|ꯉꯛ|ᱫᱮᱭᱟ|ᱰᱟᱱᱰᱟ/,
@@ -45,13 +45,13 @@ const absence = anyOf(
   /\b(?:nahi+n?|nahee?n?|naahi|nein|nai|nei|noy|nathi|chh?aina|nasti|gaiya|illa|illai|illae|ledu|levu|leydhu|ledhu|naahe|leite|banu|bang)\b/,
 )
 const pain = anyOf(
-  /\b(?:pain(?:ful|s)?|hurts?|(?:back|neck|knee|shoulder)?aches?|soreness|discomfort|dard|darad|noppi|vali|novu|vedana|byatha|batha|betha|bikh|pida|peeda|jantrana|yantrana|hasu|naba|soor|dukh\w*)\b/,
+  /\b(?:pain(?:ful|s)?|hurts?|(?:back|neck|knee|shoulder)?aches?|aching|sore(?:ness)?|discomfort|dard|darad|noppi|vali|novu|vedana|byatha|batha|betha|bikh|pida|peeda|jantrana|yantrana|hasu|naba|soor|dukh\w*)\b/,
   /दर्द|दरद|पीडा|पीड़|शूल|दुख|वेदना|पीड़ा|रुजा|सानाय|ব্যথা|বিষ|দুখ|দূখ|દુખ|ನೋವ|വേദന|ଯନ୍ତ୍ରଣା|ବ୍ୟଥା|ਦਰਦ|வலி|నొప్పి|درد|دگ|سور|ᱦᱟᱹ?ᱥᱩ|ꯅꯥꯕ|ꯅꯥꯏ|ꯅꯥꯔꯦ/,
 )
 const injury = /injur|strain|sprain|fracture|\btear\b|chot|gaayam|kaayam|aghat|parikku|चोट|मोच|आघात|जखम|আঘাত|ઈજા|ಗಾಯ|പരിക്ക|ଆଘାତ|ਸੱਟ|காயம்|గాయం|چوٹ|ᱪᱚᱴ|ꯁꯣꯛ/
 const condition = anyOf(
   pain, injury,
-  /restrict|limit|protection|precaution|adjustment|modification|guardrail|contraindication|problem|issue|trouble|symptom|dizz|vertigo|fall risk|imbalance|chakkar/,
+  /restrict|limit|protection|precaution|adjustment|modification|guardrail|contraindication|problem|issue|trouble|symptom|dizz|vertigo|fall risk|risk of fall|imbalance|poor balance|unsteady|light[- ]?headed|wobbly|chakkar/,
   /चक्कर|रोक|प्रतिबंध|निर्बंध|बंदी|निषेध|बेराम|सावस्रिनि नट|বাধা|પ્રતિબંધ|ನಿರ್ಬಂಧ|നിയന്ത്രണ|କଟକଣା|ਰੋਕ|தடை|ఆంక్ష|پابندی/,
   /माथा घूम|মাথা ঘোর|মূৰ ঘূৰ|ચક્કર|ತಲೆಸುತ್ತ|തലകറക്ക|ମୁଣ୍ଡ ବୁଲ|ਚੱਕਰ|தலைச்சுற்ற|తల తిర|కళ్ళు తిర|چکر|چڪر/,
 )
@@ -75,7 +75,7 @@ const movement = anyOf(
   /बैठ|बैस|बसू|बस्न|उकड़|उकड|टेक|उपविश|বস|বহি|ঝুঁক|নত হ|বাঁক|બેસ|વળ|બેઠ|ਬੈਠ|ਟੇਕ|ବସ|ଆଣ୍ଠେଇ|ଝୁକ/,
   /ಕುಳಿತ|ಕೂರ|ಮಂಡಿಯೂರ|ಬಾಗ|ಬಗ್ಗ|ഇരിക്ക|ഇരുന്ന|മുട്ടുകുത്ത|കുനി|அமர|உட்கார|குந்த|மண்டியிட|குனி|కూర్చ|మోకరిల్ల|వంగ/,
   /بیٹھ|ٹیک|ويه|ويھ|گوڏا کوڙ|ꯐꯝ|ᱫᱩᱲᱩᱵ/,
-  /\b(?:squat\w*|kneel\w*|rais\w*|lift\w*|reach\w*|overhead|bend\w*|twist\w*|stand\w*|avoid|use support|modantu|nobhongabo|modo|vakay|nakhumchyaunuhos|namayet|korben|tola|tulben)\b/,
+  /\b(?:squat\w*|kneel\w*|rais\w*|lift\w*|reach\w*|over[- ]?head|bend\w*|flexion|twist\w*|stand\w*|avoid|use support|modantu|nobhongabo|modo|vakay|nakhumchyaunuhos|namayet|korben|tola|tulben)\b/,
   /उठा|उचल|डाल|झुक|मोड़|मोड|चढा|वाकव|वाकय|बचें|स्क्व[ाैॉ]ट|तोल्नु|खुम्च|नमय|नमा|उत्थाप|ऊर्ध्व|सिर के ऊपर|माथ्यावरून|डोक्याच्या वर|टाउकोमाथि/,
   /তুল|তোল|উঠ|ভাঁজ|ভঙ|বাঁকা|নম|স্কোয়াট|স্কুৱাট|মাথার উপর|মূৰৰ ওপৰ/,
   /ઊંચ|નમવ|વાળ|ઝૂક|સ્ક્વોટ|ಎತ್ತ|ತಪ್ಪಿಸ|ಬಗ್ಗಿಸ|ಮಡಚ|ಸ್ಕ್ವಾಟ್|ഉയർത്ത|മടക്ക|കുനിയ|സ്ക്വാട്ട്|ଉଠା|ମୋଡ଼|ନଇଁ|ବାଙ୍କ|ସ୍କ୍ୱାଟ/,
@@ -86,10 +86,11 @@ const noRestriction = /\b(?:no|without)(?:\s+[a-z-]+){0,4}\s+(?:restrictions?|li
 const negativeImperative = anyOf(
   /\b(?:(?:do|must|should) not|don['’]t|never) (?:sit|crouch)\b/,
   /(?:^| )(?:न|ना|मत|नहीं|नहि|नेईं)\s*(?:बैठ|बैस|बस्न|टेक|उपविश)|(?:نہ|مت)\s*(?:بیٹھ|ٹیک)|نه\s*(?:ويه|ويھ)|ਨਾ\s*(?:ਬੈਠ|ਟੇਕ)|ન\s*(?:બેસ|વળ)/,
-  /(?:বসবেন|বসো|বসিস|ঝুঁকবেন|বাঁকবেন)\s*না|নবহিব|(?:ବସନ୍ତୁ|ବସିବେ|ଆଣ୍ଠେଇବେ|ମୋଡ଼ନ୍ତୁ)\s*ନାହିଁ/,
-  /(?:அமர|உட்கார|குந்த|மண்டியிட|குனிய|வளைக்க)ாதீ(?:ர்|ங்க)|(?:కూర్చో|మోకరిల్ల|వంగ|వంచ)(?:వద్దు|కండి)/,
-  /\b(?:(?:do|must|should) not|don['’]t|never|no) (?:(?:perform|do|attempt) )?(?:deep |overhead )?(?:knee )?(?:raise|reach|lift|bend|twist|squat|kneel|overhead (?:arm|exercise|press|work|movement)|stand)/,
-  /(?:^| )(?:न|नहीं|ना|नहि|नेईं)\s*(?:उठा|उचल|झुक|डाल|मोड़|मोड|नमय|खुम्च)| न हों|نہ\s*(?:اٹھا|موڑ|جھک)|نه\s*(?:موڙ|اٺا|جهڪ)|ਨਾ\s*(?:ਮੋੜ|ਚੁੱਕ|ਝੁਕ)|ન\s*(?:વાળ|ઊંચ|ઝૂક)|(?:করবেন|তুলবেন|তোলা যাবে|করা যাবে|বাঁকাবেন)\s*না/,
+  /(?:বসবেন|বসো|বসিস|ঝুঁকবেন|বাঁকবেন|তুলুন|তুলবে)\s*না|(?:তুলতে|ভাঁজ করতে) নেই|নবহিব|(?:ବସନ୍ତୁ|ବସିବେ|ଆଣ୍ଠେଇବେ|ମୋଡ଼ନ୍ତୁ|ଉଠାନ୍ତୁ|ଉଠାଇବେ)\s*ନାହିଁ/,
+  /(?:அமர|உட்கார|குந்த|மண்டியிட|குனிய|வளைக்க|மடக்க|உயர்த்த|தூக்க)ாதீ(?:ர்|ங்க)|(?:కూర్చో|మోకరిల్ల|వంగ|వంచ|ఎత్త)(?:వద్దు|కండి|ొద్దు)/,
+  /\b(?:(?:do|must|should) not|don['’]t|cannot|can['’]t|never|no) (?:(?:perform|do|attempt) )?(?:deep |over[- ]?head )?(?:knee |shoulder |arm )?(?:rais(?:e|ing)|reach|lift|bend|flexion|twist|squat|kneel|stand)/,
+  /\bno over[- ]?head (?:arm )?(?:exercises?|press(?:es)?|work|movements?|activit(?:y|ies)|motions?)\b/,
+  /(?:^| )(?:न|नहीं|ना|मत|नहि|नेईं)\s*(?:उठा|उचल|झुक|डाल|मोड़|मोड|नमय|खुम्च)| न हों|(?:نہ|مت)\s*(?:اٹھا|موڑ|جھک)|نه\s*(?:موڙ|اٺا|جهڪ)|ਨਾ\s*(?:ਮੋੜ|ਚੁੱਕ|ਝੁਕ)|ન\s*(?:વાળ|ઊંચ|ઝૂક)|(?:করবেন|তুলবেন|তোলা যাবে|করা যাবে|বাঁকাবেন)\s*না/,
   /\b(?:na|nahi|mat) (?:utha|mod|mor|valo|jhuk|baith)|vaddu\b|vendaam|vendam|aruthu\b|bedi\b|\bnakat?\b|korben na|\bmat karo\b/,
 )
 const prohibited = anyOf(
@@ -100,8 +101,12 @@ const prohibited = anyOf(
 const limit = /\b(?:avoids?|limit|restrict|refrain|stop|skip|use support)\b|बचें|बचाव|टाळा|नका|नाकात|बचावें|निषेध|वर्जयेत्|दा खालाम|এড়িয়ে|এড়িয়ে|নকৰিব|নভঙাব|নুঠাব|ટાળ|ತಪ್ಪಿಸ|ಬೇಡಿ|ഒഴിവാക്ക|രുത്|ଏଡ଼ା|ਬਚੋ|வேண்டாம்|தவிர்க்க|వద్దు|నివారించ|پرهیز|مہٕ ک|ꯇꯧꯒꯅꯨ|ᱟᱞᱚᱢ/
 
 function hasDirective(clause: string) {
-  return negativeImperative.test(clause) ||
-    (movement.test(clause) && (prohibited.test(clause) || (!condition.test(clause) && (negative.test(clause) || absence.test(clause)))))
+  if (negativeImperative.test(clause) || (movement.test(clause) && prohibited.test(clause))) return true
+  // A symptom can explain a prohibition. Scope negation to the movement
+  // before its reason, keeping the whole clause for body-region evidence.
+  const [instruction] = clause.split(/\b(?:due to|because(?: of)?|owing to|secondary to|on account of)\b/, 1)
+  return movement.test(instruction) && !condition.test(instruction) &&
+    (negative.test(instruction) || absence.test(instruction))
 }
 
 function classify(clause: string) {
@@ -110,7 +115,7 @@ function classify(clause: string) {
   // "No lifting restrictions" denies a limit. "No lifting until restrictions
   // are lifted" prohibits movement now, even if the same words occur later.
   if (noRestriction.test(future ? clause.slice(0, future.index) : clause) ||
-      /\b(?:no need to|not required to|no longer (?:needs?|requires?))\b/.test(clause)) return 'denial'
+      /\b(?:no need to|not required to|no longer (?:needs?|requires?)|(?:do(?:es)? not|do(?:es)?n['’]t) (?:need|require))\b/.test(clause)) return 'denial'
   const directive = hasDirective(clause)
   if (future) {
     if (directive || limit.test(clause) || movement.test(clause)) return 'limit'
@@ -188,18 +193,24 @@ const standingAid = anyOf(
   /ಗೋಡೆ|ಕುರ್ಚಿ|గోడ|కుర్చీ|சுவர|நாற்காலி|ചുമര|കസേര|દીવાલ|ખુરશી|ਕੰਧ|ਕੁਰਸੀ|କାନ୍ଥ|ଚେୟାର/,
 )
 const supportingAction = anyOf(
-  /stand|walk|hold|lean|need|use|support|sahara|खड़|सहार|आधार|کھڑ|سہار|ধর|হাত রাখ|ভৰ/,
+  /\b(?:hold|lean|need|use|support|require|sahara)\b|(?:cannot|can['’]t|do not|don['’]t|never) (?:stand|walk) without/,
+  /खड़|सहार|आधार|کھڑ|سہار|ধর|হাত রাখ|ভৰ/,
   /ಆಸರೆ|ಆಧಾರ|పట్టు|ఆధార|సహాయ|பிடி|ஆதர|പിടി|താങ്ങ്|ટેકો|ਸਹਾਰ|ଧର/,
 )
+
+function standingSupport(clause: string) {
+  const text = clause.replace(/\b(?:back|lumbar|knee|neck|shoulder) supports?\b/g, '')
+  return (standingAid.test(text) && supportingAction.test(text)) ||
+    (/support|सहार|سہار/.test(text) && /stand|walk|खड़|चलने|کھڑ|چلنے/.test(text)) ||
+    /\b(?:use|need|require) support\b|गिरने|गिरता|गिरती|گرنے|گرنا/.test(text)
+}
 
 // A back support or brace alone does not imply trouble standing. Keep an
 // explicit balance finding even when its calibrated score is unusually low.
 export function hasBalanceEvidence(text: string) {
   for (const clause of clauses(text)) {
     if (classify(clause) === 'denial') continue
-    if (balanceSymptoms.test(clause) || /गिरने|गिरता|गिरती|گرنے|گرنا/.test(clause)) return true
-    if (standingAid.test(clause) && supportingAction.test(clause)) return true
-    if (/support|सहार|سہار/.test(clause) && /stand|walk|खड़|चलने|کھڑ|چلنے/.test(clause)) return true
+    if (balanceSymptoms.test(clause) || standingSupport(clause)) return true
   }
   return false
 }
@@ -214,8 +225,11 @@ export function noteEvidence(text: string) {
   let conflictsWithNone = false
   let hasScopedEvidence = false
   for (const clause of clauses(text)) {
-    const targets = protections.filter(id => regions[id].test(clause))
-    const kind = classify(clause)
+    const aid = standingSupport(clause)
+    const targets = protections.filter(id => id === 'balance-support'
+      ? aid || balanceSymptoms.test(clause) : regions[id].test(clause))
+    const classified = classify(clause)
+    const kind = aid && classified === 'neutral' ? 'limit' : classified
     if (targets.length && (kind === 'limit' || kind === 'pending' || pain.test(clause) || injury.test(clause))) hasScopedEvidence = true
     if (kind === 'denial') {
       if (!targets.length) unscoped = true

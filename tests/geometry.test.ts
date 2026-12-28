@@ -6,7 +6,7 @@ import {
   screenX,
   shouldFlipDemo,
 } from '../src/engine/mirrorMath'
-import { evaluatePose, smooth } from '../src/engine/poseEvaluator'
+import { evaluatePose, evaluatePoseFrame, smooth } from '../src/engine/poseEvaluator'
 import { poses, type Language } from '../src/catalog'
 import { guidedLines } from '../src/engine/guidedLines'
 import { mirror } from '../src/engine/instructorPlayer'
@@ -142,17 +142,17 @@ it('smooths positions while keeping current confidence', () => {
     smooth([{ x: 0, y: 0 }], [{ x: 10, y: 20, visibility: 0.2 }])[0].x,
   ).toBe(10)
 })
-it('allows a shallower Warrior II bend only with knee comfort enabled', () => {
+it('switches from the Warrior II bend to a straight-legged Star for knee comfort', () => {
   const p = fixture('warrior-ii')
   p[26] = position(-2.25, 1.5)
   p[28] = position(-2.25, 5)
   const strict = evaluatePose('warrior-ii', p)
   expect(strict.primaryCueKey).toBe('Bend your front knee a little more')
   expect(evaluatePose('warrior-ii', p, 'RIGHT', undefined, [])).toEqual(strict)
-  expect(
-    evaluatePose('warrior-ii', p, 'RIGHT', undefined, ['knee-gentle'])
-      .isAligned,
-  ).toBe(true)
+  const gentle = evaluatePose('warrior-ii', p, 'RIGHT', undefined, ['knee-gentle'])
+  expect(gentle.primaryCueKey).toBe('Straighten your right knee slightly')
+  expect(gentle).toEqual(evaluatePose('five-pointed-star', p, 'RIGHT', undefined, ['knee-gentle']))
+  expect(evaluatePose('warrior-ii', fixture('five-pointed-star'), 'RIGHT', undefined, ['knee-gentle']).isAligned).toBe(true)
 })
 
 // Rotate the shin about the knee to produce the requested interior angle.
@@ -166,6 +166,30 @@ function setKnee(points: ReturnType<typeof fixture>, side: 0 | 1, degrees: numbe
     y: knee.y + 0.14 * Math.sin(angle),
   }
 }
+
+it.each(['RIGHT', 'LEFT'] as const)('never asks for a deeper 119.5° %s Tree knee with protection', side => {
+  const right = fixture('tree')
+  setKnee(right, 1, 119.5)
+  const points = side === 'RIGHT' ? right : reflectBody(right)
+  const knee = side === 'RIGHT' ? 26 : 25
+  const ordinary = evaluatePoseFrame('tree', points, side)
+  const active = ordinary.checks.find(check => check.kind === 'knee' && check.ids.includes(knee))!
+  expect(active.angle?.value).toBeCloseTo(119.5)
+  expect(active.angle).toMatchObject({ min: 35, max: 105 })
+  expect(ordinary.result.primaryCueKey).toBe(`Bend your ${side.toLowerCase()} knee a little more`)
+  for (const guardrails of [['knee-gentle'], ['knee-gentle', 'balance-support', 'shoulder-gentle']]) {
+    for (const easier of [false, true]) {
+      const protectedFrame = evaluatePoseFrame('tree', points, side, undefined, guardrails, 'full', { easier })
+      expect(protectedFrame.slug).toBe('mountain')
+      expect(protectedFrame.result.isAligned).toBe(false)
+      expect(protectedFrame.result.primaryCueKey).toBe(`Straighten your ${side.toLowerCase()} knee slightly`)
+      const target = protectedFrame.checks.find(check => check.kind === 'knee' && check.ids.includes(knee))
+      expect(target?.angle).toMatchObject({ min: 155, max: 180 })
+      expect(protectedFrame.checks.some(check => check.kind === 'foot' || check.cue.startsWith('Bend'))).toBe(false)
+    }
+  }
+})
+
 it.each(['warrior-i', 'warrior-ii'] as const)(
   '%s distinguishes a 70° front knee from a too-straight 165° bend',
   (slug) => {
@@ -173,8 +197,9 @@ it.each(['warrior-i', 'warrior-ii'] as const)(
     setKnee(p, 1, 70)
     for (const guardrails of [[], ['knee-gentle']]) {
       const deep = evaluatePose(slug, p, 'RIGHT', undefined, guardrails)
-      expect(deep.primaryCueKey).toBe('Straighten your front knee slightly')
-      expect(cueKeyFor(deep.primaryCueKey, deep.score)).toBe('ease_front_knee')
+      const which = guardrails.length ? 'right' : 'front'
+      expect(deep.primaryCueKey).toBe(`Straighten your ${which} knee slightly`)
+      expect(cueKeyFor(deep.primaryCueKey, deep.score)).toBe(`ease_${which}_knee`)
     }
     setKnee(p, 1, 165)
     const shallow = evaluatePose(slug, p)
@@ -204,7 +229,8 @@ it('uses the shoulder limit for Star and never calls for overhead arms', () => {
   star[15] = { ...star[15], y: star[11].y - 0.13 }
   expect(adapted().primaryCueKey).toBe('Keep your arms at or below shoulder height')
   const armsDown = fixture('mountain')
-  expect(evaluatePose('raised-arms', armsDown, 'RIGHT', undefined, ['shoulder-gentle']).isAligned).toBe(true)
+  expect(evaluatePose('raised-arms', armsDown, 'RIGHT', undefined, ['shoulder-gentle']).primaryCueKey)
+    .toBe('Open your arms gently to the sides')
 })
 it('accepts hands on hips for easier Star and Warrior I', () => {
   for (const slug of ['five-pointed-star', 'warrior-i'] as const) {

@@ -48,6 +48,90 @@ function replay(start: Point[], hold: Point[], ratio: number, side: Side, croppe
   return { aligned: metric.alignedMs, scores, cues }
 }
 
+function checkRecovery(start: Point[], neutral: Point[], lean: Point[], ratio: number, side: Side, cropped: boolean) {
+  // Centering is recoverable, and practice can begin from that new baseline.
+  const check = camera(cropped, shoulder)
+  let points: Point[] = []
+  let state = practicing([11], false, shoulder)
+  state.side = side
+  for (let t = 0; t <= 5000; t += 100) {
+    points = smooth(points, maskOutsideFrame(t <= 500 ? start : t <= 2200 ? neutral : lean))
+    const feedback = check(points, t, side, ratio)
+    if (t <= 500) continue
+    state = tick(state, t, feedback.score, feedback.partial, feedback.primaryCueKey)
+    if (t <= 2200) expect(state.upperHeld[side]).toBe(0)
+  }
+  expect(state.upperHeld[side]).toBeGreaterThan(0)
+}
+
+it.each(['LEFT', 'RIGHT'] as const)('distinguishes returning upright from a real %s lean with head and shoulder offsets', side => {
+  const ratio = 16 / 9
+  const opposite = side === 'RIGHT' ? 'LEFT' : 'RIGHT'
+  for (const cropped of [true, false]) {
+    for (const shoulderOffset of [0, 0.005, 0.017, -0.017]) {
+      const start = gentleLean(opposite, 5, ratio)
+      const upright = fixture('mountain')
+      const lean = gentleLean(side, 5, ratio)
+      for (const frame of [start, upright, lean]) {
+        frame[0].x += side === 'RIGHT' ? -0.004 : 0.004
+        frame[side === 'RIGHT' ? 12 : 11].y += shoulderOffset
+      }
+      const result = replay(start, upright, ratio, side, cropped)
+      expect(result.scores).not.toContain(100)
+      expect(result.aligned).toBe(0)
+
+      checkRecovery(start, upright, lean, ratio, side, cropped)
+    }
+  }
+})
+
+it.each(['head', 'shoulders'])('withholds cropped credit when only the %s projection shortens on the return', joint => {
+  const ratio = 16 / 9
+  const start = gentleLean('LEFT', 5, ratio), upright = fixture('mountain')
+  for (const frame of [start, upright]) {
+    frame[0].x -= 0.004
+    frame[12].y += 0.017
+  }
+  if (joint === 'head') upright[0].y += 0.002
+  else {
+    upright[11].x -= 0.0005
+    upright[12].x += 0.0005
+  }
+  const result = replay(start, upright, ratio, 'RIGHT', true)
+  expect(result.scores).not.toContain(100)
+  expect(result.aligned).toBe(0)
+})
+
+it.each(['LEFT', 'RIGHT'] as const)('cannot score a %s return at the edge of the cropped head tolerance', side => {
+  const ratio = 16 / 9
+  for (const offset of [0.059, 0.06, 0.061, 0.075]) {
+    const start = gentleLean(side === 'RIGHT' ? 'LEFT' : 'RIGHT', 5, ratio)
+    const upright = fixture('mountain'), lean = gentleLean(side, 5, ratio)
+    const span = upright[11].x - upright[12].x
+    for (const frame of [start, upright, lean]) {
+      frame[0].x += (side === 'RIGHT' ? -1 : 1) * offset * span
+      frame[12].y += 0.009
+    }
+    const result = replay(start, upright, ratio, side, true)
+    expect(result.scores).not.toContain(100)
+    expect(result.aligned).toBe(0)
+    checkRecovery(start, upright, lean, ratio, side, true)
+  }
+})
+
+it('discards cropped lean evidence if the projected head height is invalid', () => {
+  const check = camera(true, shoulder)
+  for (const t of [0, 100, 200, 300]) check(fixture('mountain'), t)
+  const lean = gentleLean('RIGHT', 6)
+  for (const t of [400, 500, 600]) check(lean, t)
+  const invalid = gentleLean('RIGHT', 6)
+  invalid[0].y = (invalid[11].y + invalid[12].y) / 2
+  expect(check(invalid, 700).score).toBeNull()
+  expect(check(lean, 800).score).toBeLessThan(100)
+  expect(check(lean, 900).score).toBeLessThan(100)
+  expect(check(lean, 1000).score).toBe(100)
+})
+
 describe.each([9 / 16, 1, 4 / 3, 16 / 9])('seated camera at aspect ratio %f', ratio => {
   it.each([shoulder, ['back-gentle', ...shoulder], []].map(tags => ({ tags })))(
     'rejects a single shoulder drop and a persistent resting asymmetry with $tags', ({ tags }) => {
@@ -103,19 +187,7 @@ describe.each([9 / 16, 1, 4 / 3, 16 / 9])('seated camera at aspect ratio %f', ra
       expect(result.cues[0]).toBe('Sit tall')
       expect(result.cues.at(-1)).toBe('Lean toward your ' + side.toLowerCase())
 
-      // Centering is recoverable, and practice can begin from that new baseline.
-      const check = camera(cropped, shoulder)
-      let points: Point[] = []
-      let state = practicing([11], false, shoulder)
-      state.side = side
-      for (let t = 0; t <= 5000; t += 100) {
-        points = smooth(points, maskOutsideFrame(t <= 500 ? start : t <= 2200 ? neutral : lean))
-        const feedback = check(points, t, side, ratio)
-        if (t <= 500) continue
-        state = tick(state, t, feedback.score, feedback.partial, feedback.primaryCueKey)
-        if (t <= 2200) expect(state.upperHeld[side]).toBe(0)
-      }
-      expect(state.upperHeld[side]).toBeGreaterThan(0)
+      checkRecovery(start, neutral, lean, ratio, side, cropped)
     }
   })
 

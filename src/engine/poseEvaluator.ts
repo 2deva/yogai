@@ -1,5 +1,5 @@
 import type { Slug } from '../catalog'
-import { armVariation, comfortMode, type ComfortMode } from './comfort'
+import { adaptedPose, armVariation, comfortMode, type ComfortMode } from './comfort'
 import type { Side } from './mirrorMath'
 import type { seatedLeanTracker } from './seatedLean'
 export type Point = { x: number; y: number; z?: number; visibility?: number }
@@ -78,7 +78,7 @@ function angle(a: Point, b: Point, c: Point) {
 }
 export type PoseCheck = {
   kind: 'arm' | 'knee' | 'elbow' | 'shoulderLimit' | 'handsOnHips' | 'upright' | 'lean'
-    | 'hinge' | 'levelShoulders' | 'stance' | 'armsLevel' | 'wristUp' | 'openArms' | 'foot'
+    | 'hinge' | 'levelShoulders' | 'stance' | 'armsLevel' | 'wristUp' | 'openArms' | 'foot' | 'grounded'
     | 'triangleArms' | 'palms' | 'lowerShoulder' | 'lowElbow' | 'lowWrist' | 'cactusElbow' | 'cactusWrist'
   cue: string
   ids: number[]
@@ -101,7 +101,7 @@ export function evaluatePose(...args: Parameters<typeof evaluatePoseFrame>) {
 }
 
 export function evaluatePoseFrame(
-  slug: Slug,
+  requested: Slug,
   normalized: Point[] = [],
   side: Side = 'RIGHT',
   world?: Point[],
@@ -113,6 +113,10 @@ export function evaluatePoseFrame(
     observation?: { lean: ReturnType<typeof seatedLeanTracker>; now: number; entry: number; cameraAspect?: number }
   } = {},
 ) {
+  // A restriction may have arrived after the camera queued this frame.
+  // Score and draw only the pose the user can now practise.
+  const comfort = comfortMode(guardrails)
+  const slug = adaptedPose(requested, comfort)
   // Check bounds before applying aspect correction. In landscape a visible
   // wrist near the right edge can legitimately have a corrected x above 1.
   const p = normalized.map((q) => ({
@@ -171,11 +175,8 @@ export function evaluatePoseFrame(
   ) {
     rule(kind, cue, [i, j, k], () => jointAngle(i, j, k), min, max)
   }
-  const comfort = comfortMode(guardrails)
-  const gentleKnee = easier || comfort.knees
   const variation = armVariation(slug, comfort, easier)
   const gentleShoulder = !!variation
-  const balance = easier || comfort.balance
   const shallower = easier || comfort.back ? 8 : 0
   let missingMovement = false
   const both = [0, 1]
@@ -185,33 +186,31 @@ export function evaluatePoseFrame(
     const ids = [23 + i, 25 + i, 27 + i]
     kneeChecks.push(rules.length)
     const warrior = slug === 'warrior-i' || slug === 'warrior-ii'
-    if (max === 180) {
+    if (max === 180 && !comfort.knees) {
       bend(
         'knee', warrior ? 'Straighten your back leg' : 'Straighten your leg',
         ids[0], ids[1], ids[2],
-        min - (gentleKnee || (balance && slug === 'tree') ? 10 : 0),
+        min - (easier ? 10 : 0),
       )
       return
     }
     const which = warrior ? 'front' : i ? 'right' : 'left'
     // A gentler bend permits a larger angle without asking someone already
     // below the lower limit to sink any deeper.
-    const upper =
-      slug === 'tree'
-        ? balance ? 155 : max
-        : easier ? 165 : gentleKnee ? max + 20 : max
+    const upper = comfort.knees ? 180 : easier ? (slug === 'tree' ? 155 : 165) : max
     const ease = 'Straighten your ' + which + ' knee slightly'
     const check = rule(
       'knee', ease,
       ids,
       () => jointAngle(ids[0], ids[1], ids[2]),
-      min, upper,
-      'Bend your ' + which + ' knee a little more',
+      comfort.knees ? Math.max(145, min) : min, upper,
+      comfort.knees ? ease : 'Bend your ' + which + ' knee a little more',
     )
     // Ease an over-bent knee before asking for more bend on the other side.
     if (check.ok === false && check.cue === ease) deepKnee ??= ease
   }
   const shoulderLimit = 'Keep your arms at or below shoulder height'
+  const balanceLimit = 'Keep both feet on the ground'
   const bendLimit = 'Ease out of the side bend slightly'
   const hingeLimit = 'Lift your chest a little'
   function limitArms() {
@@ -286,6 +285,7 @@ export function evaluatePoseFrame(
   const calibratedStretch = slug === 'seated-side-stretch' &&
     (gentleShoulder || comfort.back || croppedStretch)
   const minimumLean = shallower ? 2 : gentleShoulder ? 3 : 7
+  const maximumLean = comfort.back ? 20 : 32
   let movement = 0
   if (observation && slug.startsWith('seated-')) {
     // Capture neutral even during Namaste and before a temporary request to
@@ -297,6 +297,7 @@ export function evaluatePoseFrame(
     const sample = headVisible ? {
       nose: (aspectRatio / 2 - p[0].x) / width,
       span: span() / width,
+      headHeight: ((p[11].y + p[12].y) / 2 - p[0].y) / width,
       slope: Math.atan2(p[12].y - p[11].y, span()) * 180 / Math.PI,
       overShoulders: ((p[11].x + p[12].x) / 2 - p[0].x) / width,
       hips: torso.every(i => visible(p[i])) ? {
@@ -305,7 +306,7 @@ export function evaluatePoseFrame(
       } : undefined,
     } : undefined
     movement = observation.lean.observe(sample, observation.now, cameraAspect, observation.entry, side,
-      calibratedStretch ? minimumLean : 0)
+      calibratedStretch ? minimumLean : 0, maximumLean)
   }
   function chairHinge() {
     // Smaller z is closer to the camera. A forward hinge moves the shoulder
@@ -332,7 +333,7 @@ export function evaluatePoseFrame(
     )
   }
   function wide() {
-    const minimum = easier ? 0.7 : balance && slug === 'five-pointed-star' ? 0.9 : 1.2
+    const minimum = easier ? 0.7 : comfort.balance && slug === 'five-pointed-star' ? 0.9 : 1.2
     const stance = rule(
       'stance', 'Step your feet wider', [...torso, 27, 28],
       () => Math.abs(p[27].x - p[28].x) > length() * minimum,
@@ -405,7 +406,7 @@ export function evaluatePoseFrame(
     case 'tree': {
       knee(b, 150)
       knee(a, 35, 105)
-      const minimum = balance ? -0.05 : 0.1
+      const minimum = easier ? -0.05 : 0.1
       const foot = rule(
         'foot', 'Lift your ' + side.toLowerCase() + ' foot',
         [...torso, 27, 28],
@@ -474,9 +475,9 @@ export function evaluatePoseFrame(
       const needsCenter = calibratedStretch && observation && restingSlope === undefined
       const lean = calibratedStretch
         ? rule('lean', needsCenter ? 'Sit tall' : cue, croppedStretch ? [0, 11, 12] : [0, ...torso],
-          () => !croppedStretch && torsoTilt(true) > 32 ? torsoTilt(true) : movement,
-          minimumLean, 32, bendLimit)
-        : rule('lean', cue, torso, () => torsoTilt(true), minimumLean, 32, bendLimit)
+          () => !croppedStretch && torsoTilt(true) > maximumLean ? torsoTilt(true) : movement,
+          minimumLean, maximumLean, bendLimit)
+        : rule('lean', cue, torso, () => torsoTilt(true), minimumLean, maximumLean, bendLimit)
       if (croppedStretch) lean.restingSlope = restingSlope
       if (lean.ok === null) missingMovement = true
       rule('lowerShoulder', 'Relax your lower shoulder', [11, 12], () => {
@@ -516,6 +517,17 @@ export function evaluatePoseFrame(
       })
       break
   }
+  // Even poses primarily assessed at the arms or torso must respect a
+  // visible knee limit. Avoid adding leg checks to seated desk practice.
+  if (comfort.knees && !kneeChecks.length && !slug.startsWith('seated-'))
+    both.forEach(i => knee(i, 145))
+  if (comfort.balance && !slug.startsWith('seated-')) {
+    // A visibly lifted ankle at or above the other knee contradicts the
+    // grounded variation. Don't infer foot placement from a cropped frame.
+    const feet = rule('grounded', balanceLimit, [25, 26, 27, 28], () =>
+      p[27].y > p[26].y && p[28].y > p[25].y)
+    if (feet.ok === null) missingMovement = true
+  }
   // Close-up mode: score only the checks whose landmarks are visible and skip
   // (never penalize) checks that need off-screen knees or ankles.
   const partial = framing === 'upper'
@@ -533,7 +545,7 @@ export function evaluatePoseFrame(
   // A missing ankle can prevent scoring while a hinge or the other knee
   // is visibly over its limit. Only checks with observed joints can fail.
   const limit = failed[0]?.cue === shoulderLimit ? shoulderLimit
-    : deepKnee ?? failed.find(r => r.cue === bendLimit || r.cue === hingeLimit)?.cue
+    : deepKnee ?? failed.find(r => r.cue === bendLimit || r.cue === hingeLimit || r.cue === balanceLimit)?.cue
   // Keep an unresolved limit in the denominator without claiming that a
   // hidden joint is still visibly failing. Practice can continue without
   // awarding perfect time or confirming recovery from an unknown observation.

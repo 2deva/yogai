@@ -131,8 +131,10 @@ it.each([
       p[13 + i] = position(x, y + 2)
       p[15 + i] = position(x, y + 4)
     }
-    const tags = gentle ? ['shoulder-gentle', 'back-gentle'] : ['shoulder-gentle']
-    return evaluatePose(slug, cropped ? p.slice(0, 23) : p, 'RIGHT', undefined, tags, cropped ? 'upper' : 'full')
+    // The temporary easier variation keeps these poses. Back protection
+    // substitutes upright poses and is tested separately.
+    return evaluatePose(slug, cropped ? p.slice(0, 23) : p, 'RIGHT', undefined,
+      ['shoulder-gentle'], cropped ? 'upper' : 'full', { easier: gentle })
   }
   expect(check(min - 5, false).primaryCueKey).toBe('Lean toward your right')
   expect(check(min - 5, true).score).toBe(100)

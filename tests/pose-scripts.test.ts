@@ -42,7 +42,8 @@ it.each(Object.keys(scripts) as (keyof typeof scripts)[])(
         variants.push(left, gentleLeft)
       }
       for (const variant of variants) {
-        expect(variant.transition).toContain(name)
+        const replaced = variant === gentle && slug === 'raised-arms'
+        expect(variant.transition).toContain(replaced ? poseName('five-pointed-star', language) : name)
         expect(variant.transition).toContain(variant.setup)
         for (const text of [name, ...Object.values(variant)]) {
           expect(text, slug).toMatch(scripts[language])

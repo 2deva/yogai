@@ -29,6 +29,7 @@ export function failingEdges(checks: readonly PoseCheck[], side: Side) {
         legs[active].forEach(edge => off.add(edge))
         break
       case 'knee':
+      case 'grounded':
       case 'stance':
         for (const [thigh, shin] of legs) {
           if (ids.includes(thigh[1]) || ids.includes(shin[1])) {

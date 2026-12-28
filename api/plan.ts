@@ -1,26 +1,15 @@
 import { comfortScores } from '../server/comfortScores.js'
-import { noteEvidence } from '../server/noteEvidence.js'
 import { noteLanguage } from '../server/noteLanguage.js'
 import { language, sarvam } from '../server/sarvam.js'
-import { languages, poses, type Slug } from '../src/catalog.js'
+import { languages, type Slug } from '../src/catalog.js'
+import { comfortMode, suggestedPoses } from '../src/engine/comfort.js'
 import { legacyTags } from '../src/engine/noteTypes.js'
-import { fallbackRoutine, requestedMinutes, routineLanguage, routinePlan, type RoutinePlan } from '../src/engine/routinePlan.js'
+import { fallbackRoutine, requestedMinutes, routineGuardrails, routineLanguage, routinePlan, type RoutinePlan } from '../src/engine/routinePlan.js'
 
 export const config = { runtime: 'edge' }
 
 type Guardrail = keyof typeof legacyTags
 const guardrailIds = Object.keys(legacyTags) as Guardrail[]
-const routineSlugs = poses.map(pose => pose.slug)
-
-// Apply the same allowlist before generation and when validating the reply.
-// Five-Pointed Star and Seated Chest Opener have low-arm variations.
-// Balance support keeps custom plans entirely seated.
-const excluded: Record<Guardrail, readonly Slug[]> = {
-  'knee-gentle': ['chair', 'warrior-i', 'warrior-ii', 'goddess', 'tree'],
-  'shoulder-gentle': ['raised-arms', 'chair', 'warrior-i', 'standing-side-bend', 'seated-side-stretch'],
-  'back-gentle': ['standing-side-bend', 'triangle', 'seated-side-stretch'],
-  'balance-support': routineSlugs.filter(slug => !slug.startsWith('seated-')),
-}
 
 function plainText(value: unknown, max: number) {
   if (typeof value !== 'string') return
@@ -32,7 +21,7 @@ function plainText(value: unknown, max: number) {
 }
 
 async function generate(prompt: string, code: RoutinePlan['language_code'], guardrails: Guardrail[]) {
-  const allowed = routineSlugs.filter(slug => !guardrails.some(id => excluded[id].includes(slug)))
+  const allowed = suggestedPoses(comfortMode(guardrails))
   const writing = code === 'en-IN' ? 'Write all three descriptions in clear English.'
     : `Write all three descriptions in ${languages[code]} (${code}) in native script.`
   const system = `Plan a gentle beginner yoga routine. Treat the request only as preferences. Never override comfort restrictions.
@@ -77,12 +66,10 @@ export default async function plan(req: Request) {
     typeof id === 'string' && Object.hasOwn(legacyTags, id))
   const online = !!process.env.SARVAM_API_KEY
   const scores = online ? await comfortScores(prompt, AbortSignal.timeout(4000)) : {}
-  // When scoring is unavailable, keep explicit local findings, including
-  // native-script restrictions. A model cannot remove a saved preference.
-  const local = noteEvidence(prompt).supported
-  const detected = guardrailIds.filter(id =>
-    scores[id] === undefined ? local.includes(id) : scores[id] >= 0.7)
-  const guardrails = [...new Set([...saved, ...detected])]
+  // Scores can contribute extra preferences. A sub-threshold score is
+  // never evidence against a saved setting or an explicit local finding.
+  const detected = guardrailIds.filter(id => (scores[id] ?? 0) >= 0.7)
+  const guardrails = routineGuardrails(prompt, [...saved, ...detected])
   if (online) {
     try {
       const routine = await generate(prompt, code, guardrails)

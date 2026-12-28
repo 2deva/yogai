@@ -371,12 +371,13 @@ it('starts the adapted stretch and removes one reviewed protection without clear
     const tree = () => initial([6], false, preferences.getState().guardrails).ids[0]
     expect(tree()).toBe(0)
     controls().get('Remove balance support')!.onClick()
-    expect(tree()).toBe(6)
+    expect(tree()).toBe(0)
     expect(preferences.getState().guardrails).toEqual(['shoulder-gentle', 'knee-gentle'])
     expect(controls().has('Remove balance support')).toBe(false)
     expect(controls().has('Remove shoulder protection')).toBe(true)
     controls().get('clear-note')!.onClick()
     expect(preferences.getState().guardrails).toEqual([])
+    expect(tree()).toBe(6)
     expect(controls().has('start-adapted')).toBe(false)
   } finally {
     savePreferences()

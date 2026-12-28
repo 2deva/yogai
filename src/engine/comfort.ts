@@ -18,20 +18,51 @@ export function comfortMode(input: readonly string[] | ComfortMode): ComfortMode
   const shoulders = input.includes('shoulder-gentle')
   const balance = input.includes('balance-support')
   const knees = input.includes('knee-gentle')
+  const back = input.includes('back-gentle')
   const swaps: Swap[] = []
-  if (shoulders) swaps.push({
-    from: 'raised-arms', to: 'five-pointed-star',
-    reason: 'Raised Arms was replaced with Five-Pointed Star to keep hands at or below shoulder height for shoulder comfort.',
-  })
-  if (balance) swaps.push({
-    from: 'tree', to: 'mountain',
-    reason: knees
-      ? 'Tree was replaced with Mountain to keep both feet grounded and avoid balance holds and deep knee bends.'
-      : 'Tree was replaced with Mountain to keep both feet grounded and avoid balance holds.',
-  })
-  return {
-    guardrails: [...input], shoulders, balance, swaps, knees, back: input.includes('back-gentle'),
+  // Both replacements are grounded, upright and straight-legged. Star has
+  // a verified low-arm version, so the replacements work in combination.
+  function replace(from: Slug, to: 'mountain' | 'five-pointed-star', reason: string) {
+    const name = (slug: Slug) => poses.find(p => p.slug === slug)!.name
+    swaps.push({ from, to, reason: `${name(from)} was replaced with ${name(to)} to ${reason}.` })
   }
+  if (shoulders) replace('raised-arms', 'five-pointed-star', 'keep hands at or below shoulder height for shoulder comfort')
+  if (balance || knees) replace('tree', 'mountain', !balance ? 'avoid a deep knee bend'
+    : knees ? 'keep both feet grounded and avoid balance holds and deep knee bends'
+    : 'keep both feet grounded and avoid balance holds')
+  if (knees) {
+    replace('warrior-ii', 'five-pointed-star', 'avoid a deep knee bend')
+    replace('goddess', 'mountain', 'avoid deep knee bends')
+    replace('chair', 'five-pointed-star', 'avoid deep knee bends')
+    replace('warrior-i', 'mountain', 'avoid a deep knee bend')
+  }
+  if (back) {
+    replace('standing-side-bend', 'mountain', 'stay upright for back comfort')
+    replace('triangle', 'five-pointed-star', 'stay upright for back comfort')
+  }
+  return { guardrails: [...input], shoulders, balance, swaps, knees, back }
+}
+
+// Resolve stale pose requests in the same way as a newly planned session.
+export function adaptedPose(slug: Slug, mode: ComfortMode): Slug {
+  return mode.swaps.find(swap => swap.from === slug)?.to ?? slug
+}
+
+export function eligiblePose(slug: Slug, mode: ComfortMode) {
+  return adaptedPose(slug, mode) === slug
+}
+
+// Automatic plans start with the same eligible poses as any other practice.
+// Prefer seated balance work and omit overhead or side stretches that need
+// modifications. Explicitly chosen flows can use their checked variations.
+export function suggestedPoses(mode: ComfortMode) {
+  return poses.map(pose => pose.slug).filter(slug => {
+    if (!eligiblePose(slug, mode)) return false
+    if (mode.balance && !slug.startsWith('seated-')) return false
+    if (mode.back && slug === 'seated-side-stretch') return false
+    if (mode.shoulders && ['chair', 'warrior-i', 'standing-side-bend', 'seated-side-stretch'].includes(slug)) return false
+    return true
+  })
 }
 
 // A request lasts only for this side. Keep the same arm placement in the
@@ -86,17 +117,9 @@ export function practicePlan(request: PracticeRequest, guardrails: readonly stri
   const remaining = requestedIds.slice(past.length)
   const comfort = comfortMode(practiceGuardrails(request, guardrails))
   const swaps = comfort.swaps.filter(swap => remaining.some(id => poses[id].slug === swap.from))
-  // In the beginner balance sequence, avoid Tree's deep bent knee even
-  // when the note allows single-leg work. Never substitute the same step twice.
-  if (routine?.id === 'balance-basics' && remaining.length && comfort.knees && !comfort.balance) {
-    swaps.push({
-      from: 'tree', to: 'mountain',
-      reason: 'Tree was replaced with Mountain to avoid a deep knee bend.',
-    })
-  }
   const adapted = remaining.map(id => {
-    const swap = swaps.find(change => change.from === poses[id].slug)
-    return swap ? poses.findIndex(p => p.slug === swap.to) : id
+    const slug = adaptedPose(poses[id].slug, comfort)
+    return slug === poses[id].slug ? id : poses.findIndex(p => p.slug === slug)
   })
   const reasons = swaps.map(swap => swap.reason)
   if (!swaps.some(swap => swap.from === 'raised-arms') &&
@@ -111,6 +134,8 @@ export function practicePlan(request: PracticeRequest, guardrails: readonly stri
   if (adapted.length && adapted.every(id => poses[id].slug.startsWith('seated-'))) {
     if (comfort.balance) reasons.push('Stay seated to avoid single-leg balance holds.')
     if (comfort.knees) reasons.push('Stay seated to avoid deep knee bends.')
+  } else if (comfort.balance && adapted.length && !swaps.some(swap => swap.from === 'tree')) {
+    reasons.push('Keep both feet grounded to avoid single-leg balance holds.')
   }
   const ids = [...past, ...adapted]
   // Explicit custom holds budget active practice per side. A coincidental
