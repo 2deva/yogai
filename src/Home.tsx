@@ -1,8 +1,10 @@
 import { useStore } from 'zustand'
 import { preferences, removePreference, savePreferences } from './engine/guardrails'
 import { Badges } from './Badges'
-import { noteScan, readNote } from './engine/healthNote'
-import type { DocumentLanguage } from './engine/noteTypes'
+import { noteScan, readNote, readSpokenNote } from './engine/healthNote'
+import { SpeakButton, useDictation } from './Dictation'
+import { CustomRoutine } from './CustomRoutine'
+import { documentLanguages } from './engine/noteTypes'
 import { formatElapsed, formatMinutes } from './duration'
 import { recentSessions } from './practiceHistory'
 import { adaptedSeatedIds, comfortMode, practicePlan, swapLabel } from './engine/comfort'
@@ -22,7 +24,7 @@ import {
   Video,
   Mic,
 } from 'lucide-react'
-import { flowById, flows, isStandingPlaceholder, languages, poses, type Language, type PracticeRequest } from './catalog'
+import { flowById, flows, isStandingPlaceholder, poses, type Language, type PracticeRequest } from './catalog'
 import { Branch, Landscape, Lotus } from './Art'
 export const trial = flowById('desk').ids
 const artwork = {
@@ -57,15 +59,14 @@ export function adaptationQuestion(language: Language, seatedOnly: boolean) {
   return changeQuestion[language === 'unknown' ? 'en-IN' : language][seatedOnly ? 1 : 0]
 }
 
-const noteLanguages = {
-  ...languages, 'as-IN': 'অসমীয়া', 'brx-IN': 'बड़ो', 'doi-IN': 'डोगरी', 'kok-IN': 'कोंकणी',
-  'ks-IN': 'کٲشُر', 'mai-IN': 'मैथिली', 'mni-IN': 'ꯃꯤꯇꯩꯂꯣꯟ', 'ne-IN': 'नेपाली', 'sa-IN': 'संस्कृतम्',
-  'sat-IN': 'ᱥᱟᱱᱛᱟᱲᱤ', 'sd-IN': 'سنڌي', 'ur-IN': 'اردو',
-} satisfies Record<DocumentLanguage, string>
-
-export function Home({ start, language = 'unknown' }: { start: (request: PracticeRequest) => void; language?: Language }) {
+export function Home({ start, language = 'unknown', exit }: {
+  start: (request: PracticeRequest) => void; language?: Language; exit?: AbortSignal
+}) {
   const saved = useStore(preferences)
   const { reading, status } = useStore(noteScan)
+  const mic = useDictation(exit)
+  const speaking = mic.capture?.purpose === 'comfort' ? mic.capture.phase : undefined
+  const busy = reading || !!speaking
   const comfort = comfortMode(saved.guardrails)
   const { swaps } = comfort
   const code = language === 'unknown' ? 'en-IN' : language
@@ -96,17 +97,19 @@ export function Home({ start, language = 'unknown' }: { start: (request: Practic
           <small className="access-note">Stay seated. We’ll ask for camera and microphone access.</small>
         </div>
       </section>
-      <section className="health" aria-label="Sarvam Vision">
+      <section className="health" aria-label="Comfort note">
         <ShieldPlus size={30} />
         <div>
           <h3>Scan a comfort note</h3>
-          <p>Sarvam Vision reads your PDF or photo for exercise restrictions only.</p>
+          <p>Share a PDF, photo or voice note about movements to avoid.</p>
           <details className="note-languages">
             <summary>22 Indian languages + English</summary>
-            {Object.entries(noteLanguages).filter(([code]) => code !== 'unknown').map(([code, name]) =>
+            {Object.entries(documentLanguages).map(([code, name]) =>
               <bdi key={code} lang={code}>{name}</bdi>)}
           </details>
           <div role="status">
+            {speaking && <p>{speaking === 'opening' ? 'Waiting for microphone…' : speaking === 'sending'
+              ? 'Writing your note…' : 'Listening for up to 15 seconds. Tap to stop.'}</p>}
             {status && <p dir="auto">{status}</p>}
             <Badges explain disabled={reading} remove={id => {
               removePreference(id)
@@ -137,11 +140,11 @@ export function Home({ start, language = 'unknown' }: { start: (request: Practic
         </div>
         <div className="note-actions">
           <label className="pill scan-note">
-            <Upload /> Scan note
+            <Upload /> Upload a note
             <input
               className="sr-only"
               type="file"
-              disabled={reading}
+              disabled={busy}
               accept=".pdf,.png,.jpg,.jpeg,.webp"
               onChange={(e) => {
                 const file = e.target.files?.[0]
@@ -150,7 +153,10 @@ export function Home({ start, language = 'unknown' }: { start: (request: Practic
               }}
             />
           </label>
-          <button className="pill" disabled={reading} onClick={() => void readNote()}>
+          <SpeakButton mic={mic} purpose="comfort" disabled={reading}
+            status={status => noteScan.setState({ status })}
+            receive={({ text, language_code }) => void readSpokenNote(text, language_code)} />
+          <button className="pill sample-note" disabled={busy} onClick={() => void readNote()}>
             <FileText /> Try a sample
           </button>
         </div>
@@ -202,6 +208,7 @@ export function Home({ start, language = 'unknown' }: { start: (request: Practic
             )
           })}
         </div>
+        <CustomRoutine start={start} guardrails={saved.guardrails} language={language} mic={mic} />
       </section>
       {recent.length > 0 && (
         <details className="recent">

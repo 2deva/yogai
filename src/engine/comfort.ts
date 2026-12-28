@@ -1,4 +1,4 @@
-import { findFlow, flowById, flows, poses, type PracticeRequest, type Slug } from '../catalog'
+import { findFlow, flowById, flows, isCustomRoutine, poses, type FlowId, type PracticeRequest, type Slug } from '../catalog'
 import type { MovementMetrics, PoseMetrics } from './sessionMachine'
 
 type Swap = { from: Slug; to: Slug; reason: string }
@@ -66,18 +66,25 @@ export function adaptedSeatedIds(mode: ComfortMode) {
 
 // Home and recap start by ID. Also recognise exact sequences from older
 // callers, including the one specific ordering used by the adapted start.
-function routineFor(request: PracticeRequest) {
+function routineFor(request: FlowId | readonly number[]) {
   if (typeof request === 'string') return flowById(request)
   const matches = (ids: number[]) =>
     ids.length === request.length && ids.every((id, index) => id === request[index])
   return flows.find(flow => matches(flow.ids)) ?? (matches(stretchFirst) ? desk : undefined)
 }
 
+// A comfort request made while building a routine stays with that practice.
+// A later scan may add protections, including while the camera is starting.
+export function practiceGuardrails(request: PracticeRequest, saved: readonly string[]) {
+  return isCustomRoutine(request) ? [...new Set([...saved, ...request.guardrails])] : saved
+}
+
 export function practicePlan(request: PracticeRequest, guardrails: readonly string[], past: readonly number[] = []) {
-  const routine = routineFor(request)
-  const requestedIds = typeof request === 'string' ? routine!.ids : request
+  const sequence = isCustomRoutine(request) ? request.poseIndices : request
+  const routine = routineFor(sequence)
+  const requestedIds = typeof sequence === 'string' ? routine!.ids : sequence
   const remaining = requestedIds.slice(past.length)
-  const comfort = comfortMode(guardrails)
+  const comfort = comfortMode(practiceGuardrails(request, guardrails))
   const swaps = comfort.swaps.filter(swap => remaining.some(id => poses[id].slug === swap.from))
   // In the beginner balance sequence, avoid Tree's deep bent knee even
   // when the note allows single-leg work. Never substitute the same step twice.
@@ -114,7 +121,7 @@ export function practicePlan(request: PracticeRequest, guardrails: readonly stri
     (poses[id].activeScreenSide ? 2 : 1) *
     (holdSeconds[index] + releasePauseSeconds + (routine?.guidanceSeconds ?? 0)), 0)
   return {
-    flowId: routine?.id, request, requestedIds, ids, holdSeconds, releasePauseSeconds, estimatedSeconds,
+    flowId: isCustomRoutine(request) ? undefined : routine?.id, request, requestedIds, ids, holdSeconds, releasePauseSeconds, estimatedSeconds,
     comfort, swaps, adaptationReason: reasons.join(' '),
   }
 }

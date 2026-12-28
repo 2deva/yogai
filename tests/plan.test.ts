@@ -1,0 +1,205 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import plan, { config } from '../api/plan'
+import { languages, poses, type Language } from '../src/catalog'
+import { formatMinutes } from '../src/duration'
+import { practicePlan } from '../src/engine/comfort'
+import { legacyTags } from '../src/engine/noteTypes'
+import { fallbackRoutine, offlineRoutine, type RoutinePlan } from '../src/engine/routinePlan'
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+const prompt = 'A gentle stretch'
+const routine = {
+  title: 'Slow start', goal: 'Move at your pace.', rationale: 'Short holds keep this gentle.',
+  poses: ['mountain', 'raised-arms', 'standing-side-bend'],
+}
+const request = (body: unknown) => new Request('https://localhost/api/plan', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+})
+async function create(body: object = { prompt }): Promise<RoutinePlan> {
+  const response = await plan(request(body))
+  expect(response.status).toBe(200)
+  return response.json()
+}
+
+function service(proposal: unknown = routine, scores: Record<string, unknown> | Error = {}) {
+  vi.stubEnv('SARVAM_API_KEY', 'test-key')
+  const network = vi.fn(async (url: string, _options: RequestInit) => {
+    if (url.endsWith('/v2/systemone')) {
+      if (scores instanceof Error) throw scores
+      const answers = Object.fromEntries(Object.entries(scores).map(([id, noul]) => [id, { type: 'noul', noul }]))
+      return Response.json({ answers })
+    }
+    if (proposal instanceof Error) throw proposal
+    if (proposal instanceof Response) return proposal
+    const content = typeof proposal === 'string' ? proposal : JSON.stringify(proposal)
+    return Response.json({ choices: [{ message: { content } }] })
+  })
+  vi.stubGlobal('fetch', network)
+  return network.mock.calls
+}
+
+it('checks comfort before sharing only the request and validated preferences with the planner', async () => {
+  const calls = service(routine, {
+    'knee-gentle': 0.7, 'back-gentle': 0.699, 'shoulder-gentle': 0.02, 'balance-support': 0.1,
+  })
+  const timeout = vi.spyOn(AbortSignal, 'timeout')
+  const result = await create({ prompt, guardrails: ['knee-gentle', 'knee-gentle', 'unknown', 1, '__proto__'], notes: 'private' })
+  expect(config.runtime).toBe('edge')
+  expect(calls.map(call => call[0])).toEqual([
+    'https://api.sarvam.ai/v2/systemone', 'https://api.sarvam.ai/v2/chat/completions',
+  ])
+  expect(timeout.mock.calls).toEqual([[4000], [12000]])
+  for (const [i, [, options]] of calls.entries()) {
+    expect(options.method).toBe('POST')
+    expect(options.signal).toBe(timeout.mock.results[i].value)
+    expect(options.headers).toMatchObject({ 'api-subscription-key': 'test-key' })
+    expect(options.body).not.toContain('private')
+  }
+  const prism = JSON.parse(String(calls[0][1].body))
+  expect(prism).toMatchObject({ model: 'sarvam-prism', state: prompt })
+  expect(Object.keys(prism.questions).sort()).toEqual(Object.keys(legacyTags).sort())
+  const body = JSON.parse(String(calls[1][1].body))
+  expect(body).toMatchObject({ model: 'gemma4', temperature: 0.2, max_tokens: 500, response_format: { type: 'json_object' } })
+  expect(JSON.parse(body.messages[1].content)).toEqual({ prompt, guardrails: ['knee-gentle'] })
+  expect(body.messages[0].content).not.toMatch(/chair|warrior|tree|goddess|five-pointed-star/)
+  expect(result).toEqual({
+    title: routine.title, goal: routine.goal, rationale: routine.rationale, poseIndices: [0, 1, 5],
+    poseSlugs: routine.poses, estimatedSeconds: 80, language_code: 'en-IN', guardrails: ['knee-gentle'], fallback: false,
+  })
+  expect(formatMinutes(result.estimatedSeconds)).toBe('1 min')
+})
+
+it('keeps saved settings, merges detections at 0.7 and ignores model-supplied IDs and timing', async () => {
+  const calls = service({
+    ...routine, poseIndices: [6, 8], guardrails: [], estimatedSeconds: 1,
+    poses: [...poses.map(pose => pose.slug), 'tree'],
+  }, {
+    'knee-gentle': 0.7, 'back-gentle': 0.75, 'shoulder-gentle': '1', 'balance-support': 0.9,
+  })
+  const guardrails = ['shoulder-gentle', 'knee-gentle', 'back-gentle', 'balance-support']
+  const result = await create({ prompt, guardrails: ['shoulder-gentle'] })
+  expect(result).toMatchObject({
+    poseIndices: [10, 12], poseSlugs: ['seated-namaste', 'seated-cactus'], guardrails,
+    estimatedSeconds: 60, fallback: false,
+  })
+  expect(JSON.parse(JSON.parse(String(calls[1][1].body)).messages[1].content).guardrails).toEqual(guardrails)
+  expect(practicePlan(result.poseIndices, guardrails).ids).toEqual(result.poseIndices)
+})
+
+it.each([
+  ['knee-gentle', ['tree', 'chair', 'warrior-i', 'warrior-ii', 'goddess']],
+  ['back-gentle', ['standing-side-bend', 'seated-side-stretch', 'triangle']],
+  ['shoulder-gentle', ['raised-arms', 'warrior-i', 'chair', 'standing-side-bend', 'seated-side-stretch']],
+  ['balance-support', ['tree', 'triangle', 'mountain', 'raised-arms']],
+] as const)('filters poses that conflict with %s even when generation ignores instructions', async (id, blocked) => {
+  service({ ...routine, poses: [...blocked, 'seated-namaste', 'seated-cactus'] }, { [id]: 0.7 })
+  expect(await create()).toMatchObject({
+    guardrails: [id], poseSlugs: ['seated-namaste', 'seated-cactus'], fallback: false,
+  })
+})
+
+it('permits only the twelve specified poses, retaining the order and nonadjacent repeats', async () => {
+  const calls = service({
+    ...routine, title: '  Slow    start\n', poses: [
+      'five-pointed-star', 4, 'chair', 'chair', 'fake', {}, null, 'chair', 'warrior-i',
+      'mountain', 'chair', 'triangle', 'tree', 'goddess',
+    ],
+  })
+  const result = await create()
+  expect(result).toMatchObject({
+    title: 'Slow start', fallback: false, poseIndices: [8, 9, 0, 8, 7],
+    poseSlugs: ['chair', 'warrior-i', 'mountain', 'chair', 'triangle'],
+  })
+  expect(result.estimatedSeconds).toBe(practicePlan(result.poseIndices, []).estimatedSeconds)
+  expect(formatMinutes(result.estimatedSeconds)).toBe('3 min')
+  const system = JSON.parse(String(calls[1][1].body)).messages[0].content
+  for (const pose of poses) expect(system.includes(pose.slug)).toBe(pose.slug !== 'five-pointed-star')
+})
+
+it.each([
+  { bad: new DOMException('Out of time', 'TimeoutError') },
+  { bad: new Response(null, { status: 429 }) },
+  { bad: 'Some words before {"poses":[]}' },
+  { bad: null },
+  { bad: { ...routine, poses: ['mountain', 'five-pointed-star', 'mountain'] } },
+  { bad: { ...routine, poses: 'mountain' } },
+  { bad: { ...routine, title: '<a>Try this</a>' } },
+  { bad: { ...routine, title: ' ' } },
+  { bad: { ...routine, title: 'Sarvam Prism' } },
+  { bad: { ...routine, goal: undefined } },
+  { bad: { ...routine, goal: 'x'.repeat(181) } },
+  { bad: { ...routine, rationale: true } },
+  { bad: { ...routine, rationale: 'knee-gentle' } },
+])('returns the same protected fallback for invalid or unavailable generation (%#)', async ({ bad }) => {
+  service(bad, { 'back-gentle': 0.94 })
+  const result = await create()
+  expect(result).toEqual(fallbackRoutine(prompt, 'en-IN', ['back-gentle']))
+  expect(result.poseIndices).toEqual([10, 12])
+})
+
+it('keeps planning after a scoring timeout, using explicit multilingual findings', async () => {
+  const calls = service(routine, new DOMException('Out of time', 'TimeoutError'))
+  const result = await create({ prompt: 'घुटने में दर्द है।' })
+  expect(result).toMatchObject({ guardrails: ['knee-gentle'], fallback: false })
+  expect(calls).toHaveLength(2)
+})
+
+const codes = (Object.keys(languages) as Language[]).filter(code => code !== 'unknown')
+it.each(codes)('produces native %s routine descriptions with or without generation', async code => {
+  vi.stubEnv('SARVAM_API_KEY', '')
+  const network = vi.fn()
+  vi.stubGlobal('fetch', network)
+  const body = { prompt: 'A short seated practice', language_code: code === 'od-IN' ? 'or-IN' : code }
+  const local = await create(body)
+  expect(network).not.toHaveBeenCalled()
+  expect(local).toMatchObject({ language_code: code, fallback: true, poseIndices: [10, 12] })
+  expect(offlineRoutine(code, [])).toEqual(local)
+  if (code !== 'en-IN') expect(local.title + local.goal + local.rationale).not.toMatch(/[a-z]/i)
+  const { title, goal, rationale } = local
+  const calls = service({ ...routine, title, goal, rationale })
+  const generated = await create(body)
+  expect(generated).toMatchObject({ language_code: code, title, goal, rationale, fallback: false })
+  expect(JSON.parse(String(calls[1][1].body)).messages[0].content).toContain(code)
+})
+
+it('uses localized copy when generation ignores the requested language', async () => {
+  service(routine)
+  expect(await create({ prompt, language_code: 'te-IN' })).toEqual(fallbackRoutine(prompt, 'te-IN', []))
+})
+
+it('defaults to sitting, honors a standing request, and keeps protections when offline', async () => {
+  vi.stubEnv('SARVAM_API_KEY', '')
+  expect(await create()).toMatchObject({ fallback: true, poseIndices: [10, 12, 11] })
+  expect(await create({ prompt: 'Standing stretch', language_code: 'unknown' })).toMatchObject({
+    language_code: 'en-IN', poseIndices: [0, 1, 5],
+  })
+  expect((await create({ prompt: 'Please avoid standing' })).poseIndices).toEqual([10, 12, 11])
+  expect(await create({ prompt: 'సాయంత్రం యోగా', language_code: 'te-IN' })).toMatchObject({
+    language_code: 'te-IN', poseIndices: [10, 12, 11, 10], estimatedSeconds: 190,
+  })
+  expect(await create({ prompt: 'Standing stretch. My shoulder hurts. No knee pain.' })).toMatchObject({
+    fallback: true, poseIndices: [10, 12], guardrails: ['shoulder-gentle'],
+  })
+  for (let bits = 1; bits < 16; bits++) {
+    const guardrails = Object.keys(legacyTags).filter((_, i) => bits & (1 << i))
+    const result = await create({ prompt: 'Standing practice', guardrails })
+    expect(result.guardrails).toEqual(guardrails)
+    expect(result.poseSlugs.every(slug => slug.startsWith('seated-'))).toBe(true)
+    expect(result.poseIndices).toEqual(practicePlan(result.poseIndices, guardrails).ids)
+    expect(offlineRoutine('unknown', guardrails)).toMatchObject({ guardrails, poseIndices: [10, 12], fallback: true })
+  }
+})
+
+it('rejects malformed requests before calling either service', async () => {
+  const calls = service()
+  for (const body of [null, {}, { prompt: [] }, { prompt: ' ' }, { prompt: 'a'.repeat(1001) }, { prompt, guardrails: {} }])
+    expect((await plan(request(body))).status).toBe(400)
+  expect((await plan(new Request('https://localhost/api/plan', { method: 'POST', body: '{' }))).status).toBe(400)
+  expect((await plan(new Request('https://localhost/api/plan'))).status).toBe(405)
+  expect(calls).toHaveLength(0)
+})

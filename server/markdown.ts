@@ -1,3 +1,5 @@
+export const noteTextLimit = 24000
+
 // Read only Markdown entries from the Parse ZIP. Central offsets also work
 // when the local header defers compressed sizes to a data descriptor.
 export async function markdown(zip: Blob) {
@@ -8,7 +10,7 @@ export async function markdown(zip: Blob) {
   let end = zip.size - 22
   while (end >= 0 && u32(end) !== 0x06054b50) end--
   if (end < 0) throw Error()
-  const limit = 24000
+  const limit = noteTextLimit
   let pos = u32(end + 16),
     text = ''
   for (let n = u16(end + 10); n > 0 && text.length <= limit; n--) {

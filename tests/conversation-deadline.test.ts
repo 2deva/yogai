@@ -109,6 +109,34 @@ it('keeps a question about stopping conversational even if the coach suggests st
   expect(h.turn.reply).toHaveBeenCalledWith(answer, transcript)
 })
 
+it.each([
+  ['pichhle aasan pe laut chalo', 'previous'],
+  ['konchem sepu break ivvu', 'pause'],
+  ['इसे फिर से कराइए', 'repeat'],
+])('runs a confirmed fallback control once for “%s” without speaking unrelated prose', async (transcript, action) => {
+  const h = conversation('en-IN')
+  h.fetcher.mockResolvedValueOnce(Response.json({ transcript, language_code: 'en-IN' }))
+    .mockResolvedValueOnce(Response.json({ action, commandConfirmed: true, speech_text: '', caption_text: '' }))
+  await h.run()
+  expect(h.turn.command).toHaveBeenCalledExactlyOnceWith(action)
+  expect(h.turn.reply).not.toHaveBeenCalled()
+  expect(h.fetcher.mock.calls.map(([url]) => url)).toEqual(['/api/stt', '/api/coach'])
+  expect(h.player.inTurn).toBe(false)
+})
+
+it.each([
+  ['stop mat karo', 'stop'],
+  ['Should I stop?', 'stop'],
+  ['change my practice', 'flip'],
+])('vetoes even a confirmed fallback control for “%s”', async (transcript, action) => {
+  const h = conversation('en-IN')
+  h.fetcher.mockResolvedValueOnce(Response.json({ transcript, language_code: 'en-IN' }))
+    .mockResolvedValueOnce(Response.json({ ...answer, action, commandConfirmed: true }))
+    .mockResolvedValueOnce(Response.json(audio))
+  await h.run()
+  expect(h.turn.command).not.toHaveBeenCalled()
+})
+
 it('executes a quick pause and resume without a hidden cooldown or a coach round trip', async () => {
   const h = conversation('en-IN')
   for (const transcript of ['pause', 'resume']) {

@@ -153,7 +153,16 @@ export const isStandingPlaceholder = (slug: Slug) =>
 
 export type FlowId = 'desk' | 'surya' | 'morning' | 'balance-strength' | 'strength-mobility' |
   'full' | 'desk-reset' | 'evening-unwind' | 'balance-basics'
-export type PracticeRequest = FlowId | readonly number[]
+export type CustomPractice = {
+  title: string
+  poseIndices: readonly number[]
+  guardrails: readonly string[]
+  language_code: Exclude<Language, 'unknown'>
+}
+export type PracticeRequest = FlowId | readonly number[] | CustomPractice
+export function isCustomRoutine(request: PracticeRequest): request is CustomPractice {
+  return typeof request === 'object' && 'poseIndices' in request
+}
 type Flow = {
   id: FlowId
   name: string

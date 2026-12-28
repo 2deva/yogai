@@ -138,7 +138,8 @@ it('full-body framing keeps strict behaviour and none returns no score', () => {
 
 function mockService(...responses: object[]) {
   vi.stubEnv('SARVAM_API_KEY', 'test-only')
-  const fetcher = vi.fn(async (_url: string, _init: RequestInit) =>
+  const fetcher = vi.fn(async (url: string, _init: RequestInit) =>
+    url.endsWith('/v2/systemone') ? Response.json({ answers: { 'balance-support': { type: 'noul', noul: 0.02 } } }) :
     ((r) => (r instanceof Response ? r : Response.json(r)))(responses.shift()),
   )
   vi.stubGlobal('fetch', fetcher)
@@ -259,6 +260,15 @@ it('keeps comfort guardrails for real health notes', async () => {
   })
   expect(out).toMatchObject({ guardrails: ['knee-gentle'], summary: 'Gentle knees' })
 })
+it('calibrates uploaded back notes using the complete extracted text', async () => {
+  const text = 'कमर में दर्द है। आगे झुकने से बचें।'
+  const out = await scan(text, {
+    guardrails: ['back-gentle', 'balance-support'], summary: 'आगे झुकने से बचें।',
+  })
+  expect(out).toMatchObject({ guardrails: ['back-gentle'], tags: ['gentle_back'], summary: 'आगे झुकने से बचें।' })
+  const decision = vi.mocked(fetch).mock.calls.find(([url]) => String(url).endsWith('/v2/systemone'))
+  expect(JSON.parse(String(decision?.[1]?.body)).state.trim()).toBe(text)
+})
 it('does not echo body-part cautions when a note yields no guardrails', async () => {
   const out = await scan('Health check-up summary: all values normal.', {
     guardrails: [],
@@ -353,17 +363,18 @@ it.each([
     is_medical_note: true, guardrails: ['knee-gentle'], summary,
   })
   const calls = vi.mocked(fetch).mock.calls
-  expect(calls).toHaveLength(6)
+  expect(calls).toHaveLength(7)
+  expect(calls[5][0]).toBe('https://api.sarvam.ai/v2/systemone')
   expect((calls[0][1]?.body as FormData).get('model')).toBe('sarvam-vision-v1')
-  expect(calls[5][1]?.signal).toBe(calls[0][1]?.signal)
-  expect(String(calls[5][1]?.body)).toContain('Tamil')
+  expect(calls[6][1]?.signal).toBe(calls[0][1]?.signal)
+  expect(String(calls[6][1]?.body)).toContain('Tamil')
   expect(result).toMatchObject({ outcome: 'restrictions', guardrails: ['knee-gentle'], summary })
 })
 
 it('uses a local summary after two responses in the wrong script', async () => {
   const wrong = { guardrails: ['knee-gentle'], summary: 'Soften the knees.' }
   const result = await scan('మోకాలి నొప్పి', wrong, wrong)
-  expect(fetch).toHaveBeenCalledTimes(6)
+  expect(fetch).toHaveBeenCalledTimes(7)
   expect(result).toMatchObject({ outcome: 'restrictions', guardrails: ['knee-gentle'] })
   expect(result.summary).toMatch(/\p{Script=Telugu}/u)
 })
@@ -409,7 +420,7 @@ it.each([
     is_medical_note: true, outcome: 'restrictions', guardrails: ['shoulder-gentle'],
     summary: 'Keep your arms low.',
   })
-  expect(fetch).toHaveBeenCalledTimes(6)
+  expect(fetch).toHaveBeenCalledTimes(7)
   expect(result).toMatchObject({ outcome: 'uncertain', guardrails: [], tags: [] })
 })
 
@@ -427,7 +438,7 @@ it.each([
     is_medical_note: true, outcome: 'restrictions', guardrails: ['shoulder-gentle'],
     summary: 'Keep your arms low.',
   })
-  expect(fetch).toHaveBeenCalledTimes(6)
+  expect(fetch).toHaveBeenCalledTimes(7)
   expect(result).toMatchObject({ outcome: 'uncertain', guardrails: [], tags: [] })
 })
 
@@ -435,6 +446,6 @@ it('applies a clear note-supported restriction even when the model returns a cle
   const result = await scan('No previous knee injury. Current knee pain.', {
     is_medical_note: true, outcome: 'none', guardrails: [], summary: 'No restrictions found.',
   })
-  expect(fetch).toHaveBeenCalledTimes(5)
+  expect(fetch).toHaveBeenCalledTimes(6)
   expect(result).toMatchObject({ outcome: 'restrictions', guardrails: ['knee-gentle'], tags: ['gentle_knees'] })
 })

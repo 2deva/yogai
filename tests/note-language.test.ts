@@ -1,7 +1,7 @@
 import type { DocumentLanguage } from '../src/engine/noteTypes'
 import { noteLanguage } from '../server/noteLanguage'
-import { expect, it } from 'vitest'
-import { documentLanguage, extractComfortResult, looksMedical } from '../api/vision'
+import { afterEach, expect, it, vi } from 'vitest'
+import vision, { documentLanguage, extractComfortResult, looksMedical } from '../api/vision'
 
 const sources: [string, string, RegExp][] = [
   ['en-IN', 'Knee pain', /\p{Script=Latin}/u],
@@ -375,4 +375,28 @@ it.each([
   expect(extractComfortResult(note, {
     is_medical_note: true, language_code, outcome: 'uncertain', guardrails: [],
   }, 'auto')).toMatchObject({ outcome: 'restrictions', guardrails: [id] })
+})
+
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+it.each(sources)('keeps explicit spoken denials in %s even if both services propose a restriction', async (language_code, summary, script) => {
+  vi.stubEnv('SARVAM_API_KEY', 'test-only')
+  const text = denials[language_code as DocumentLanguage]
+  const content = JSON.stringify({
+    is_medical_note: true, outcome: 'restrictions', language_code, guardrails: ['knee-gentle'], summary,
+  })
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/v2/systemone')
+    ? Response.json({ answers: { 'knee-gentle': { type: 'noul', noul: 0.99 } } })
+    : Response.json({ choices: [{ message: { content } }] })))
+  const response = await vision(new Request('https://localhost/api/vision', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, language_code }),
+  }))
+  const body = await response.json()
+  expect(body).toMatchObject({ outcome: 'none', guardrails: [], tags: [] })
+  expect(body.summary).toMatch(script)
 })

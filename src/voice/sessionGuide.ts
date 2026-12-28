@@ -76,12 +76,13 @@ function midpointPreview(s: SessionState, g: Guide) {
 
 function boundaryContent(s: SessionState, g: Guide, kind: BoundaryLine): Line {
   const { language, guardrails, beat } = g
-  // On the last transition the current pose has reached zero, but the
-  // conductor commits its credit only when this very line ends.
+  // The conductor credits this pose when the sign-off ends, unless the
+  // student already completed it before going back to a previous pose.
   if (kind === 'session_complete') {
     const copy = coachLanguage(language)
     const recap = s.simulated ? copy.previewRecap : copy.recap
-    return { text: guidedFlowLine(s.flowId, language, 'recap', recap(s.completed + 1)) }
+    const total = s.completed + Number(!s.completedIndices.includes(s.index))
+    return { text: guidedFlowLine(s.flowId, language, 'recap', recap(total)) }
   }
   const lines = guidedLines(poses[s.ids[s.index]].slug, language, guardrails, s.side, s.easier)
   if (kind === 'intro') {

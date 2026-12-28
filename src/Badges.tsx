@@ -18,12 +18,14 @@ const protections = {
   },
 } satisfies Record<keyof typeof legacyTags, { label: string; effect: string; remove: string }>
 
-export function Badges({ explain = false, remove, disabled }: {
+export function Badges({ explain = false, remove, disabled, guardrails }: {
   explain?: boolean
   remove?: (id: string) => void
   disabled?: boolean
+  guardrails?: readonly string[]
 }) {
-  return useStore(preferences).guardrails.map(id => {
+  const saved = useStore(preferences)
+  return (guardrails ?? saved.guardrails).map(id => {
     const copy = protections[id as keyof typeof protections]
     const label = copy?.remove ?? 'Remove ' + id
     return (

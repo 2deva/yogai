@@ -4,6 +4,13 @@ type Protection = keyof typeof legacyTags
 const protections = Object.keys(legacyTags) as Protection[]
 const anyOf = (...patterns: RegExp[]) => new RegExp(patterns.map(p => p.source).join('|'), 'u')
 
+const balanceSymptoms = anyOf(
+  /balance|dizz|vertigo|fall|chakkar|unsteady|light[- ]?headed|wobbly/,
+  /चक्कर|संतुलन|तोल|माथा घूम|खर'\s*गिदिंनाय|भ्रम|চক্কর|মাথা ঘোর|মূৰ ঘূৰ|ভারসাম্য|ভাৰসাম্য/,
+  /ચક્કર|સંતુલન|ತಲೆಸುತ್ತ|ಸಮತೋಲನ|തലകറക്ക|ബാലൻസ്|ମୁଣ୍ଡ ବୁଲ|ସନ୍ତୁଳନ|ਚੱਕਰ|ਸੰਤੁਲਨ|தலைச்சுற்ற|சமநிலை|తల తిర|కళ్ళు తిర|సమతుల్య/,
+  /چکر|توازن|چڪر|ꯀꯣꯛ\s*ꯉꯥꯎ|ᱵᱚᱦᱚᱜ\s*ᱟᱹᱪᱩᱨ/,
+)
+
 // Region roots scope evidence to protections across all 23 Document AI languages.
 const regions: Record<Protection, RegExp> = {
   'knee-gentle': anyOf(
@@ -23,12 +30,7 @@ const regions: Record<Protection, RegExp> = {
     /পিঠ|কোমর|কঁকাল|ঘাড়|ডিঙি|પીઠ|કમર|ગરદન|ಬೆನ್ನ|ಸೊಂಟ|ಕುತ್ತಿಗ|മുതുക|പുറം|കഴുത്ത|ପିଠି|ଅଣ୍ଟା|ବେକ|ਪਿੱਠ|ਲੱਕ|ਗਰਦਨ|முதுக|கழுத்த|వెన్న|నడుము|మెడ/,
     /کمر|گردن|پٔٹ|چيلهه|پٺي|ꯅꯝꯒꯜ|ꯉꯛ|ᱫᱮᱭᱟ|ᱰᱟᱱᱰᱟ/,
   ),
-  'balance-support': anyOf(
-    /balance|dizz|vertigo|fall|support|chakkar/,
-    /चक्कर|संतुलन|तोल|सहार|माथा घूम|खर'\s*गिदिंनाय|भ्रम|চক্কর|মাথা ঘোর|মূৰ ঘূৰ|ভারসাম্য|ভাৰসাম্য/,
-    /ચક્કર|સંતુલન|ತಲೆಸುತ್ತ|ಸಮತೋಲನ|തലകറക്ക|ബാലൻസ്|ମୁଣ୍ଡ ବୁଲ|ସନ୍ତୁଳନ|ਚੱਕਰ|ਸੰਤੁਲਨ|தலைச்சுற்ற|சமநிலை|తల తిర|కళ్ళు తిర|సమతుల్య/,
-    /چکر|توازن|چڪر|ꯀꯣꯛ\s*ꯉꯥꯎ|ᱵᱚᱦᱚᱜ\s*ᱟᱹᱪᱩᱨ/,
-  ),
+  'balance-support': anyOf(balanceSymptoms, /support|सहार|سہار/),
 }
 
 // Absence can be a separate word or part of the symptom (e.g. ನೋವಿಲ್ಲ).
@@ -164,6 +166,28 @@ function independent(finding: Context, denial: Context) {
     (denial.rest && finding.moving) || (denial.moving && finding.rest) ||
     (denial.injury && !denial.pain && finding.pain && !finding.injury) ||
     (denial.pain && !denial.injury && finding.injury && !finding.pain)
+}
+
+const standingAid = anyOf(
+  /\b(?:wall|chair|cane|walker|handrail|deewar|kursi)\b/,
+  /दीवार|कुर्सी|भिंत|खुर्ची|دیوار|کرسی|দেওয়া[লৰ]|দেয়াল|চেয়ার|দেৱাল|চকী/,
+  /ಗೋಡೆ|ಕುರ್ಚಿ|గోడ|కుర్చీ|சுவர|நாற்காலி|ചുമര|കസേര|દીવાલ|ખુરશી|ਕੰਧ|ਕੁਰਸੀ|କାନ୍ଥ|ଚେୟାର/,
+)
+const supportingAction = anyOf(
+  /stand|walk|hold|lean|need|use|support|sahara|खड़|सहार|आधार|کھڑ|سہار|ধর|হাত রাখ|ভৰ/,
+  /ಆಸರೆ|ಆಧಾರ|పట్టు|ఆధార|సహాయ|பிடி|ஆதர|പിടി|താങ്ങ്|ટેકો|ਸਹਾਰ|ଧର/,
+)
+
+// A back support or brace alone does not imply trouble standing. Keep an
+// explicit balance finding even when its calibrated score is unusually low.
+export function hasBalanceEvidence(text: string) {
+  for (const clause of clauses(text)) {
+    if (classify(clause) === 'denial') continue
+    if (balanceSymptoms.test(clause) || /गिरने|गिरता|गिरती|گرنے|گرنا/.test(clause)) return true
+    if (standingAid.test(clause) && supportingAction.test(clause)) return true
+    if (/support|सहार|سہار/.test(clause) && /stand|walk|खड़|चलने|کھڑ|چلنے/.test(clause)) return true
+  }
+  return false
 }
 
 export function noteEvidence(text: string) {

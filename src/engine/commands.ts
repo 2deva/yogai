@@ -25,6 +25,16 @@ export function negatedCommand(transcript: string) {
   )
 }
 
+const fallbackActions = ['pause', 'resume', 'next', 'skip', 'previous', 'stop', 'easier', 'repeat'] as const
+export type FallbackAction = typeof fallbackActions[number]
+
+// A server confirmation is only valid for these controls. Keep the veto on
+// both sides of the request, including after a slow or stale response.
+export function acceptsFallbackAction(action: unknown, transcript: string): action is FallbackAction {
+  return fallbackActions.some(id => id === action) && !negatedCommand(transcript) &&
+    !/[?？؟]/u.test(transcript)
+}
+
 // Match whole requests only. In particular, "why did the next pose change?"
 // belongs to the conversational coach and is never an instruction to skip.
 // Short requests to wait are reversible. End practice only with an explicit

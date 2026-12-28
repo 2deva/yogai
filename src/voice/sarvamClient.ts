@@ -1,5 +1,5 @@
 import type { Language } from '../catalog'
-import type { NoteScanResult } from '../engine/noteTypes'
+import type { DocumentLanguage, NoteScanResult } from '../engine/noteTypes'
 import { coachLanguage } from '../engine/coachLanguage'
 import type { SessionClockContext } from '../engine/coaching'
 import { remarkSpeech, type Remark } from '../engine/remark'
@@ -9,6 +9,7 @@ export type Reply = {
   speech_text: string
   caption_text: string
   action: string
+  commandConfirmed?: boolean
 }
 type Result<T> = T & { offline?: boolean }
 async function post<T>(
@@ -49,14 +50,16 @@ async function post<T>(
   }
   return { ...fallback, offline: true }
 }
-function upload(file: Blob, language: Language) {
+function upload(file: Blob, language: string) {
   const data = new FormData()
   data.set('file', file, file instanceof File ? file.name : 'voice.wav')
   data.set('language_code', language)
   return data
 }
-export const vision = (file: File, language: Language) =>
-  post<NoteScanResult>('vision', upload(file, language), {
+export const vision = (note: File | string, language: Language | DocumentLanguage | 'auto') =>
+  post<NoteScanResult>('vision', typeof note === 'string'
+    ? { text: note, language_code: language }
+    : upload(note, language), {
     tags: [] as string[],
     guardrails: [] as string[],
     summary: '',

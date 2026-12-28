@@ -13,6 +13,7 @@ export default defineConfig({
         // remain immediately available, including on a mid-session switch.
         manualChunks(id) {
           if (id.includes('/src/engine/scripts/') || id.endsWith('/src/engine/coachLanguage.ts') ||
+              id.endsWith('/src/engine/recapLanguage.ts') || id.endsWith('/src/engine/commands.ts') ||
               id.endsWith('/public/audio/cues/manifest.json'))
             return 'guidance'
         },

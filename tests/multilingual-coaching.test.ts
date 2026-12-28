@@ -157,7 +157,8 @@ it('forwards the actual swap to 105B and vetoes a model command on questions or 
     const res = await coach(new Request('https://localhost/api/coach', {
       method: 'POST', body: JSON.stringify({ session, language_code: 'hi-IN', text }),
     }))
-    const messages = JSON.parse(String(send.mock.calls.at(-1)![1].body)).messages
+    const chats = send.mock.calls.filter(([url]) => url.endsWith('/v2/chat/completions'))
+    const messages = JSON.parse(String(chats.at(-1)![1].body)).messages
     expect(JSON.parse(messages.at(-1).content).session.adaptationReason).toBe(s.adaptationReason)
     expect(await res.json()).toMatchObject({ action: 'none' })
   }

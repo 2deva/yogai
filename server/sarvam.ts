@@ -20,7 +20,7 @@ export function endpoint(mock: object, run: (req: Request) => Promise<object>) {
       return Response.json({
         ...mock,
         offline: true,
-        message: 'Sarvam API key not configured — running offline demo mode',
+        message: 'Live coaching is unavailable. You can still practice offline.',
       })
     try {
       const result = await run(req)
@@ -54,6 +54,49 @@ export async function raw(
 export async function sarvam(...args: Parameters<typeof raw>) {
   return (await raw(...args)).json()
 }
+
+type PrismQuestion =
+  | { type: 'noul'; instructions: string }
+  | { type: 'choice'; instructions: string; criteria: Record<string, string> }
+type PrismAnswer =
+  | { type: 'noul'; noul: number }
+  | { type: 'choice'; choice: string; probabilities: Record<string, number> }
+
+function probability(value: unknown): value is number {
+  return typeof value === 'number' && value >= 0 && value <= 1
+}
+
+// An unavailable or malformed decision supplies no evidence. In particular,
+// an absent probability must never be interpreted as a zero.
+export async function prism(
+  state: string | object,
+  questions: Record<string, PrismQuestion>,
+  signal: AbortSignal,
+): Promise<Partial<Record<string, PrismAnswer>>> {
+  if (!process.env.SARVAM_API_KEY) return {}
+  const decisions: Record<string, PrismAnswer> = {}
+  try {
+    const { answers } = await sarvam('/v2/systemone', {
+      model: 'sarvam-prism', state, questions,
+    }, signal)
+    for (const [id, question] of Object.entries(questions)) {
+      const answer = answers?.[id]
+      if (!answer || (answer.type !== undefined && answer.type !== question.type)) continue
+      if (question.type === 'noul') {
+        if (probability(answer.noul)) decisions[id] = { type: 'noul', noul: answer.noul }
+      } else {
+        const { choice, probabilities } = answer
+        if (typeof choice !== 'string' || !Object.hasOwn(question.criteria, choice) ||
+            !probability(probabilities?.[choice])) continue
+        decisions[id] = { type: 'choice', choice, probabilities }
+      }
+    }
+  } catch {
+    return {}
+  }
+  return decisions
+}
+
 export type Turn = { role: 'user' | 'assistant'; content: string }
 // Keep at most the last 6 messages (3 turns) of prior conversation, sanitized.
 export function sanitizeHistory(value: unknown): Turn[] {

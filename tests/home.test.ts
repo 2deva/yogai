@@ -43,7 +43,7 @@ it('keeps the beginner trial, Vision and all single poses accessible on Home', (
   expect(markup).not.toContain('Two beginner poses')
   expect(markup).toContain('Stay seated. We’ll ask for camera and microphone access.')
   expect(markup).not.toContain('Mountain → Raised Arms')
-  expect(markup.indexOf('Sarvam Vision')).toBeLessThan(markup.indexOf('Guided flows'))
+  expect(markup.indexOf('Scan a comfort note')).toBeLessThan(markup.indexOf('Guided flows'))
   expect(markup).toContain('Scan a comfort note')
   expect(markup).toContain('Try a sample')
   expect(markup).toContain('22 Indian languages + English')

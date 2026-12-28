@@ -17,6 +17,7 @@ function setup() {
     roundRect: vi.fn(),
     stroke: vi.fn(),
     fillText: vi.fn(),
+    measureText: (text: string) => ({ width: text.length * 20 }),
   }
   const link = { click: vi.fn(), download: '' }
   const canvas = {
@@ -84,4 +85,20 @@ it.each(['unsupported', 'failed', 'cancelled'])('handles %s file sharing', async
   expect(link.click).toHaveBeenCalledTimes(mode === 'cancelled' ? 0 : 1)
   if (mode !== 'cancelled') expect(link.download).toBe('yogai-practice.png')
   vi.runAllTimers()
+})
+
+it('saves the translated headline, labels, recommendation and coaching takeaway on the same card', async () => {
+  const { ctx, share } = setup()
+  await shareCard('آرام · ۲۸ دسمبر', [['1 min 20 s', 'مشق کا وقت'], ['90%', 'توازن']], {
+    headline: 'مشق مکمل ہو گئی۔',
+    highlight: 'اپنے کندھے آرام سے رکھیں۔',
+    nextLabel: 'اگلی مشق', nextName: 'بیٹھ کر آرام',
+  })
+  const text = ctx.fillText.mock.calls.map(([line]) => line)
+  expect(text).toEqual([
+    'Y O G A I', 'آرام · ۲۸ دسمبر', 'مشق مکمل ہو گئی۔', '1 min 20 s', 'مشق کا وقت', '90%', 'توازن',
+    'اپنے کندھے آرام سے رکھیں۔', 'اگلی مشق · بیٹھ کر آرام',
+  ])
+  expect(ctx).toMatchObject({ direction: 'rtl' })
+  expect(share).toHaveBeenCalledOnce()
 })

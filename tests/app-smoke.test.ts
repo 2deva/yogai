@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import type { RecapSummary } from '../src/practiceHistory'
+import { documentLanguages } from '../src/engine/noteTypes'
 import { flows, languages, type Language } from '../src/catalog'
 import { flowCopy, nextFlowLabel } from '../src/engine/scripts/flows'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -34,7 +35,8 @@ it('renders the Home route with the trial, Vision and beginner cards, without th
   expect(html).not.toContain('Two beginner poses')
   expect(html).toContain('Stay seated. We’ll ask for camera and microphone access.')
   expect(html.match(/<option /g)).toBeNull()
-  expect(html).toContain('Sarvam Vision')
+  expect(html).toContain('aria-label="Comfort note"')
+  expect(html).not.toMatch(/Sarvam|Prism|Dictate|Mayura|Token Factory|Gemma|Saaras|Bulbul/i)
   expect(html).toContain('Desk &amp; Seated Calm')
   expect(html).toContain('Beginner Standing Surya')
 })
@@ -375,4 +377,18 @@ it('starts the adapted stretch and removes one reviewed protection without clear
     savePreferences()
     noteScan.setState({ reading: false, status: '' })
   }
+})
+
+it('offers all 23 reading languages on the recap alone, with no automatic translation', async () => {
+  const fetcher = vi.fn()
+  vi.stubGlobal('fetch', fetcher)
+  const html = await renderRoute('/?screen=recap')
+  expect(html).toContain('aria-label="Read recap in"')
+  expect(html.match(/<option /g)).toHaveLength(23)
+  for (const [code, name] of Object.entries(documentLanguages)) {
+    expect(html).toContain('value="' + code + '"')
+    expect(html).toContain(name)
+  }
+  expect(html).not.toMatch(/Auto-detect|Mayura|Sarvam/)
+  expect(fetcher).not.toHaveBeenCalled()
 })

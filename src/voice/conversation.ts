@@ -2,6 +2,7 @@ import { languages, type Language } from '../catalog'
 import { practiceSummary } from '../practiceHistory'
 import { coachLanguage } from '../engine/coachLanguage'
 import { commandReply, localIntent, type SessionSnapshot } from '../engine/coaching'
+import { acceptsFallbackAction } from '../engine/commands'
 import type { Playback, Ticket } from './playback'
 import { coach, stt, type Reply, type Turn } from './sarvamClient'
 import { cachedSpeech, decodedSpeech, playReply } from './speechAudio'
@@ -62,24 +63,28 @@ export async function respondToSpeech(player: Playback, ticket: Ticket, blob: Bl
     if (selected === 'unknown' && (detected === 'or-IN' || supported(detected, 'unknown') !== 'unknown'))
       live.onDetectedLanguage(code)
     const snap = live.snapshot(code)
-    const intent = localIntent(r.transcript, snap, code)
-    let answer: Reply
+    let intent = localIntent(r.transcript, snap, code)
+    let answer: Reply | undefined
+    if (!intent) {
+      const result = await coach(r.transcript, code, {
+        ...snap, lastInstruction: turn.lastInstruction, recentSessions: practiceSummary(),
+      }, turn.history, signal)
+      signal.throwIfAborted()
+      if (result.offline) throw Error('Coaching unavailable')
+      // Older servers may include an action suggested by conversational
+      // text. Only an independently confirmed command may change practice.
+      if (result.commandConfirmed === true && acceptsFallbackAction(result.action, r.transcript))
+        intent = { kind: 'command', action: result.action }
+      else answer = { ...result, action: 'none' }
+    }
     if (intent) {
       const action = intent.kind === 'command' ? intent.action : 'none'
       const line = intent.kind === 'answer' ? intent.text : commandReply(action, code, snap)
       if (action !== 'none') turn.command(action)
       if (!line) return
       answer = { language_code: code, speech_text: line, caption_text: line, action }
-    } else {
-      const result = await coach(r.transcript, code, {
-        ...snap, lastInstruction: turn.lastInstruction, recentSessions: practiceSummary(),
-      }, turn.history, signal)
-      signal.throwIfAborted()
-      if (result.offline || !result.speech_text?.trim()) throw Error('Coaching unavailable')
-      // Explicit controls already ran locally. A conversational reply can
-      // never authorize an extra control, even from an older server.
-      answer = { ...result, action: 'none' }
     }
+    if (!answer?.speech_text?.trim()) throw Error('Coaching unavailable')
     // A command such as "next" can synchronously end this turn.
     signal.throwIfAborted()
     code = supported(answer.language_code, code)

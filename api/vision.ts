@@ -1,7 +1,8 @@
 import { endpoint, sarvam, chat } from '../server/sarvam.js'
-import { markdown } from '../server/markdown.js'
+import { markdown, noteTextLimit } from '../server/markdown.js'
+import { comfortScores } from '../server/comfortScores.js'
 import { documentCodes, documentLanguage, noteLanguage } from '../server/noteLanguage.js'
-import { noteEvidence } from '../server/noteEvidence.js'
+import { hasBalanceEvidence, noteEvidence } from '../server/noteEvidence.js'
 import { legacyTags, type ScanOutcome, type NoteScanResult } from '../src/engine/noteTypes.js'
 export { documentLanguage }
 
@@ -208,9 +209,38 @@ async function extract(note: string, hint: unknown, signal: AbortSignal) {
   return previous?.scan ?? fallback(source, 'uncertain')
 }
 
+async function readComfort(note: string, language: string, signal: AbortSignal) {
+  if (!note.trim()) return fallback(noteLanguage(note, language), 'uncertain')
+  const [scan, scores] = await Promise.all([
+    extract(note, language, signal),
+    comfortScores(note, AbortSignal.any([signal, AbortSignal.timeout(5000)])),
+  ])
+  const balance = scores['balance-support']
+  if (balance === undefined || balance >= 0.35 || scan.guardrails.length < 2 ||
+      !scan.guardrails.includes('balance-support') || hasBalanceEvidence(note)) return scan
+  // Never add a restriction based on a score, or drop a sole protection.
+  return {
+    ...scan,
+    guardrails: scan.guardrails.filter(id => id !== 'balance-support'),
+    tags: scan.tags.filter(tag => tag !== legacyTags['balance-support']),
+    summary: hasBalanceEvidence(scan.summary)
+      ? noteLanguage(note, language).fallback('restrictions')
+      : scan.summary,
+  }
+}
+
 export default endpoint(
   { outcome: 'uncertain', tags: [], guardrails: [], summary: '', model, disclaimer },
   async (req) => {
+    const signal = AbortSignal.any([req.signal, AbortSignal.timeout(25000)])
+    if (!req.headers.get('content-type')?.toLowerCase().startsWith('multipart/form-data')) {
+      const input = await req.json().catch(() => null)
+      if (typeof input?.text !== 'string' || !input.text.trim())
+        return new Response(null, { status: 400 })
+      if (input.text.length > noteTextLimit) return new Response(null, { status: 413 })
+      const scan = await readComfort(input.text.trim(), documentLanguage(input.language_code), signal)
+      return { ...scan, disclaimer, model }
+    }
     const input = await req.formData(),
       form = new FormData()
     const file = input.get('file')
@@ -234,7 +264,6 @@ export default endpoint(
     form.set('language', language)
     form.set('model', model)
     form.set('output_format', 'md')
-    const signal = AbortSignal.timeout(25000)
     const { job_id } = await sarvam('/doc-ai/v1/job/parse', form, signal)
     if (!job_id) throw Error()
     const path = '/doc-ai/v1/job/' + encodeURIComponent(job_id)
@@ -255,7 +284,7 @@ export default endpoint(
         const { text: note, truncated } = await markdown(await response.blob())
         const scan = truncated || status === 'partially_completed'
           ? fallback(noteLanguage(note, language), 'uncertain')
-          : await extract(note, language, signal)
+          : await readComfort(note, language, signal)
         return { ...scan, disclaimer, model }
       }
       await new Promise((resolve) => setTimeout(resolve, 1000))

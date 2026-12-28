@@ -181,9 +181,10 @@ export function practiceHistory(browser: Browser) {
     },
     start(demo: boolean) {
       if (leaving || (page.screen !== 'home' && page.screen !== 'recap')) return
+      // Release any Home recording before requesting the practice microphone.
+      visit.abort()
+      visit = new AbortController()
       if (page.screen === 'recap') {
-        visit.abort()
-        visit = new AbortController()
         history.replaceState(entry, '', routeURL('session'))
       } else {
         history.pushState(entry, '', routeURL('session'))

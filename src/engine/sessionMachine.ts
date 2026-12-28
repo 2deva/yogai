@@ -1,6 +1,6 @@
 import { createStore } from 'zustand/vanilla'
-import { flowById, poses, type PracticeRequest, type Slug } from '../catalog'
-import { modifiesArms, practicePlan } from './comfort'
+import { flowById, isCustomRoutine, poses, type PracticeRequest, type Slug } from '../catalog'
+import { modifiesArms, practiceGuardrails, practicePlan } from './comfort'
 import { opposite, type Side } from './mirrorMath'
 import { visible, type Point } from './poseEvaluator'
 import { freshDrift, MAX_FRAME_GAP_MS, trackDrift } from './reinforcement'
@@ -59,6 +59,7 @@ export function initial(request: PracticeRequest, simulated = false, guardrails:
     // "Easier" asked for the gentle modification on this pose/side.
     easier: false,
     completed: 0,
+    completedIndices: [] as number[],
     elapsed: 0,
     total: 0,
     points: 0,
@@ -98,20 +99,36 @@ function newEntry(s: State): Lifecycle {
     ? { ...l, entry: l.entry + 1 }
     : { ...arrival(), phase: 'intro', entry: l.entry + 1 }
 }
-export function advance(s: State, done = false): State {
+// Replaying a step adds practice time, but never counts that step twice.
+export function creditPose(s: State): State {
+  return s.completedIndices.includes(s.index) ? s : {
+    ...s, completed: s.completed + 1, completedIndices: [...s.completedIndices, s.index],
+  }
+}
+
+function moveTo(s: State, index: number): State {
   return {
     ...s,
-    index: s.index + 1,
-    lifecycle: s.index + 1 === s.ids.length ? { ...arrival(), phase: 'done' } : newEntry(s),
+    index,
+    lifecycle: index === s.ids.length ? { ...arrival(), phase: 'done' } : newEntry(s),
     side: 'RIGHT',
     held: zero(),
     upperHeld: zero(),
     practice: zero(),
     extra: zero(),
     easier: false,
-    completed: s.completed + Number(done),
     ...resetTracking(s),
   }
+}
+export function advance(s: State, done = false): State {
+  return moveTo(done ? creditPose(s) : s, s.index + 1)
+}
+export function previous(s: State): State {
+  if (s.index === 0) return s
+  const index = s.index - 1
+  // A note may have changed the limits after this pose was first visited.
+  const plan = practicePlan(s.request, s.comfort.guardrails, s.ids.slice(0, index))
+  return moveTo({ ...s, ...plan }, index)
 }
 export function hasNextSide(s: State) {
   return !!poses[s.ids[s.index]]?.activeScreenSide &&
@@ -150,6 +167,7 @@ export function makeEasier(s: State): State {
 // A note started on Home may finish while the camera is opening or a pose
 // is under way. Never rewrite a pose already completed or carry its hold over.
 export function updatePlan(s: State, guardrails: readonly string[]): State {
+  guardrails = practiceGuardrails(s.request, guardrails)
   if (guardrails.length === s.comfort.guardrails.length &&
       guardrails.every((tag, i) => tag === s.comfort.guardrails[i])) return s
   const plan = practicePlan(s.request, guardrails, s.ids.slice(0, s.index))
@@ -171,6 +189,7 @@ export function switchedAutomatically(before: State, after: State) {
 }
 
 export function sessionFlow(s: SessionState) {
+  if (isCustomRoutine(s.request)) return s.request.title
   if (s.flowId) return flowById(s.flowId).name
   return s.ids.length === 1 ? poses[s.ids[0]].name : 'Custom practice'
 }

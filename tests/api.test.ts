@@ -25,7 +25,8 @@ it.each(Object.entries({ stt, coach, tts, vision }))(
 )
 function mockService(...responses: object[]) {
   vi.stubEnv('SARVAM_API_KEY', 'test-only')
-  const fetcher = vi.fn(async (_url: string, _init: RequestInit) =>
+  const fetcher = vi.fn(async (url: string, _init: RequestInit) =>
+    url.endsWith('/v2/systemone') ? Response.json({ answers: {} }) :
     ((r) => (r instanceof Response ? r : Response.json(r)))(responses.shift()),
   )
   vi.stubGlobal('fetch', fetcher)
@@ -291,6 +292,7 @@ it('only returns allowed comfort tags after a successful job', async () => {
     '/doc-ai/v1/job/123/download-url',
     '/note.zip',
     '/v2/chat/completions',
+    '/v2/systemone',
   ])
 })
 it.each(

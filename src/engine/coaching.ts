@@ -310,7 +310,7 @@ export function commandReply(action: string, code: Language, snap?: SessionSnaps
   return ''
 }
 
-function inferredLanguage(t: string, current: Language): Language {
+export function inferredLanguage(t: string, current: Language): Language {
   if (/\p{Script=Devanagari}/u.test(t)) return current === 'mr-IN' || /किती|पुढे|कसे|घ्यावा|आहे/.test(t) ? 'mr-IN' : 'hi-IN'
   if (/\p{Script=Telugu}|entha|enta|tarva|tharva|shvasa|ela che|sarig/u.test(t)) return 'te-IN'
   if (/kitn|agla|saans|kaise|sahi/.test(t)) return 'hi-IN'

@@ -1,5 +1,5 @@
 import {
-  advance, canPractice, extendHold, flip, hasNextSide, makeEasier, remainingMs,
+  advance, canPractice, creditPose, extendHold, flip, hasNextSide, makeEasier, previous, remainingMs,
   repeat, targetMs, tickPreview, type Lifecycle, type SessionState,
 } from './sessionMachine'
 import { isLimitCue, type Beat } from './coaching'
@@ -101,8 +101,9 @@ export function control(s: SessionState, action: string, now: number): SessionSt
   const earned = remainingMs(s) === 0 && !hasNextSide(s)
   switch (action) {
     case 'pause': case 'resume': return blockClock(s, 'paused', action === 'pause', now)
-    case 'stop': return enter({ ...s, completed: s.completed + Number(earned) }, 'done', now)
+    case 'stop': return enter(earned ? creditPose(s) : s, 'done', now)
     case 'skip': case 'next': return advance(s, earned)
+    case 'previous': return s.index === 0 ? s : previous(earned ? creditPose(s) : s)
     case 'flip': return flip(s)
     case 'repeat': return repeat(s)
     case 'hold longer': return remainingMs(s) > 0 ? extendHold(s) : s
