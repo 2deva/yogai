@@ -2,6 +2,7 @@ import { Children, createElement, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Home } from '../src/Home'
+import { HomeHero } from '../src/HomeHero'
 import { RoutinePreview, createRoutine, previewSteps } from '../src/CustomRoutine'
 import { SpeakButton, useDictation } from '../src/Dictation'
 import { languages, type Language, type PracticeRequest } from '../src/catalog'
@@ -16,6 +17,50 @@ vi.mock('zustand', () => ({ useStore: (store: { getState(): unknown }) => store.
 afterEach(() => {
   vi.unstubAllGlobals()
   savePreferences()
+})
+
+it('only breathes while the hero and the document are visible, and stops observing on exit', () => {
+  const page = Object.assign(new EventTarget(), { hidden: false })
+  const hero = { toggleAttribute: vi.fn() }
+  const disconnect = vi.fn()
+  let intersect: (visible: boolean) => void
+  vi.stubGlobal('document', page)
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+      intersect = isIntersecting => callback([{ isIntersecting }])
+    }
+    observe = vi.fn()
+    disconnect = disconnect
+  })
+  const cleanup = HomeHero({ children: null, onStart: vi.fn() }).props.ref(hero)
+  intersect!(true)
+  page.hidden = true
+  page.dispatchEvent(new Event('visibilitychange'))
+  intersect!(false)
+  page.hidden = false
+  page.dispatchEvent(new Event('visibilitychange'))
+  intersect!(true)
+  cleanup()
+  page.dispatchEvent(new Event('visibilitychange'))
+  expect(hero.toggleAttribute.mock.calls.map(([, active]) => active)).toEqual([true, false, false, false, true])
+  expect(disconnect).toHaveBeenCalledOnce()
+})
+
+it('only shows the recent sessions panel after a practice has been saved', () => {
+  const render = () => renderToStaticMarkup(createElement(Home, { start: vi.fn() }))
+  const history = { date: '2026-12-28', flow: 'Morning Energizer', duration: 90000,
+    poses: 5, correctionsFixed: 1, scope: null, alignment: null }
+  vi.stubGlobal('localStorage', { getItem: () => null })
+  expect(render()).not.toContain('Recent sessions')
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => key === 'yogai-recent-sessions' ? JSON.stringify([history]) : null,
+  })
+  const html = render()
+  const panels = html.slice(html.indexOf('Build a custom routine'), html.indexOf('Quick practice'))
+  expect(panels).toContain('<details class="recent"><summary>')
+  expect(panels).toContain('Recent sessions')
+  expect(panels).toContain('Morning Energizer')
+  expect(panels).toContain('1 min 30 s · 1 correction fixed')
 })
 
 it('keeps the note actions together and the custom builder closed below every guided flow', () => {

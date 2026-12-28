@@ -13,78 +13,77 @@ export function Lotus({ size = 38 }: { size?: number }) {
     </svg>
   )
 }
+
+// The outline follows the 720 × 720 seated photograph down to the mat.
+// Scale its coordinates to the image box, so the same crop works at any size.
+function InstructorClip() {
+  return (
+    <clipPath id="seated-portrait" clipPathUnits="objectBoundingBox">
+      <path transform={`scale(${1 / 720})`} d="
+        M328 254 Q327 242 337 233 Q345 222 361 222 Q383 221 390 243
+        Q393 249 389 267 Q392 269 388 283 Q387 286 383 285
+        L380 296 Q379 306 383 314 L426 334 Q440 339 447 368 L455 397
+        Q466 426 462 449 Q460 464 448 460 L414 450
+        L415 470 Q416 486 423 495 L455 502 Q495 513 485 546
+        L587 546 L639 611 H99 L149 546 H233 Q224 517 270 504
+        L296 495 Q306 482 307 452 L276 462 Q264 466 262 448
+        Q260 421 270 396 L280 361 Q285 343 296 336 L332 319
+        Q341 316 340 296 L336 285 Q329 282 329 268 Z" />
+    </clipPath>
+  )
+}
+
 export function Landscape() {
   const ridges = [
-    'M0 195 Q100 186 163 151 T273 124 Q328 133 387 94 T497 73 Q530 88 600 52 T760 21',
-    'M0 202 Q135 193 209 158 T365 144 Q442 156 527 109 T640 89 Q693 95 760 49',
-    'M0 211 Q123 202 223 188 T395 169 Q491 176 576 137 T760 104',
-    'M0 220 Q160 215 320 198 T543 181 Q635 183 760 132',
+    'M0 323 C140 305 178 201 285 213 S432 289 563 224 S663 203 761 181 S884 95 1010 121',
+    'M0 372 C196 351 212 230 360 259 S524 316 649 259 S744 211 834 207 S937 147 1010 171',
+    'M0 398 C204 376 315 271 443 305 S632 346 779 266 S914 265 1010 214',
+    'M0 417 C206 390 292 363 426 358 S568 386 699 347 S871 271 1010 295',
   ]
   return (
-    <svg className="landscape" viewBox="0 0 760 225" aria-hidden="true">
-      <defs>
-        <linearGradient id="sun" x2="0" y2="1">
-          <stop stopColor="#e99361" />
-          <stop offset="1" stopColor="#f9d5aa" />
-        </linearGradient>
-        <linearGradient id="fade">
-          <stop stopColor="white" stopOpacity="0" />
-          <stop offset=".45" stopColor="white" />
-          <stop offset="1" stopColor="white" />
-        </linearGradient>
-        <mask id="f">
-          <rect width="760" height="225" fill="url(#fade)" />
-        </mask>
-      </defs>
-      <g mask="url(#f)">
-        <circle cx="460" cy="94" r="68" fill="url(#sun)" />
-        {[78, 85].map((r) => (
-          <circle
-            key={r}
-            cx="460"
-            cy="94"
-            r={r}
-            fill="none"
-            stroke="#d38a5c"
-            strokeOpacity=".3"
-          />
-        ))}
+    <>
+      <svg className="landscape" viewBox="0 0 1000 450" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <InstructorClip />
+          {ridges.map((d, i) => <path id={'ridge-' + i} key={i} d={d} />)}
+        </defs>
         {ridges.map((d, i) => (
-          <g key={i}>
-            <path
-              d={d + 'V230H0Z'}
-              fill={['#f5e3cd', '#efd5b9', '#e9c4a6', '#dfae90'][i]}
-            />
-            {Array.from({ length: 22 }, (_, j) => (
-              <path
-                key={j}
-                d={d}
-                transform={'translate(0 ' + j * 3.3 + ')'}
-                fill="none"
-                stroke="#b87350"
-                strokeWidth=".7"
-                opacity=".36"
-              />
+          <g key={i} className={'ridge-' + i}>
+            <path d={d + 'V480H0Z'} fill={['#f6e4ce', '#f0cfaf', '#e7b695', '#efd8be'][i]} />
+            {Array.from({ length: 12 }, (_, j) => (
+              <use key={j} href={'#ridge-' + i} y={j * 5} fill="none"
+                stroke={i % 2 ? '#a86141' : '#fff9ef'} strokeOpacity={i % 2 ? .3 : .65} strokeWidth=".85" />
             ))}
           </g>
         ))}
+      </svg>
+      <svg className="sky-birds" viewBox="0 0 124 64" fill="#996247" aria-hidden="true">
+        <path d="M0 30Q10 28 17 35Q22 26 36 25Q22 30 18 41Q11 32 0 30Z" />
+        <path d="M45 7Q52 6 57 11Q61 4 71 4Q62 7 58 15Q53 9 45 7Z" />
+        <path d="M76 48Q82 46 87 50Q91 46 98 47Q91 48 87 54Q82 49 76 48Z" />
+      </svg>
+      <svg className="olive" viewBox="0 0 245 320" fill="none" stroke="currentColor" aria-hidden="true">
+        <defs>
+          <g id="olive-leaf">
+            <path d="M0 0Q-17-40 16-81Q26-37 0 0Z" fill="currentColor" fillOpacity=".32" />
+            <path d="M0 0Q9-33 14-68" />
+          </g>
+        </defs>
+        <path d="M240 321Q152 185 54 115M195 257Q177 150 198 49M226 300Q199 242 86 239" strokeWidth="2" />
         {[
-          [294, 67, 1],
-          [330, 47, 0.72],
-          [356, 68, 0.55],
-          [601, 37, 0.6],
-        ].map(([x, y, s]) => (
-          <path
-            key={x}
-            transform={'translate(' + x + ' ' + y + ') scale(' + s + ')'}
-            d="M-14 -5Q-4 -5 0 2Q4 -6 16 -7Q5 -3 0 5Z"
-            fill="#976950"
-          />
+          [66, 124, -54, 1], [95, 148, -12, 1.04], [112, 163, -91, 1.07],
+          [144, 195, -21, .92], [161, 215, -78, .86], [198, 52, 10, .63],
+          [190, 101, -32, .93], [187, 132, 31, .99], [186, 160, -41, .88],
+          [188, 203, 29, 1.12], [194, 249, 20, .84], [99, 240, -79, 1.13],
+          [150, 247, -119, 1.11], [202, 271, -107, .86],
+        ].map(([x, y, angle, size]) => (
+          <use key={x} href="#olive-leaf" transform={`translate(${x} ${y}) rotate(${angle}) scale(${size})`} />
         ))}
-      </g>
-    </svg>
+      </svg>
+    </>
   )
 }
+
 export function Branch({ n }: { n: number }) {
   return (
     <svg

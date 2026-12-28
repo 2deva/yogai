@@ -658,10 +658,12 @@ function App() {
   return (
     <>
       <header>
-        <nav>
+        <nav className={screen === 'home' ? 'home-shell' : undefined}>
           <button className="brand" onClick={home}>
             <Lotus />
-            YOGAI
+            {screen === 'home' ? (
+              <span>YOGAI<small aria-hidden="true">Powered by Sarvam AI</small></span>
+            ) : 'YOGAI'}
           </button>
           <div className="actions">
             {(screen === 'session' || screen === 'calibration') && (
@@ -696,7 +698,7 @@ function App() {
           </div>
         </nav>
       </header>
-      <main>
+      <main className={screen === 'home' ? 'home-shell' : undefined}>
         {screen === 'home' ? (
           <Home start={start} exit={exit} language={language === 'unknown' ? detected : language} />
         ) : screen === 'recap' ? (

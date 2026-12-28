@@ -11,17 +11,23 @@ import { hasNextSide, initial } from '../src/engine/sessionMachine'
 const markup = renderToStaticMarkup(createElement(Home, { start: () => {} }))
 
 it('features both short beginner flows first and rounds all nine estimates', () => {
-  const cards = markup.split('class="flow tone').slice(1)
+  const cards = markup.split('class="flow tone').slice(1).map(card => card.split('</button>')[0])
   expect(cards.map(card => card.match(/<h3 lang="en-IN">([^<]+)<\/h3>/)?.[1].replaceAll('&amp;', '&'))).toEqual([
     'Desk & Seated Calm', 'Beginner Standing Surya',
     'Morning Energizer', 'Balance & Strength', 'Strength & Mobility', 'Full 10-Asana Flow',
     'One-Minute Desk Reset', 'Gentle Evening Unwind', 'Standing Balance Basics',
   ])
   expect(cards[0]).toContain('Try right at your laptop - no standing needed')
+  expect(cards.map(card => card.match(/>\s*(Seated|Standing)\s*</)?.[1])).toEqual([
+    'Seated', 'Standing', 'Standing', 'Standing', 'Standing', 'Standing', 'Seated', 'Seated', 'Standing',
+  ])
   expect(cards.map(card => card.match(/\d+ min/)?.[0])).toEqual([
     '2 min', '2 min', '3 min', '3 min', '2 min', '5 min', '1 min', '3 min', '2 min',
   ])
-  for (const card of cards) expect(card).toContain('preserveAspectRatio="xMidYMid meet"')
+  for (const card of cards) {
+    expect(card).toMatch(/<span class="flow-badge" lang="en-IN">[^<]+<\/span>/)
+    expect(card).toContain('preserveAspectRatio="xMidYMid meet"')
+  }
 })
 
 it('queues both sides of each stretch and comes back to Mountain in Surya', () => {
@@ -36,7 +42,17 @@ it('queues both sides of each stretch and comes back to Mountain in Surya', () =
   expect(initial(flows[1].ids, false, ['shoulder-gentle']).ids).toEqual([0, 2, 5, 8, 0])
 })
 
-it('keeps the beginner trial, Vision and all single poses accessible on Home', () => {
+it('features the seated instructor without loading any practice videos on Home', () => {
+  const portrait = markup.split('Scan a comfort note')[0].match(/<img\b[^>]*>/)?.[0] ?? ''
+  expect(portrait).toContain('src="/poses/seated-namaste.jpg"')
+  expect(portrait).toContain('width="720"')
+  expect(portrait).toContain('height="720"')
+  expect(portrait).toMatch(/fetchpriority="high"/i)
+  expect(markup).not.toMatch(/<video|\.mp4/)
+  expect(markup).toContain('Follow gentle voice cues in 11 languages.')
+})
+
+it('keeps the beginner trial and comfort notes accessible on Home', () => {
   expect(trial).toBe(flows[0].ids)
   expect(trial.map(id => poses[id].slug)).toEqual(['seated-namaste', 'seated-side-stretch', 'seated-cactus'])
   expect(markup).toContain('Try seated coaching')
@@ -52,26 +68,40 @@ it('keeps the beginner trial, Vision and all single poses accessible on Home', (
   expect(supported.match(/<bdi lang=/g)).toHaveLength(23)
   expect(supported).toContain('sat-IN')
   expect(supported).toContain('mni-IN')
-  expect(markup).toContain('<q lang="en-IN">How can I relax my shoulders?</q>')
-  expect(markup).toContain('<q lang="te-IN">భుజాలను ఎలా సడలించాలి?</q>')
+  expect([...markup.matchAll(/<q lang="([^"]+)"/g)].map(match => match[1])).toEqual([
+    'en-IN', 'hi-IN', 'te-IN', 'ta-IN', 'kn-IN', 'ml-IN', 'bn-IN', 'gu-IN', 'mr-IN', 'pa-IN', 'od-IN',
+  ])
+  expect(markup).toMatch(/<q lang="en-IN"[^>]*>How can I relax my shoulders\?<\/q>/)
+  expect(markup).toMatch(/<q lang="te-IN"[^>]*>భుజాలను ఎలా సడలించాలి\?<\/q>/)
   expect(markup).not.toContain('Auto-detect')
   expect(markup).not.toContain('<select')
   expect(markup).toContain('<details class="note-languages">')
-  const quick = markup.split('Quick practice')[1]
+})
+
+it('groups all single poses by posture for quick practice', () => {
+  const groups = markup.split('Quick practice')[1].split(/<h3\b[^>]*>/).slice(1)
+  expect(groups).toHaveLength(2)
+  expect(groups[0]).toMatch(/^Seated<\/h3>/)
+  expect(groups[1]).toMatch(/^Standing<\/h3>/)
   for (const pose of poses) {
-    expect(quick).toContain(pose.name)
-    expect(quick).toContain('/poses/' + pose.slug + '.jpg')
+    const posture = pose.slug.startsWith('seated-') ? 'Seated' : 'Standing'
+    const group = groups.find(html => html.startsWith(posture + '</h3>'))
+    expect(group).toContain(pose.name)
+    expect(group).toContain('/poses/' + pose.slug + '.jpg')
   }
 })
 
-it('shows one contextual coaching question in the active voice language', () => {
+it('starts the cycle with the active language and exposes only that question to screen readers', () => {
   expect(Object.keys(voiceExample).sort()).toEqual(Object.keys(languages).filter(c => c !== 'unknown').sort())
   for (const language of Object.keys(voiceExample) as (keyof typeof voiceExample)[]) {
     const html = renderToStaticMarkup(createElement(Home, { start: () => {}, language }))
     const question = voiceExample[language]
-    expect(html).toContain(`<q lang="${language}">${question}</q>`)
-    expect(html.match(/<q lang=/g)).toHaveLength(1)
+    const quotes = [...html.matchAll(/<q lang="([^"]+)"([^>]*)>([^<]+)<\/q>/g)]
+    expect(quotes).toHaveLength(11)
+    expect([quotes[0][1], quotes[0][3]]).toEqual([language, question])
+    expect(quotes.filter(([, , attrs]) => !attrs.includes('aria-hidden="true"'))).toEqual([quotes[0]])
     expect(html).not.toContain('<select')
+    expect(html).not.toContain('Auto-detect')
     const s = initial(trial)
     const live = { cue: null, score: 100, guardrails: [], framing: 'upper', language, steadyCue: null, cueKey: null }
     expect(localIntent(question, snapshot(s, beat(s, live), live), language)).toBeNull()

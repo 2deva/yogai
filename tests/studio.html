@@ -212,10 +212,16 @@
     const label = language + ' at ' + frame.width + '×' + frame.height
     if (cards.length !== labels.length || find('.flows').scrollWidth > find('.flows').clientWidth + 1)
       throw Error('Missing or overflowing flows for ' + label)
+    const heights = new Map()
     for (const [i, card] of cards.entries()) {
       const copy = flowCopy(flows[i].id, language)
+      const description = card.querySelector('.flow-badge')
+      const { top, height } = card.getBoundingClientRect()
+      if (heights.has(top) && Math.abs(height - heights.get(top)) > 1)
+        throw Error('Uneven flow card heights for ' + label)
+      heights.set(top, height)
       if (card.querySelector('h3').textContent !== copy.name ||
-          (copy.goal && !card.textContent.includes(copy.goal)) ||
+          !description?.textContent.trim() || (copy.goal && description.textContent !== copy.goal) ||
           !card.querySelector('.meta').textContent.includes(labels[i]))
         throw Error('Incorrect flow text or duration for ' + label)
       const matrix = card.querySelector('.branch').getScreenCTM()
@@ -237,10 +243,31 @@
     const initial = [frame.width, frame.height]
     original.replaceWith(copy)
     try {
-      for (const [w, h] of [[1280, 800], [360, 640], [390, 844]]) {
+      for (const [w, h] of [
+        [360, 640], [390, 844], [768, 1024], [1280, 800], [1440, 900],
+        [1920, 1080], [2560, 1440], [3440, 1440],
+      ]) {
         frame.width = w
         frame.height = h
         frame.getBoundingClientRect()
+        flushSync(() => root.render(createElement(Home, { start() {} })))
+        const example = find('.hero .voice-example')
+        const quotes = [...example.querySelectorAll('q')]
+        const box = example.getBoundingClientRect()
+        const portrait = rect('.hero-instructor')
+        // The outer 15% of the square photo is fully masked on either side.
+        if (quotes.map(q => q.lang).join() !== Object.keys(scripts).join() ||
+            quotes.some(q => q.scrollWidth > q.clientWidth + 1 || !inside(q.getBoundingClientRect(), box) ||
+              !sameBox(q.getBoundingClientRect(), quotes[0].getBoundingClientRect())) ||
+            box.top < rect('.access-note').bottom ||
+            (box.top < rect('.hero-scene').bottom && box.right >= portrait.left + .15 * portrait.width))
+          throw Error('Clipped or overlapping voice example at ' + w + '×' + h)
+        const credit = rect('.brand small')
+        if (!inside(credit, rect('header')) || credit.left !== rect('.brand span').left ||
+            credit.right >= rect('.try-demo').left)
+          throw Error('Misaligned or overlapping brand credit at ' + w + '×' + h)
+        checkFlowCards('unknown')
+        if (![360, 390, 1280].includes(w)) continue
         for (const language of Object.keys(scripts)) {
           flushSync(() => root.render(createElement(Home, { language, start() {} })))
           checkFlowCards(language)

@@ -43,6 +43,16 @@ it.each(codes)('shows distinct %s routine cards below the original seated start'
   expect(html).not.toMatch(/<select|Auto-detect|Two beginner poses|Mountain → Raised Arms/)
   const names = flows.map(flow => flowCopy(flow.id, language).name)
   expect(new Set(names).size).toBe(flows.length)
+  const cards = buttons.filter(button => button.includes('class="flow tone'))
+  expect(cards).toHaveLength(flows.length)
+  const descriptions = cards.map(card => {
+    const badge = card.match(/<span class="flow-badge" lang="([^"]+)">([^<]+)<\/span>/)
+    expect(badge?.[1]).toBe(language)
+    expect(badge?.[2]).toMatch(scripts[language])
+    if (language !== 'en-IN') expect(badge?.[2]).not.toMatch(/[a-z]/i)
+    return badge?.[2]
+  })
+  expect(new Set(descriptions).size).toBe(flows.length)
   for (const id of ids) {
     const { name, goal, announcement } = flowCopy(id, language)
     for (const text of [name, goal, announcement]) {

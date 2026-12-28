@@ -8,7 +8,8 @@ import { documentLanguages } from './engine/noteTypes'
 import { formatElapsed, formatMinutes } from './duration'
 import { recentSessions } from './practiceHistory'
 import { adaptedSeatedIds, comfortMode, practicePlan, swapLabel } from './engine/comfort'
-import { flowCopy, flowLabel } from './engine/scripts/flows'
+import { flowLabel } from './engine/scripts/flows'
+import { homeFlowCopy } from './engine/scripts/homeFlows'
 import { PosePoster } from './ComfortPose'
 import {
   ArrowUpRight,
@@ -21,17 +22,31 @@ import {
   ShieldPlus,
   FileText,
   Headphones,
-  Video,
-  Mic,
+  History,
+  ChevronDown,
 } from 'lucide-react'
 import { flowById, flows, isStandingPlaceholder, poses, type Language, type PracticeRequest } from './catalog'
-import { Branch, Landscape, Lotus } from './Art'
+import { Branch, Lotus } from './Art'
+import { HomeHero } from './HomeHero'
+
 export const trial = flowById('desk').ids
 const artwork = {
   sun: { Icon: Sun, tone: 0 },
   leaf: { Icon: Leaf, tone: 1 },
   lotus: { Icon: Lotus, tone: 2 },
 }
+
+const isSeated = (id: number) => poses[id].slug.startsWith('seated-')
+// Retain catalogue indices when arranging the single-pose shortcuts.
+const poseIds = poses.map((_, id) => id)
+const poseGroups = [
+  { name: 'Seated', ids: poseIds.filter(isSeated) },
+  { name: 'Standing', ids: poseIds.filter(id => !isSeated(id)) },
+]
+
+const exampleOrder = [
+  'en-IN', 'hi-IN', 'te-IN', 'ta-IN', 'kn-IN', 'ml-IN', 'bn-IN', 'gu-IN', 'mr-IN', 'pa-IN', 'od-IN',
+] as const
 
 export const voiceExample: Record<Exclude<Language, 'unknown'>, string> = {
   'en-IN': 'How can I relax my shoulders?', 'hi-IN': 'कंधों को कैसे ढीला छोड़ूँ?',
@@ -70,37 +85,28 @@ export function Home({ start, language = 'unknown', exit }: {
   const comfort = comfortMode(saved.guardrails)
   const { swaps } = comfort
   const code = language === 'unknown' ? 'en-IN' : language
-  const examples = language === 'unknown' ? ['en-IN', 'te-IN'] as const : [language]
+  const firstExample = exampleOrder.indexOf(code)
   const recent = recentSessions().slice(0, 3)
   return (
     <>
-      <section className="hero">
-        <Landscape />
-        <div>
-          <h1>
-            Find your <em>flow.</em>
-          </h1>
-          <p>Follow gentle voice cues in 11 languages.</p>
-          <div className="voice-example">
-            <Mic size={15} aria-hidden="true" /> In practice, ask
-            {examples.map(code => (
-              <q key={code} lang={code}>{saved.guardrails.length
-                ? adaptationQuestion(code, !comfort.shoulders && !comfort.back)
-                : voiceExample[code]}</q>
-            ))}
-          </div>
-          <div className="start-row">
-            <button className="pill primary" onClick={() => start(trial)}>
-              <Video /> Try seated coaching
-            </button>
-          </div>
-          <small className="access-note">Stay seated. We’ll ask for camera and microphone access.</small>
-        </div>
-      </section>
+      <HomeHero onStart={() => start(trial)}>
+        {exampleOrder.map((_, index) => {
+          const lang = exampleOrder[(firstExample + index) % exampleOrder.length]
+          // Start every animation on the same loop, with only the first quote exposed to readers.
+          return (
+            <q key={lang} lang={lang} aria-hidden={index > 0 || undefined}
+              style={{ animationDelay: `${index * 3 - 0.45}s` }}>
+              {saved.guardrails.length
+                ? adaptationQuestion(lang, !comfort.shoulders && !comfort.back)
+                : voiceExample[lang]}
+            </q>
+          )
+        })}
+      </HomeHero>
       <section className="health" aria-label="Comfort note">
-        <ShieldPlus size={30} />
+        <ShieldPlus aria-hidden="true" />
         <div>
-          <h3>Scan a comfort note</h3>
+          <h2>Scan a comfort note</h2>
           <p>Share a PDF, photo or voice note about movements to avoid.</p>
           <details className="note-languages">
             <summary>22 Indian languages + English</summary>
@@ -127,7 +133,7 @@ export function Home({ start, language = 'unknown', exit }: {
                     noteScan.setState({ status: '' })
                   }}
                 >
-                  Clear
+                  Clear note
                 </button>
               </p>
             )}
@@ -161,31 +167,31 @@ export function Home({ start, language = 'unknown', exit }: {
           </button>
         </div>
       </section>
-      <section>
+      <section className="guided">
         <h2>Guided flows</h2>
         <div className="flows">
-          {flows.map(({ id, motif, badge }) => {
+          {flows.map(({ id, motif }) => {
             const { ids: queue, estimatedSeconds } = practicePlan(id, saved.guardrails)
-            const { name, goal } = flowCopy(id, language)
+            const { name, description } = homeFlowCopy(id, language)
             const { Icon, tone } = artwork[motif]
             return (
               <button
-                className={'flow tone' + tone + (badge || goal ? ' featured' : '')}
+                className={'flow tone' + tone}
                 key={id}
                 onClick={() => start(id)}
               >
                 <Branch n={tone} />
-                <span className="flowIcon">
-                  <Icon />
-                  {(goal || badge) && <span className="flow-badge" lang={goal ? code : 'en-IN'}>{goal ?? badge}</span>}
-                </span>
                 <h3 lang={code}>{name}</h3>
                 <span className="meta">
+                  <span className="flow-posture">
+                    <Icon /> {queue.every(isSeated) ? 'Seated' : 'Standing'}
+                  </span>
                   <Clock3 />
                   {formatMinutes(estimatedSeconds)} <i />
                   <Layers />
                   {queue.length} poses
                 </span>
+                <span className="flow-badge" lang={code}>{description}</span>
                 <span className="bottom">
                   {queue.some(id => isStandingPlaceholder(poses[id].slug)) ? (
                     <span className="voice-note">
@@ -212,7 +218,7 @@ export function Home({ start, language = 'unknown', exit }: {
       </section>
       {recent.length > 0 && (
         <details className="recent">
-          <summary>Recent sessions</summary>
+          <summary><History /> Recent sessions <ChevronDown /></summary>
           <ul>
             {recent.map(({ date, flow, duration, correctionsFixed }, i) => (
               <li key={date + i}>
@@ -228,26 +234,32 @@ export function Home({ start, language = 'unknown', exit }: {
         <h2>
           Quick practice <small>Single poses</small>
         </h2>
-        <div className="poses">
-          {poses.map((p, i) => (
-            <button key={p.slug} onClick={() => start([i])}>
-              <div className="poster">
-                <PosePoster pose={p} comfort={comfort} />
-                {isStandingPlaceholder(p.slug) && <small>Standing clip</small>}
-                <span>
-                  <ArrowUpRight size={16} />
-                </span>
-              </div>
-              <div className="details">
-                <strong>{p.name}</strong>
-                <p>{p.sanskrit}</p>
-                {swaps.filter(swap => swap.from === p.slug).map(swap => (
-                  <p className="swap-note" key={swap.from}>{swapLabel(swap)}</p>
-                ))}
-              </div>
-            </button>
-          ))}
-        </div>
+        {poseGroups.map(({ name, ids }) => (
+          <div className="pose-group" key={name}>
+            <h3>{name}</h3>
+            <div className="poses">
+              {ids.map(id => {
+                const p = poses[id]
+                return (
+                  <button key={p.slug} onClick={() => start([id])}>
+                    <div className="poster">
+                      <PosePoster pose={p} comfort={comfort} />
+                      {isStandingPlaceholder(p.slug) && <small>Standing clip</small>}
+                    </div>
+                    <div className="details">
+                      <strong>{p.name}</strong>
+                      <p>{p.sanskrit}</p>
+                      {swaps.filter(swap => swap.from === p.slug).map(swap => (
+                        <p className="swap-note" key={swap.from}>{swapLabel(swap)}</p>
+                      ))}
+                    </div>
+                    <span className="pose-arrow"><ArrowUpRight aria-hidden="true" /></span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ))}
       </section>
     </>
   )
