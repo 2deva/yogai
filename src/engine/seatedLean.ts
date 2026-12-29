@@ -9,6 +9,7 @@ type LeanSample = {
   headHeight: number
   slope: number
   overShoulders: number
+  upperTilts?: { head: number; arms: number }
   hips?: { tilt: number; overHips: number }
 }
 
@@ -27,6 +28,10 @@ function average(frames: LeanSample[]): LeanSample {
     headHeight: mean(s => s.headHeight),
     slope: mean(s => s.slope),
     overShoulders: mean(s => s.overShoulders),
+    upperTilts: frames.every(s => s.upperTilts) ? {
+      head: mean(s => s.upperTilts!.head),
+      arms: mean(s => s.upperTilts!.arms),
+    } : undefined,
     hips: frames.every(s => s.hips) ? {
       tilt: mean(s => s.hips!.tilt),
       overHips: mean(s => s.hips!.overHips),
@@ -85,14 +90,18 @@ export function seatedLeanTracker() {
       ? frame.hips.overHips - start.hips.overHips : frame.overShoulders - start.overShoulders)
     const angle = sign * (frame.hips?.tilt ?? frame.slope)
     const excessive = angle > maximum || change > maximum
-    // A head offset can hide an opposite tilt during calibration. When hips
-    // are cropped, verify rotation away from upright by the shortening of both
-    // the horizontal shoulder span and the vertical nose-to-shoulder distance.
-    // A return to upright can finish just outside the initial head tolerance.
-    const shortened = frame.span < start.span - 1e-6 && frame.headHeight < start.headHeight - 1e-6
-    const recenter = minimum && !frame.hips && !shortened && !excessive &&
+    // Moving away can shorten both span and head height. Require the head
+    // and shoulders to tilt past upright, as well as away from their
+    // resting angles. Uniform scaling cannot change either angle.
+    const current = frame.upperTilts, resting = start.upperTilts
+    const tilted = (tilt: number, baseline: number) =>
+      sign * tilt >= minimum && sign * (tilt - baseline) > 2
+    const pastUpright = current && resting &&
+      tilted(current.head, resting.head) && tilted(current.arms, resting.arms)
+    const recenter = minimum && !frame.hips && current && !pastUpright && !excessive &&
       change >= minimum && relativeTravel >= minTravel
-    if (!reference || recenter) {
+    // A seated entry with raised or hidden arms may have no lower reference.
+    if (!reference || recenter || (!frame.hips && current && !resting)) {
       count = 0
       // Allow one extra head-travel threshold only on a return.
       const centered = frame.hips ? Math.abs(frame.hips.tilt) <= 2
@@ -123,7 +132,7 @@ export function seatedLeanTracker() {
     // span change excludes apparent translation from just one moving joint.
     const midpointTravel = travel - relativeTravel
     const supported = frame.hips ? angle >= minimum
-      : shortened && sign * frame.overShoulders >= minTravel && midpointTravel >= 2 * minTravel &&
+      : pastUpright && sign * frame.overShoulders >= 0.03 * frame.span && midpointTravel >= 2 * minTravel &&
         midpointTravel > Math.abs(frame.span - reference.span) / 2 + 1e-6
     if (!minimum || !supported || change < minimum || travel < minTravel ||
         relativeTravel < minTravel || excessive) {

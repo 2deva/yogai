@@ -26,6 +26,10 @@ function camera(cropped: boolean, tags: string[], easier = false) {
       tags, cropped ? 'upper' : 'full', { easier, aspectRatio, observation: { lean, now, entry } })
 }
 
+function project(body: Point[], scale: number) {
+  return body.map(p => ({ ...p, x: 0.5 + (p.x - 0.5) * scale, y: 0.5 + (p.y - 0.5) * scale }))
+}
+
 // Calibrate for half a second and score the next 3.4 seconds at 10 Hz.
 function replay(start: Point[], hold: Point[], ratio: number, side: Side, cropped: boolean, tags = shoulder) {
   const check = camera(cropped, tags, !tags.length)
@@ -64,7 +68,7 @@ function checkRecovery(start: Point[], neutral: Point[], lean: Point[], ratio: n
   expect(state.upperHeld[side]).toBeGreaterThan(0)
 }
 
-it.each(['LEFT', 'RIGHT'] as const)('distinguishes returning upright from a real %s lean with head and shoulder offsets', side => {
+it.each(['LEFT', 'RIGHT'] as const)('distinguishes returning upright from a real %s lean with offsets and camera scale changes', side => {
   const ratio = 16 / 9
   const opposite = side === 'RIGHT' ? 'LEFT' : 'RIGHT'
   for (const cropped of [true, false]) {
@@ -76,13 +80,52 @@ it.each(['LEFT', 'RIGHT'] as const)('distinguishes returning upright from a real
         frame[0].x += side === 'RIGHT' ? -0.004 : 0.004
         frame[side === 'RIGHT' ? 12 : 11].y += shoulderOffset
       }
-      const result = replay(start, upright, ratio, side, cropped)
-      expect(result.scores).not.toContain(100)
-      expect(result.aligned).toBe(0)
+      for (const scale of [1, 0.995, 0.98, 0.97]) {
+        const result = replay(start, project(upright, scale), ratio, side, cropped)
+        expect(result.scores).not.toContain(100)
+        expect(result.aligned).toBe(0)
+      }
 
       checkRecovery(start, upright, lean, ratio, side, cropped)
     }
   }
+})
+
+it.each([[0.006, 0], [0, 0.004], [0.006, 0.004]])(
+  'rejects a smaller cropped return with head offset %f and elbow offset %f', (headOffset, elbowOffset) => {
+    const ratio = 16 / 9
+    const start = gentleLean('LEFT', 5, ratio), upright = fixture('mountain')
+    for (const frame of [start, upright]) {
+      frame[0].x -= 0.004
+      frame[12].y += 0.017
+      for (const p of frame.slice(1, 11)) p.x -= headOffset
+      for (const p of frame.slice(13, 15)) p.x += elbowOffset
+    }
+    const result = replay(start, project(upright, 0.995), ratio, 'RIGHT', true)
+    expect(result.scores).not.toContain(100)
+    expect(result.aligned).toBe(0)
+  },
+)
+
+it.each(['LEFT', 'RIGHT'] as const)('credits a genuine cropped %s lean despite a small change in camera distance', side => {
+  const ratio = 16 / 9
+  for (const scale of [0.98, 0.995, 1.005, 1.02]) {
+    const result = replay(fixture('mountain'), project(gentleLean(side, 5, ratio), scale), ratio, side, true)
+    expect(result.scores.at(-1)).toBe(100)
+    expect(result.aligned).toBeGreaterThan(0)
+  }
+})
+
+it('requires visible support for a cropped lean and recovers after the face comes into view', () => {
+  const check = camera(true, shoulder)
+  const neutral = fixture('mountain'), lean = gentleLean('RIGHT', 5)
+  const hidden = (p: Point[]) => p.map((q, i) => i > 0 && i < 11 ? { ...q, visibility: 0 } : q)
+  for (const t of [0, 100, 200, 300]) check(hidden(neutral), t)
+  for (const t of [400, 500, 600, 700]) check(neutral, t)
+  for (const t of [800, 900, 1000, 1100]) expect(check(hidden(lean), t).score).toBeLessThan(100)
+  expect(check(lean, 1200).score).toBeLessThan(100)
+  expect(check(lean, 1300).score).toBeLessThan(100)
+  expect(check(lean, 1400).score).toBe(100)
 })
 
 it.each(['head', 'shoulders'])('withholds cropped credit when only the %s projection shortens on the return', joint => {

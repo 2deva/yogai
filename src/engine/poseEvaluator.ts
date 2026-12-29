@@ -286,6 +286,30 @@ export function evaluatePoseFrame(
     (gentleShoulder || comfort.back || croppedStretch)
   const minimumLean = shallower ? 2 : gentleShoulder ? 3 : 7
   const maximumLean = comfort.back ? 20 : 32
+  // Check the direction above and below the shoulders independently. The
+  // midpoint of the ears (or eyes) is less sensitive to a turn of the nose.
+  function upperBodyTilts() {
+    const [left, right] = visible(p[7]) && visible(p[8]) ? [7, 8] : [2, 5]
+    if (!visible(p[left]) || !visible(p[right])) return
+    const headX = p[11].x + p[12].x - p[left].x - p[right].x
+    const headY = p[11].y + p[12].y - p[left].y - p[right].y
+    if (headY <= 0) return
+    // Sum the vectors to lowered elbows and wrists so hands resting on the
+    // thighs have more weight. Ignore raised or nearly level joints.
+    let armX = 0, armY = 0
+    for (const i of both) {
+      const shoulder = p[11 + i]
+      for (const j of [13 + i, 15 + i]) {
+        if (!visible(p[j]) || p[j].y - shoulder.y <= 0.2 * span()) continue
+        armX += p[j].x - shoulder.x
+        armY += p[j].y - shoulder.y
+      }
+    }
+    if (armY > 0) return {
+      head: Math.atan2(headX, headY) * 180 / Math.PI,
+      arms: Math.atan2(armX, armY) * 180 / Math.PI,
+    }
+  }
   let movement = 0
   if (observation && slug.startsWith('seated-')) {
     // Capture neutral even during Namaste and before a temporary request to
@@ -300,6 +324,7 @@ export function evaluatePoseFrame(
       headHeight: ((p[11].y + p[12].y) / 2 - p[0].y) / width,
       slope: Math.atan2(p[12].y - p[11].y, span()) * 180 / Math.PI,
       overShoulders: ((p[11].x + p[12].x) / 2 - p[0].x) / width,
+      upperTilts: upperBodyTilts(),
       hips: torso.every(i => visible(p[i])) ? {
         tilt: Math.atan2(-dx(), dy()) * 180 / Math.PI,
         overHips: ((p[23].x + p[24].x) / 2 - p[0].x) / width,
