@@ -4,6 +4,7 @@ import { language, sarvam } from '../server/sarvam.js'
 import { languages, type Slug } from '../src/catalog.js'
 import { comfortMode, suggestedPoses } from '../src/engine/comfort.js'
 import { legacyTags } from '../src/engine/noteTypes.js'
+import { safeRoutineGoal } from '../src/engine/routineGoal.js'
 import { fallbackRoutine, requestedMinutes, routineGuardrails, routineLanguage, routinePlan, type RoutinePlan } from '../src/engine/routinePlan.js'
 
 export const config = { runtime: 'edge' }
@@ -51,7 +52,9 @@ ${writing} Use natural, everyday yoga wording in that language. Avoid invented c
   const rationale = plainText(result.rationale, 300)
   const source = noteLanguage(languages[code], code)
   if (!title || !goal || !rationale || ![title, goal, rationale].every(line => source.matches(line))) return
-  return routinePlan({ title, goal, rationale }, slugs, code, guardrails, false, requestedMinutes(prompt))
+  // Generated descriptions are checked for language, not meaning. Never show
+  // a goal that asks for a movement the active protections keep out.
+  return routinePlan({ title, goal: safeRoutineGoal(goal, guardrails, code), rationale }, slugs, code, guardrails, false, requestedMinutes(prompt))
 }
 
 export default async function plan(req: Request) {

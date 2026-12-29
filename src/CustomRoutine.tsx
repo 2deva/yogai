@@ -6,6 +6,7 @@ import { dictationStatus, SpeakButton, type HomeMic } from './Dictation'
 import { languages, poses, type Language, type PracticeRequest } from './catalog'
 import { comfortMode, practicePlan } from './engine/comfort'
 import { legacyTags } from './engine/noteTypes'
+import { safeRoutineGoal } from './engine/routineGoal'
 import { offlineRoutine, requestedMinutes, routineLanguage, type RoutinePlan } from './engine/routinePlan'
 import { homeDuration, homePoses, homeSeconds, originalText, type HomeText } from './homeCopy'
 import { routineCopy } from './routineCopy'
@@ -86,7 +87,7 @@ export function RoutinePreview({ plan, start, t = originalText }: { plan: Routin
     <article className="routine-preview tone1">
       <div>
         <h3 lang={language_code} dir="auto">{title}</h3>
-        <p lang={language_code} dir="auto">{goal}</p>
+        <p lang={language_code} dir="auto">{safeRoutineGoal(goal, guardrails, language_code)}</p>
         <Badges guardrails={guardrails} t={t} />
         <div className="meta">
           <Clock3 />{homeDuration(estimatedSeconds, t)} <i /> {homePoses(shown.length, t)}
