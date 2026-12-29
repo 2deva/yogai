@@ -1,6 +1,6 @@
 import { poses, type Language, type Slug } from '../catalog'
 import { noteEvidence } from '../../server/noteEvidence'
-import { practicePlan } from './comfort'
+import { practicePlan, suggestedPoses, type ComfortMode } from './comfort'
 import { nativeVoiceLanguage } from './voiceLanguage'
 
 type RoutineLanguage = Exclude<Language, 'unknown'>
@@ -40,6 +40,7 @@ export const BRIEF_HOLD = 5
 export const MAX_HOLD = 60
 
 const sidesOf = (id: number) => poses[id].activeScreenSide ? 2 : 1
+const holdSpread = (holds: number[]) => Math.max(...holds) - Math.min(...holds)
 
 type Timed = { poseIndices: number[]; holdSeconds: number[]; rounds: 1 | 2; total: number }
 
@@ -64,7 +65,7 @@ function bestHolds(ids: number[], rounds: 1 | 2, target: number, floor: number) 
     if (index === ids.length) {
       const total = layout(ids, holds, rounds).total
       if (total > target) return
-      const spread = Math.max(...holds) - Math.min(...holds)
+      const spread = holdSpread(holds)
       if (!best || total > best.total || (total === best.total && spread < best.spread))
         best = { holds: [...holds], total, spread }
       return
@@ -79,8 +80,11 @@ function bestHolds(ids: number[], rounds: 1 | 2, target: number, floor: number) 
   return best
 }
 
-function timedSequence(ids: number[], minutes: number): Omit<Timed, 'total'> {
-  const target = minutes * 60
+function bestTiming(ids: number[], target: number): Timed {
+  // Avoid searching shorter holds for a round that cannot fill the request.
+  const longest = layout(ids, ids.map(() => MAX_HOLD), ids.length < 2 ? 1 : 2)
+  if (longest.total <= target) return longest
+
   const candidates: Timed[] = []
   for (const floor of [MIN_HOLD, SHORT_HOLD, BRIEF_HOLD]) {
     for (const rounds of [1, 2] as const) {
@@ -93,14 +97,40 @@ function timedSequence(ids: number[], minutes: number): Omit<Timed, 'total'> {
   }
   if (!candidates.length) {
     // Even the shortest holds run past the request: keep one short round.
-    const holds = ids.map(() => BRIEF_HOLD)
-    const { total, ...timed } = layout(ids, holds, 1)
-    return timed
+    return layout(ids, ids.map(() => BRIEF_HOLD), 1)
   }
-  candidates.sort((a, b) => b.total - a.total || a.rounds - b.rounds ||
-    (Math.max(...a.holdSeconds) - Math.min(...a.holdSeconds)) - (Math.max(...b.holdSeconds) - Math.min(...b.holdSeconds)))
   // Use a second round only when one round cannot come as close.
-  const { total, ...timed } = candidates[0]
+  candidates.sort((a, b) => b.total - a.total || a.rounds - b.rounds ||
+    holdSpread(a.holdSeconds) - holdSpread(b.holdSeconds))
+  return candidates[0]
+}
+
+function timedSequence(ids: number[], minutes: number, comfort: ComfortMode) {
+  const target = minutes * 60
+  const slots = 5 - ids.length
+  let best = bestTiming(ids, target)
+  if (best.total < target && slots > 0) {
+    const seated = ids.every(id => poses[id].slug.startsWith('seated-'))
+    const eligible = suggestedPoses(comfort)
+      .filter(slug => slug.startsWith('seated-') === seated)
+      .map(slug => poses.findIndex(pose => pose.slug === slug))
+      .filter(id => !ids.includes(id))
+    // Unused poses with the same side count are interchangeable for timing.
+    const single = eligible.filter(id => sidesOf(id) === 1)
+    const bilateral = eligible.filter(id => sidesOf(id) === 2)
+    const limit = Math.min(slots, eligible.length)
+    for (let count = 1; count <= limit && best.total < target; count++) {
+      for (let both = 0; both <= count; both++) {
+        if (both > bilateral.length || count - both > single.length) continue
+        const round = [...ids, ...single.slice(0, count - both), ...bilateral.slice(0, both)]
+        const candidate = bestTiming(round, target)
+        if (candidate.total > best.total ||
+          (candidate.total === best.total && holdSpread(candidate.holdSeconds) < holdSpread(best.holdSeconds)))
+          best = candidate
+      }
+    }
+  }
+  const { total, ...timed } = best
   return timed
 }
 
@@ -116,7 +146,7 @@ export function routinePlan(
 ): RoutinePlan {
   const requested = slugs.map(slug => poses.findIndex(pose => pose.slug === slug))
   const base = practicePlan(requested, guardrails)
-  const sequence = minutes ? timedSequence(base.ids, minutes) : { poseIndices: base.ids }
+  const sequence = minutes ? timedSequence(base.ids, minutes, base.comfort) : { poseIndices: base.ids }
   const plan = { ...copy, ...sequence, guardrails: [...guardrails], language_code, fallback }
   return {
     ...plan, poseSlugs: plan.poseIndices.map(id => poses[id].slug),

@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
-import { RoutinePreview, previewSteps } from '../src/CustomRoutine'
+import { createRoutine, RoutinePreview, previewSteps } from '../src/CustomRoutine'
 import plan, { config } from '../api/plan'
 import { languages, poses, type Language } from '../src/catalog'
 import { formatMinutes } from '../src/duration'
@@ -278,23 +278,27 @@ it.each([
   ['seated-namaste', 'seated-cactus'],
   ['seated-namaste', 'seated-cactus', 'seated-side-stretch', 'seated-namaste'],
   ['standing-side-bend', 'triangle'],
+  ['mountain', 'raised-arms', 'mountain'],
   ['mountain', 'warrior-i', 'tree', 'warrior-ii', 'mountain'],
 ])('fits %s and the rest of its sequence to 1–15 minutes with rounded holds', async (...slugs) => {
   service({ ...routine, poses: slugs })
   for (let minutes = 1; minutes <= 15; minutes++) {
     const plan = await create({ prompt: `A ${minutes} minute practice` })
     expect(plan.fallback).toBe(false)
-    expect(plan.poseSlugs.every((slug, i) => slugs.includes(slug) && slug !== plan.poseSlugs[i - 1])).toBe(true)
+    expect(plan.poseSlugs.every((slug, i) => slug !== plan.poseSlugs[i - 1])).toBe(true)
     expect([1, 2]).toContain(plan.rounds)
     const steps = previewSteps(plan)
-    // Each chosen pose appears once per round, and never more than two rounds.
-    const chosen = [...new Set(slugs)]
-    expect(plan.poseSlugs.slice(0, steps).every(slug => chosen.includes(slug))).toBe(true)
-    // A sequence may return to its opening pose, but never cycles further.
-    expect(plan.poseSlugs.slice(1, steps).every((slug, i) => slug !== plan.poseSlugs[i])).toBe(true)
-    expect(steps).toBeLessThanOrEqual(slugs.length)
-    expect(plan.poseIndices.length).toBeLessThanOrEqual(steps * 2)
+    const first = plan.poseSlugs.slice(0, steps)
+    expect(first.slice(0, slugs.length)).toEqual(slugs)
+    expect(steps).toBeLessThanOrEqual(5)
+    const added = first.slice(slugs.length)
+    const seated = slugs.every(slug => slug.startsWith('seated-'))
+    expect(new Set(added).size).toBe(added.length)
+    expect(added.every(slug => !slugs.includes(slug) && slug.startsWith('seated-') === seated)).toBe(true)
+    const second = first[0] === first.at(-1) ? first.slice(1) : first
+    expect(plan.poseSlugs.slice(steps)).toEqual(plan.rounds === 2 ? second : [])
     const holds = plan.holdSeconds!
+    if (plan.rounds === 2) expect(holds.slice(steps)).toEqual(holds.slice(steps - second.length, steps))
     expect(holds.every(hold => Number.isInteger(hold) && hold % 5 === 0 && hold >= 5 && hold <= 60)).toBe(true)
     expect(Math.max(...holds) - Math.min(...holds)).toBeLessThanOrEqual(10)
     const practice = initial(plan)
@@ -308,6 +312,61 @@ it.each([
       expect(plan.rounds).toBe(2)
     }
   }
+})
+
+it('extends two seated poses to five minutes for generated, fallback and offline routines', async () => {
+  const chosen = ['seated-namaste', 'seated-cactus']
+  service({ ...routine, poses: chosen })
+  const prompt = 'A quick 5 minute seated practice'
+  const generated = await create({ prompt })
+  expect(generated.fallback).toBe(false)
+  const round = [...chosen, 'seated-side-stretch']
+  const fallback = fallbackRoutine(prompt, 'en-IN', [])
+  const offline = offlineRoutine('en-IN', ['balance-support'], prompt)
+  for (const plan of [generated, fallback, offline]) {
+    expect(plan.poseSlugs).toEqual([...round, ...round])
+    expect(plan.holdSeconds).toEqual([35, 35, 40, 35, 35, 40])
+    expect(plan.estimatedSeconds).toBe(300)
+  }
+})
+
+it.each(['shoulder-gentle', 'back-gentle'])('keeps the actual four minutes when %s rules out the seated stretch', guardrail => {
+  const plan = offlineRoutine('en-IN', [guardrail], '5 minutes')
+  expect(plan.poseSlugs).toEqual(['seated-namaste', 'seated-cactus', 'seated-namaste', 'seated-cactus'])
+  expect(plan.estimatedSeconds).toBe(240)
+})
+
+it('keeps standing poses and extends only as far as needed, counting both sides', async () => {
+  const chosen = ['mountain', 'raised-arms']
+  service({ ...routine, poses: chosen })
+  const exact = await create({ prompt: '4 minutes standing' })
+  expect(exact.poseSlugs).toEqual([...chosen, ...chosen])
+  expect(exact.estimatedSeconds).toBe(240)
+  const extended = await create({ prompt: '7 minutes standing' })
+  expect(previewSteps(extended)).toBe(3)
+  expect(extended.poseSlugs.every(slug => !slug.startsWith('seated-'))).toBe(true)
+  expect(extended.estimatedSeconds).toBe(420)
+})
+
+it('prefers even holds when either a single-sided or a bilateral addition fits', async () => {
+  service({ ...routine, poses: ['standing-side-bend', 'triangle'] })
+  const plan = await create({ prompt: '9 minutes standing' })
+  expect(plan.estimatedSeconds).toBe(540)
+  expect(plan.holdSeconds).toEqual([45, 45, 45, 45, 45, 45])
+})
+
+it('accepts two full rounds of shoulder-friendly standing poses on the client', async () => {
+  const prompt = '15 minutes standing'
+  const guardrails = ['shoulder-gentle']
+  service({ ...routine, poses: ['mountain', 'five-pointed-star'] })
+  const plan = await create({ prompt, guardrails })
+  expect(plan.fallback).toBe(false)
+  expect(plan.poseIndices).toHaveLength(10)
+  expect(plan.estimatedSeconds).toBe(900)
+  const blocked = ['raised-arms', 'chair', 'warrior-i', 'standing-side-bend', 'seated-side-stretch']
+  expect(plan.poseSlugs.every(slug => !slug.startsWith('seated-') && !blocked.includes(slug))).toBe(true)
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(plan)))
+  expect(await createRoutine(prompt, 'en-IN', guardrails, new AbortController().signal)).toEqual(plan)
 })
 
 it('builds a calm 5-minute seated routine with two rounded rounds', async () => {
