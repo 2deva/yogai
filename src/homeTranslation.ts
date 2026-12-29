@@ -58,12 +58,46 @@ export function cachedHomeTranslation(source: readonly string[], target: Documen
   }
 }
 
+type BundledHome = { version: string; hash: string; sources: string[]; texts: string[] }
+
+// Pre-translated Home copy for every non-English screen language, generated
+// with Sarvam Translation. Each language loads on demand as its own chunk.
+const bundledHome = import.meta.glob<BundledHome>('./home-translations/*.json', { import: 'default' })
+
+async function bundledTranslation(lines: string[], target: DocumentLanguage, key: string) {
+  const load = bundledHome[`./home-translations/${target}.json`]
+  if (!load) return
+  try {
+    const bundle = await load()
+    if (bundle.version !== 'yogai-home-v2' || !key.endsWith(`-${target}-${bundle.hash}`) ||
+        !Array.isArray(bundle.sources) || bundle.sources.length !== lines.length ||
+        !bundle.sources.every((line, i) => line === lines[i]) || !complete(bundle.texts, lines.length))
+      return
+    return bundle.texts
+  } catch {
+    // A missing chunk falls back to live translation.
+  }
+}
+
 export async function translateHome(source: readonly string[], target: DocumentLanguage, signal: AbortSignal) {
   signal.throwIfAborted()
   const cached = cachedHomeTranslation(source, target)
   if (cached) return cached
 
   const lines = [...new Set(source)]
+  // Only the full Home dictionary is bundled. Smaller requests, such as a
+  // recap line, go straight to the live service without an extra await.
+  const bundled = lines.length >= 81 ? await bundledTranslation(lines, target, cacheKey(lines, target)) : undefined
+  signal.throwIfAborted()
+  if (bundled) {
+    const key = cacheKey(lines, target)
+    try {
+      localStorage.setItem(key, JSON.stringify(bundled))
+    } catch {
+      // The in-memory cache also works when storage is blocked or full.
+    }
+    return remember(key, lines, bundled)
+  }
   const translated: string[] = []
   // Each batch already runs up to 16 translations in parallel on the server.
   for (let i = 0; i < lines.length; i += 16) {

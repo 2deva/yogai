@@ -5,6 +5,13 @@ import { flows, languages, type Language } from '../src/catalog'
 import { flowCopy, nextFlowLabel } from '../src/engine/scripts/flows'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+
+// Bundled Sarvam translations now restore a saved Home language without the network.
+function bundled(code: string, source: string) {
+  const bundle = JSON.parse(readFileSync(new URL('../src/home-translations/' + code + '.json', import.meta.url), 'utf8'))
+  return bundle.texts[bundle.sources.indexOf(source)] as string
+}
 
 // Render the actual app route without starting a browser media device. Use
 // the current store snapshot, just as the client does on the first render.
@@ -88,19 +95,19 @@ it.each(['hi-IN', 'ur-IN'] as const)('restores a complete %s Home before renderi
   const html = await renderRoute('/')
   expect(network).not.toHaveBeenCalled()
   expect(html).toContain('YOGAI<small aria-hidden="true">Powered by Sarvam AI</small>')
-  expect(html).toContain('✓Try demo')
-  expect(html).toContain('✓Find your <em>flow.</em>')
-  expect(html).toContain('✓Guided flows')
-  expect(html).toContain('✓Try seated coaching')
-  expect(html).toContain('✓Quick practice')
-  expect(html).toContain('✓Single poses')
-  expect(html).toContain('✓Screen language: ' + documentLanguages[code])
+  expect(html).toContain(bundled(code, 'Try demo'))
+  expect(html).toContain(((t: string) => t.slice(0, t.lastIndexOf(' ') + 1) + '<em>' + t.slice(t.lastIndexOf(' ') + 1) + '</em>')(bundled(code, 'Find your flow.')))
+  expect(html).toContain(bundled(code, 'Guided flows'))
+  expect(html).toContain(bundled(code, 'Try seated coaching'))
+  expect(html).toContain(bundled(code, 'Quick practice'))
+  expect(html).toContain(bundled(code, 'Single poses'))
+  expect(html).toContain(bundled(code, 'Screen language') + ': ' + documentLanguages[code])
   expect(html).not.toMatch(/Translating this page|Auto-detect|Voice language|<select/)
   if (code === 'ur-IN') {
     expect(html).toContain('<main class="home-shell" lang="ur-IN" dir="rtl">')
-    expect(html).toContain('✓Mountain')
-    expect(html).toContain('✓Desk &amp; Seated Calm')
-    expect(html).toContain('✓Try right at your laptop')
+    expect(html).toContain(bundled(code, 'Mountain'))
+    expect(html).toContain(bundled(code, 'Desk & Seated Calm').replace('&', '&amp;'))
+    expect(html).toContain(bundled(code, 'Try right at your laptop - no standing needed').split(' - ')[0])
     expect(html).toContain('Tadasana')
     expect(html).not.toContain('✓Tadasana')
   } else {
