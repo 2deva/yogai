@@ -20,18 +20,18 @@ Open the live demo on a laptop and stay seated for the whole session. Times are 
 
 ## Make the practice your own
 
-- **Speak a note** to describe movements you want to avoid, or choose **Upload a note** for a PDF or photo. Tap again to finish speaking early. The microphone stops after 15 seconds. Both kinds of note go through the same comfort checks. Review the adjustments before starting. Unclear notes leave your saved preferences in place.
-- **Create your own routine** is just above **Guided flows**. Type a request such as “A 5-minute seated break with no overhead reaches” or tap the microphone to say it. Choose **Create routine** to review the sequence and timing. Requested minutes are rounded to a whole minute from 1 to 15. Each pose is used once or twice, and holds stay between 5 and 60 seconds. The routine adds suitable poses when needed so active practice matches your requested minutes as closely as possible. The preview shows the actual time, and guidance and transitions add a little more. **Start routine** opens that sequence. Comfort adjustments from the request apply to that routine. Saved preferences stay in place. If the planner is unavailable, a simple routine is still offered.
+- **Speak a note** to describe movements you want to avoid, or choose **Upload a note** for a PDF or photo. Tap again to finish speaking early. The microphone stops after 15 seconds. Both kinds of note go through the same comfort checks. Review the adjustments before starting. Unclear notes leave your saved preferences in place. In all 23 note languages, a stated restriction is kept even if the same note also negates a separate symptom or movement.
+- **Create your own routine** is just above **Guided flows**. Type a request such as “A 5-minute seated break with no overhead reaches” or tap the microphone to say it. Choose **Create routine** to review the sequence and timing. Requested minutes are rounded to a whole minute from 1 to 15. Each pose is used once or twice, and holds stay between 5 and 60 seconds. The routine adds suitable poses within your comfort restrictions when needed so active practice matches your requested minutes as closely as possible. If a generated routine goal asks for a movement your comfort settings protect, it is replaced with neutral reviewed wording. The preview shows the actual time, and guidance and transitions add a little more. **Start routine** opens that sequence. Comfort adjustments from the request apply to that routine. Saved preferences stay in place. If the planner is unavailable, a simple routine is still offered.
 - **Speak naturally during practice.** The coach checks familiar commands on the device first. It can also recognise requests that mix languages, such as “konchem sepu break ivvu” to pause. Questions, discomfort reports and negated requests should leave the controls alone. Automatic posture cues never wait for this extra check.
-- **Screen language.** The globe button next to **Try demo** on Home opens **Screen language** and translates the Home screen into any of 23 languages with Sarvam Translation. It changes only the page text. The coach still detects the language you speak, and **Voice: Auto-detect** stays in the microphone bar during practice.
+│   ├── home-translations/ # Bundled Home translations for 22 languages
 - **Recap** opens in your session language. Use the language menu below the buttons to read it in any of 23 languages. Your measurements stay the same. **Share / Save card** uses the selected text. If translation is unavailable, you can still read and save the recap with the wording available on your device.
 
 Voice coaching and routine descriptions support the 11 languages above. The Home screen, notes, short recordings and recap translations support all 23 languages, including Assamese, Bodo, Dogri, Konkani, Kashmiri, Maithili, Manipuri, Nepali, Sanskrit, Santali, Sindhi and Urdu.
 
 ## What it does
 
-- **9 guided flows and 13 individual poses.** Stay seated for One-Minute Desk Reset, Desk & Seated Calm or Gentle Evening Unwind. Standing Balance Basics builds from Mountain through Five-Pointed Star to Tree. Other standing choices include Beginner Standing Surya, Morning Energizer, Balance & Strength, Strength & Mobility and Full 10-Asana Flow.
-- **On-device posture tracking.** MediaPipe Pose Landmarker runs in the browser. Checks use 3D landmarks when available and fall back to the image for individual missing joints. A laptop camera can check seated poses without seeing your legs. Namaste needs both hands in view to verify the palm position.
+- **9 guided flows and 13 individual poses.** Stay seated for One-Minute Desk Reset, Desk & Seated Calm or Gentle Evening Unwind. Standing Balance Basics builds from Mountain through Five-Pointed Star to Tree. Other standing choices include Beginner Standing Surya, Morning Energizer, Balance & Strength, Strength & Mobility and Full 10-Asana Flow. When a guided flow is adapted, its card describes the comfort adjustment, such as “Shallower knee bends”.
+- **On-device posture tracking.** MediaPipe Pose Landmarker runs in the browser. Checks use 3D landmarks when available and fall back to the image for individual missing joints. A laptop camera can check seated poses without seeing your legs. When the camera crops out the lower body, a seated lean gets credit only with evidence that does not change with camera distance. Namaste needs both hands in view to verify the palm position.
 - **Practice view.** The mirror shows a dashed target for a correction. A dot marks the end of a stick, a ring marks a hand or foot position, and a reference line shows a limit or upright posture. The marks fade as you adjust. The on-screen guide follows the same correction as the voice and captions. If a direction cannot be drawn, a ring marks that same body part instead of pointing at a different limb. On a portrait phone, tap the instructor to enlarge or shrink the demonstration.
 - **Timed coaching.** Each asana moves through Enter, Align, Hold and Release. Single poses have 15–25 seconds of practice per side. Guided flows can vary the hold times, with longer breathing in Gentle Evening Unwind. A correction must persist for 1.5 seconds before the coach speaks it. The countdown pauses during questions and when the camera loses the required landmarks.
 - **Personalized guidance.** During live practice, YOGAI can request one short remark from Sarvam 105B each time you enter a pose or side. It sends the current practice context, including timing, form observations and comfort settings. The coach can offer a gentler option, acknowledge an adjustment or preview the next pose. If the audio is late or the moment has passed, the regular guidance continues. Remarks cannot change the session.
@@ -49,8 +49,8 @@ Voice coaching and routine descriptions support the 11 languages above. The Home
 | **Document AI** (`sarvam-vision-v1`) | `api/vision.ts` | Reads PDFs and photos. Uploaded and spoken notes then use the same checks for exercise restrictions. |
 | **Prism** (`sarvam-prism`) | `api/vision.ts`, `api/coach.ts`, `api/plan.ts` | Checks evidence for comfort adjustments and recognises less familiar voice commands. |
 | **Dictate** (`dictate-v1`) | `api/dictate.ts` | Turns a short recording into a note or routine request. Uses the raw transcript if the cleaned text is unavailable. |
-| **Token Factory** (`gemma4`) | `api/plan.ts` | Suggests a routine. The server checks each pose against the allowed list and your comfort preferences. |
-| **Translation** (`mayura:v1`, `sarvam-translate:v1`) | `api/translate.ts` | Translates the Home screen, the recap and the share card. The language pair determines which model handles it. |
+| **Token Factory** (`gemma4`) | `api/plan.ts` | Suggests a routine. The server checks each pose against the allowed list and your comfort preferences, and replaces a goal that conflicts with those preferences. |
+| **Translation** (`mayura:v1`, `sarvam-translate:v1`) | `api/translate.ts` | Translates the Home screen, the recap and the share card. Home uses pre-translated bundles and falls back to live translation when the source text changes. The language pair determines which model handles it. |
 
 ## Local setup
 
@@ -71,7 +71,7 @@ npx vercel dev
 
 Set `SARVAM_API_KEY` in `.env.local` for these functions. Without a key, the routine planner uses local rules, the recap keeps its original text, and posture tracking, timers and the demo still work.
 
-Run the checks locally. The tests use simulated service responses and do not require a key.
+Run the checks locally. There are 2,410 automated tests. The tests use simulated service responses and do not require a key.
 
 ```bash
 npm run typecheck
@@ -113,13 +113,14 @@ yogai/
 │   ├── audio/cues/       # Native cue text and available pre-generated audio
 │   └── models/           # On-device MediaPipe Pose and Silero VAD models
 ├── src/
-│   ├── engine/           # Pose evaluation, mirror math, session state machine, coaching arc, guardrails
-│   ├── vision/           # MediaPipe Pose Landmarker setup
-│   ├── voice/            # VAD, echo defense, cue playback, voice session
-│   ├── Camera.tsx        # Camera capture, framing and skeleton overlay
-│   ├── Home.tsx          # Home screen and flow selection
-│   ├── catalog.ts        # Asana catalog, flows and languages
-│   └── main.tsx          # App shell and practice screen
+│   ├── home-translations/ # Bundled Home screen translations for 22 languages
+│   ├── engine/            # Pose evaluation, mirror math, session state machine, coaching arc, guardrails
+│   ├── vision/            # MediaPipe Pose Landmarker setup
+│   ├── voice/             # VAD, echo defense, cue playback, voice session
+│   ├── Camera.tsx         # Camera capture, framing and skeleton overlay
+│   ├── Home.tsx           # Home screen and flow selection
+│   ├── catalog.ts         # Asana catalog, flows and languages
+│   └── main.tsx           # App shell and practice screen
 ├── tests/                # Vitest unit tests
 ├── vercel.json
 └── vite.config.ts
