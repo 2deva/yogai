@@ -39,7 +39,7 @@ const absence = anyOf(
   /नही|नाही|नहि|नेई|नै अछि|छैन|नसल्य|नास्ति|न विद्यते|न सन्ति|न वर्तते|नास्त्य|नङा|गैया|गौया|गैयो|मोनाखै|नासा/,
   /নেই|নাই|নয়|নহয়|পোৱা নগ’ল|নাথাকে|নাছিল|নহয়/,
   /નથી|નહિ|નહીં|ವಿಲ್ಲ|ಇಲ್ಲ|ಯಿಲ್ಲ|ഇല്ല|ില്ല|ନାହିଁ|ନାହି|ନାଇଁ|ନଥି|ਨਹੀਂ|ਨਹੀ|ਨਹਿਂ/,
-  /ல்லை|கிடையாது|లేదు|లేవు|లేని|లేదని|లేకుండా/,
+  /[இி]?ல்லை|கிடையாது|లేదు|లేవు|లేని|లేదని|లేకుండా/,
   /نہیں|نہيں|ناهي|ناهن|ڪونهي|ڪونھي|نٿو|ناہِ|چھُ?\s*نہ|نہٕ/,
   /ꯂꯩꯇ|ꯅꯥꯗꯦ|ꯅꯥꯇꯦ|ꯅꯥꯏꯗꯦ|ꯅꯥꯔꯣꯏ|ꯐꯪꯗꯦ|ᱵᱟᱝ|ᱵᱟᱹᱱᱩ|ᱵᱟᱱᱩ/,
   /\b(?:nahi+n?|nahee?n?|naahi|nein|nai|nei|noy|nathi|chh?aina|nasti|gaiya|illa|illai|illae|ledu|levu|leydhu|ledhu|naahe|leite|banu|bang)\b/,
@@ -55,7 +55,23 @@ const condition = anyOf(
   /चक्कर|रोक|प्रतिबंध|निर्बंध|बंदी|निषेध|बेराम|सावस्रिनि नट|বাধা|પ્રતિબંધ|ನಿರ್ಬಂಧ|നിയന്ത്രണ|କଟକଣା|ਰੋਕ|தடை|ఆంక్ష|پابندی/,
   /माथा घूम|মাথা ঘোর|মূৰ ঘূৰ|ચક્કર|ತಲೆಸುತ್ತ|തലകറക്ക|ମୁଣ୍ଡ ବୁଲ|ਚੱਕਰ|தலைச்சுற்ற|తల తిర|కళ్ళు తిర|چکر|چڪر/,
 )
-const withoutSymptom = /बिना|रहित|বিহীন|ছাড়া|વિના|વગર|ರಹಿತ|ல்லாத|ல்லாமல்/
+const withoutPrefix = /\bwithout\b|बिना|बिनु|विना(?= |$)|بغیر/
+const withoutSuffix = /के बिना|रहित|शिवाय|विना(?= |$)|বিহীন|ছাড়া|অবিহনে|વિના|વગર|ರಹಿತ|ವಿಲ್ಲದೆ|ഇല്ലാതെ|ବିନା|ਬਿਨਾਂ|[இி]?ல்லா(?:த|மல்)|[இி]ன்றி|లేకుండా|کے بغیر|کان سواءِ/
+const withoutSymptom = anyOf(withoutPrefix, withoutSuffix)
+// These symptoms can have their own negation without implying a movement
+// restriction. Keep them out of the affirmative condition vocabulary.
+const accompanying = anyOf(
+  /\b(?:swelling|o?edema|redness|bruising|numbness|tingling|fever|nausea|sujan|soojan)\b/,
+  /सूजन|सूज|सुन्निएको|शोथ[ःं]?|फुलाव|ফোলা|ফুলা|স্ফীতি|સોજ[ોા]|ଫୁଲା|ସୁଜନ|ਸੋਜ/,
+  /ಊತ|വീക്കം|വീക്കമ|வீக்கம்|வீக்கம|వాపు|سوجن|سوڄ/,
+)
+const beforeSymptom = anyOf(withoutPrefix, /\bno\b/)
+const afterSymptom = anyOf(withoutSuffix, absence, /ना(?= |$)/)
+const absentCompanion = new RegExp(
+  `(?:${beforeSymptom.source}) *(?:any |visible |significant )*(?:${accompanying.source})|` +
+  `(?:${accompanying.source}) *(?:${afterSymptom.source})`, 'u',
+)
+const alternative = /(?:^| )(?:or|nor|या|अथवा|किंवा|वा|বা|অথবা|કે|ಅಥವಾ|അല്ലെങ്കിൽ|କିମ୍ବା|ਜਾਂ|அல்லது|లేదా|یا|يا)(?= |$)/
 const negative = /\b(?:no|not|without|never|denies|denied|doesn['’]t|don['’]t|hasn['’]t|free of|free from|absent|none|resolved|nil|negative for|na)\b|(?:^|\s)(?:न|ना|मत|নাই|না|ન|ના|ନ|ਨਾ|نہ|مت|نه)(?=\s|$)/
 const clearance = /\b(?:cleared|unrestricted|asymptomatic|pain[- ]free|no contraindications?|ruled out)\b/
 const identifier = new RegExp(Object.entries(legacyTags).flat().join('|'))
@@ -71,6 +87,7 @@ const pending = anyOf(
   /\b(?:tak|jabtak|tabtak|jadon takk|jadun tagar|jabat|tabat|yavat|tavat|jaisar|varaku|varai|vare|porjonto|parjanta|parjyanta|sudhi|yotam|phaoba|habij|jestain)\b|(?:paryant|varege|samma|yasim|loi ?ke)\b/,
 )
 const movement = anyOf(
+  /\bno (?:arms?|hands?) (?:above|over|higher than) (?:(?:the|your|my) )?(?:shoulders?|head)\b/,
   /\b(?:sit|sits|sitting|crouch\w*|baith\w*|bosben|boshben|basantu|kurch\w*|koorch\w*|utkaar\w*|utkar\w*)\b/,
   /बैठ|बैस|बसू|बस्न|उकड़|उकड|टेक|उपविश|বস|বহি|ঝুঁক|নত হ|বাঁক|બેસ|વળ|બેઠ|ਬੈਠ|ਟੇਕ|ବସ|ଆଣ୍ଠେଇ|ଝୁକ/,
   /ಕುಳಿತ|ಕೂರ|ಮಂಡಿಯೂರ|ಬಾಗ|ಬಗ್ಗ|ഇരിക്ക|ഇരുന്ന|മുട്ടുകുത്ത|കുനി|அமர|உட்கார|குந்த|மண்டியிட|குனி|కూర్చ|మోకరిల్ల|వంగ/,
@@ -123,18 +140,48 @@ function classify(clause: string) {
   }
   if (clearance.test(clause)) return 'denial'
   if (directive) return 'limit'
-  if (negative.test(clause) && (condition.test(clause) || /\b(?:need|require|recommended|support)\b/.test(clause))) return 'denial'
-  if (withoutSymptom.test(clause) && condition.test(clause)) return 'denial'
+  const symptom = condition.test(clause) || accompanying.test(clause)
+  if (negative.test(clause) && (symptom || /\b(?:need|require|recommended|support)\b/.test(clause))) return 'denial'
+  if (withoutSymptom.test(clause) && symptom) return 'denial'
   // A bare absence such as “নেই” has no symptom or region to deny.
-  if (absence.test(clause) && (condition.test(clause) || mentionsRegion(clause))) return 'denial'
+  if (absence.test(clause) && (symptom || mentionsRegion(clause))) return 'denial'
   if (limit.test(clause)) return 'limit'
   return condition.test(clause) ? 'finding' : 'neutral'
+}
+
+// Only isolate a negated symptom if a finding remains. Keep shared denials
+// ("without swelling or knee pain") and any other negation or clearance.
+function scopeSymptoms(clause: string) {
+  if (!accompanying.test(clause) || !condition.test(clause)) return [clause]
+  const match = absentCompanion.exec(clause)
+  if (!match || classify(clause) !== 'denial') return [clause]
+  const before = clause.slice(0, match.index).trim()
+  const after = clause.slice(match.index + match[0].length).trim()
+  const rest = (before + ' ' + after).trim()
+  if (classify(rest) !== 'finding') return [clause]
+  if (condition.test(before)) {
+    if (alternative.test(before) || (condition.test(after) && !mentionsRegion(after))) return [clause]
+    // A region named after "without" belongs to the absent symptom.
+    return [before, clause.slice(match.index)]
+  }
+  if (match[0].startsWith('no ') || alternative.test(after)) return [clause]
+  return [rest, match[0]]
 }
 
 const boundary = /[.;!?\n।॥؛۔꯫᱾]|\b(?:but|however|although|though)\b|\s(?:लेकिन|परंतु|मगर|मात्र|पण|किंतु|কিন্তু|কিন্ত|પણ|ਪਰ|କିନ୍ତୁ|ஆனால்|కానీ|ಆದರೆ|പക്ഷേ|لیکن|مگر)\s/
 // Alternatives joined by "or" or its equivalents share a predicate, even
 // with repeated nouns ("no knee pain or shoulder pain").
-const conjunction = /[,،]|\s+(?:and|aur|ani|ebong|mattu|mariyu|matrum|और|आणि|आनी|आनि|आरो|ते|आ|औरि|र|च|এবং|আর|আৰু|અને|ಮತ್ತು|കൂടാതെ|ഒപ്പം|ଏବଂ|ਅਤੇ|மற்றும்|మరియు|اور|۽|تہٕ|ꯑꯃꯁꯨꯡ|ᱟᱨ)\s+/
+const conjunction = anyOf(
+  /[,،]|\s+(?:and|aur|ani|ebong|mattu|mariyu|matrum|और|आणि|आनी|आनि|आरो|ते|आ|औरि|र|च|এবং|আর|আৰু|અને|ಮತ್ತು|കൂടാതെ|ഒപ്പം|ଏବଂ|ਅਤੇ|மற்றும்|మరియు|اور|۽|تہٕ|ꯑꯃꯁꯨꯡ|ᱟᱨ)\s+/,
+  // पर and پر can also mean "on". Require predicates on both sides.
+  / (?:पर|परन्तु|किन्तु|तर|नाथाय|पूण|मुदा|তবে|কিন্তুও|എന്നാൽ|پر|ꯑꯗꯨꯕꯨ|ᱢᱮᱱᱠᱷᱟᱱ|lekin|magar|par) /,
+)
+const consequence = anyOf(
+  /:| (?:so|therefore|hence|isliye|isiliye|इसलिए|इसलिये|इसीलिए|त्यामुळे|म्हणून|त्यसैले|तसर्थ|तस्मात्|अतः|बेखायनो|इसलेई|देखून|तेँ|एहि लेल) /,
+  / (?:তাই|সুতরাং|সেয়ে|সেয়ে|તેથી|એટલે|ಆದ್ದರಿಂದ|ಹಾಗಾಗಿ|അതുകൊണ്ട്|അതിനാൽ|ତେଣୁ|ਇਸ ਲਈ|ਇਸ ਕਰਕੇ|ஆகவே|எனவே|அதனால்|కాబట్టి|అందుకే|అందువల్ల) /,
+  / (?:اس لیے|اس لئے|تنهنڪري|امہٕ موجوب|ꯃꯔꯝ ꯑꯗꯨꯅ|ᱚᱱᱟ ᱠᱷᱟᱛᱤᱨ) /,
+)
+const separators = new RegExp('(' + conjunction.source + '|' + consequence.source + ')', 'u')
 // An incidental movement ("shoulders on overhead reach") is a qualifier.
 // Split it off only when it carries its own instruction or finding.
 const predicate = anyOf(condition, identifier, negativeImperative, prohibited, clearance, absence, limit, pending)
@@ -146,13 +193,20 @@ function* clauses(text: string) {
     // negative starts a new clause even if its spoken verb is unfamiliar.
     let clause = ''
     let hasPredicate = false
-    for (const part of sentence.split(conjunction)) {
-      const next = part.trim()
+    const parts = sentence.split(separators)
+    for (let i = 0; i < parts.length; i += 2) {
+      const next = parts[i].trim()
       if (!next) continue
       const hasNextPredicate = predicate.test(next) || hasDirective(next)
       const negated = negative.test(next)
-      if (hasPredicate && (hasNextPredicate || negated)) {
-        yield clause
+      // A colon can introduce the value of a finding ("pain: none").
+      // Keep a regionless instruction with the finding it relies on.
+      const result = i > 0 && consequence.test(parts[i - 1])
+      const split = result
+        ? classify(next) === 'limit' && (mentionsRegion(next) || classify(clause + ' ' + next) !== 'limit')
+        : hasNextPredicate || negated
+      if (hasPredicate && split) {
+        yield* scopeSymptoms(clause)
         clause = ''
         hasPredicate = false
       }
@@ -161,7 +215,7 @@ function* clauses(text: string) {
       // shoulder pain” instead shares the denial across the bare regions.
       hasPredicate ||= hasNextPredicate || (negated && !mentionsRegion(next))
     }
-    if (clause) yield clause
+    if (clause) yield* scopeSymptoms(clause)
   }
 }
 
@@ -174,6 +228,7 @@ function context(clause: string) {
   return {
     pain: pain.test(clause),
     injury: injury.test(clause),
+    accompanyingOnly: accompanying.test(clause) && !condition.test(clause) && !clearance.test(clause),
     past: historical.test(clause),
     rest: atRest.test(clause),
     moving: active.test(clause) || movement.test(clause),
@@ -181,7 +236,7 @@ function context(clause: string) {
 }
 type Context = ReturnType<typeof context>
 function independent(finding: Context, denial: Context) {
-  return (denial.past && !finding.past) ||
+  return denial.accompanyingOnly || (denial.past && !finding.past) ||
     (denial.rest && finding.moving) || (denial.moving && finding.rest) ||
     (denial.injury && !denial.pain && finding.pain && !finding.injury) ||
     (denial.pain && !denial.injury && finding.injury && !finding.pain)
