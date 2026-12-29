@@ -105,16 +105,16 @@ it('groups all single poses by posture for quick practice', () => {
   }
 })
 
-it('starts the cycle with the active language and exposes only that question to screen readers', () => {
+it('starts with the screen language independently of the voice selection and exposes only that question to readers', () => {
   expect(Object.keys(voiceExample).sort()).toEqual(Object.keys(languages).filter(c => c !== 'unknown').sort())
   for (const language of Object.keys(voiceExample) as (keyof typeof voiceExample)[]) {
-    const html = renderToStaticMarkup(createElement(Home, { start: () => {}, language }))
+    const html = renderToStaticMarkup(createElement(Home, { start: () => {}, language, voiceLanguage: 'bn-IN' }))
     const question = voiceExample[language]
     const quotes = [...html.matchAll(/<q lang="([^"]+)"([^>]*)>([^<]+)<\/q>/g)]
     expect(quotes).toHaveLength(11)
     expect([quotes[0][1], quotes[0][3]]).toEqual([language, question])
     expect(quotes.filter(([, , attrs]) => !attrs.includes('aria-hidden="true"'))).toEqual([quotes[0]])
-    expect(html).not.toContain('<select')
+    expect(html).not.toMatch(/<select|Voice language/)
     expect(html).not.toContain('Auto-detect')
     const s = practicing(trial)
     const live = {
@@ -126,6 +126,14 @@ it('starts the cycle with the active language and exposes only that question to 
     expect(localIntent(question, context, language)).toEqual(answer)
     expect(localIntent(question, context)).toEqual(answer)
   }
+})
+
+it('retains the full question cycle when the screen language has no voice examples', () => {
+  const html = renderToStaticMarkup(createElement(Home, { start: () => {}, language: 'ks-IN', voiceLanguage: 'ta-IN' }))
+  const codes = [...html.matchAll(/<q lang="([^"]+)"/g)].map(match => match[1])
+  expect(codes[0]).toBe('en-IN')
+  expect(codes.sort()).toEqual(Object.keys(voiceExample).sort())
+  expect(html).not.toMatch(/Voice language|Auto-detect/)
 })
 
 it.each([

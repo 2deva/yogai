@@ -31,8 +31,14 @@
   }
   function fits() {
     const root = frame.contentDocument.documentElement
+    const bar = find('.cal') ? '.controls' : '.voicebar'
+    const selector = rect(bar + ' select[aria-label="Voice language"]')
     return root.scrollHeight === root.clientHeight &&
       root.scrollWidth === root.clientWidth &&
+      inside(selector, rect(bar)) &&
+      !find('header select') &&
+      (bar === '.controls' || (selector.left >= rect('.orb').right &&
+        (selector.right <= rect('.voice-copy').left || selector.bottom <= rect('.voice-copy').top))) &&
       find('.controls').getBoundingClientRect().bottom <= root.clientHeight
   }
   const rect = selector => find(selector).getBoundingClientRect()
@@ -286,9 +292,12 @@
             (box.top < rect('.hero-scene').bottom && box.right >= portrait.left + .15 * portrait.width))
           throw Error('Clipped or overlapping voice example at ' + w + '×' + h)
         const credit = rect('.brand small')
+        const picker = rect('.screen-language')
+        const demo = rect('.try-demo')
         if (!inside(credit, rect('header')) || credit.left !== rect('.brand span').left ||
-            credit.right >= rect('.try-demo').left)
-          throw Error('Misaligned or overlapping brand credit at ' + w + '×' + h)
+            !inside(picker, viewport) || !inside(demo, viewport) ||
+            rect('.brand').right >= picker.left || picker.right >= demo.left)
+          throw Error('Misaligned or overlapping Home controls at ' + w + '×' + h)
         checkFlowCards('unknown')
         if (![360, 390, 1280].includes(w)) continue
         for (const language of Object.keys(scripts)) {
@@ -306,6 +315,78 @@
     }
   }
 
+  async function checkHomeLanguage() {
+    const app = frame.contentWindow
+    const page = frame.contentDocument
+    const trigger = find('.screen-language')
+    const list = find('#screen-options')
+    const option = code => list.querySelector('bdi[lang="' + code + '"]').parentElement
+    const open = async () => {
+      trigger.click()
+      await until(() => trigger.ariaExpanded === 'true' && list.contains(page.activeElement),
+        'Screen language picker did not open or receive focus')
+    }
+    const key = key => page.activeElement.dispatchEvent(new app.KeyboardEvent('keydown', { key, bubbles: true }))
+    await open()
+    if (list.children.length !== 23 || page.activeElement !== option('en-IN') ||
+        !inside(rect('.language-popover'), { top: 0, left: 0, right: app.innerWidth, bottom: app.innerHeight }))
+      throw Error('Screen language options do not fit')
+    key('ArrowDown')
+    await until(() => page.activeElement === option('hi-IN'), 'Arrow navigation failed')
+    key('Escape')
+    await until(() => trigger.ariaExpanded === 'false' && page.activeElement === trigger,
+      'Escape did not restore focus to the language button')
+    await open()
+    find('main').dispatchEvent(new app.PointerEvent('pointerdown', { bubbles: true }))
+    await until(() => trigger.ariaExpanded === 'false', 'Outside click did not close the picker')
+
+    const originalFetch = app.fetch
+    let requests = 0
+    let finishSlowRequest
+    app.fetch = async (url, init) => {
+      if (url !== '/api/translate') return originalFetch.call(app, url, init)
+      const { texts, target_language_code: code } = JSON.parse(init.body)
+      requests++
+      if (code === 'hi-IN') return Response.json({ texts, target_language_code: code, fallback: true })
+      if (code === 'ks-IN') await new Promise(resolve => { finishSlowRequest = resolve })
+      const sample = code === 'ur-IN' ? 'اپنی رفتار تلاش کریں۔' : 'உங்கள் பயிற்சியைத் தொடங்குங்கள்.'
+      return Response.json({ texts: texts.map(() => sample), target_language_code: code, fallback: false })
+    }
+    try {
+      await open()
+      option('hi-IN').click()
+      await until(() => find('.language-notice') && find('main').lang === 'en-IN',
+        'A failed translation did not preserve English')
+      await open()
+      option('ks-IN').click()
+      await until(() => finishSlowRequest && find('.translating') && find('main').lang === 'en-IN',
+        'The current page disappeared while translating')
+      for (const code of ['ta-IN', 'ur-IN', 'ta-IN', 'en-IN']) {
+        await open()
+        const before = requests
+        const cached = code === 'en-IN' || (code === 'ta-IN' && find('main').lang === 'ur-IN')
+        option(code).click()
+        await until(() => find('main').lang === code && !find('.translating'), 'Failed to switch to ' + code)
+        if (finishSlowRequest) {
+          finishSlowRequest()
+          finishSlowRequest = undefined
+          await wait(50)
+        }
+        if (app.localStorage.getItem('yogai-home-language') !== code || find('main').lang !== code)
+          throw Error('A stale translation overwrote the selected language')
+        if (cached && before !== requests) throw Error('Repeated a cached Home translation')
+        const rtl = code === 'ur-IN'
+        if (find('main').dir !== (rtl ? 'rtl' : 'ltr') || find('.hero q').lang !== (rtl ? 'en-IN' : code) ||
+            page.documentElement.scrollWidth > page.documentElement.clientWidth ||
+            rect('.brand').right >= rect('.screen-language').left ||
+            rect('.screen-language').right >= rect('.try-demo').left)
+          throw Error('Incorrect Home direction, header or voice example for ' + code)
+      }
+    } finally {
+      app.fetch = originalFetch
+    }
+  }
+
   async function checkRecap(language) {
     const app = frame.contentWindow
     const originalFetch = app.fetch
@@ -316,7 +397,7 @@
       if (url !== '/api/translate') return originalFetch.call(app, url, init)
       const { texts, target_language_code: code } = JSON.parse(init.body)
       requests.push(code)
-      const sample = code === 'ml-IN' ? indic : code === language ? 'ଅଭ୍ୟାସ ସମ୍ପୂର୍ଣ୍ଣ ହେଲା।' : rtl
+      const sample = code === 'ml-IN' ? indic : code === language ? 'अभ्यास पूरा हुआ।' : rtl
       return Response.json({ texts: texts.map(() => sample) })
     }
     try {
@@ -372,34 +453,50 @@
     const size = selector => parseFloat(frame.contentWindow.getComputedStyle(find(selector)).fontSize)
     if (size('.metrics strong') < (width > height ? 44 : 28) || size('.coach-line') < 20)
       throw Error('The timer or coach caption is too small')
-    const select = find('select')
+    const select = find('.voicebar select[aria-label="Voice language"]')
     if (select.value !== 'unknown') throw Error('Auto-detection should start enabled')
     for (const [code, name] of Object.entries(languages)) {
       select.value = code
       select.dispatchEvent(new Event('change', { bubbles: true }))
-      await until(() => find('.lang span').textContent === name &&
+      await until(() => find('.voice-language span').textContent === name &&
         hasGuidance(code) && previewFits() && fits(), 'Caption or preview layout failed for ' + code)
     }
     find('.placeholder button').click()
     await until(() => find('.cal .camstatus')?.textContent === 'Camera unavailable' &&
       fits(), 'Calibration fallback failed')
+    const calibration = find('.cal .controls select[aria-label="Voice language"]')
+    if (calibration.value !== select.value) throw Error('Calibration lost the voice language')
+    calibration.value = 'hi-IN'
+    calibration.dispatchEvent(new Event('change', { bubbles: true }))
+    await until(() => find('.voice-language span').textContent === languages['hi-IN'] && fits(),
+      'Changing the voice language during calibration failed')
     const camera = find('.cal .camera').getBoundingClientRect()
     if (camera.width < width * 0.6 || camera.height < height * 0.6)
       throw Error('The camera should dominate calibration')
     const slot = find('.cal .camera-slot').cloneNode(true)
     find('.cal .primary').click()
-    await until(() => find('.placeholder') && fits(), 'Preview did not resume')
+    await until(() => find('.placeholder') && fits() && hasGuidance(calibration.value), 'Preview did not resume')
     if (width > height) checkLayouts(slot)
     const app = frame.contentWindow
+    // Keep fixture translations and preferences out of the browser's saved data.
+    const storage = new Map()
+    Object.defineProperty(app, 'localStorage', { configurable: true, value: {
+      getItem: key => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: key => storage.delete(key),
+    } })
     app.history.back()
     await until(() => find('.hero') && !app.location.hash, 'Back did not return to Home')
     if (find('header select') || find('.start-row .primary').textContent.trim() !== 'Try seated coaching')
       throw Error('Unexpected language selector or pose subtitle on Home')
-    checkFlowCards(select.value)
+    checkFlowCards('en-IN')
     if (width > height) checkHomeLayouts()
+    await checkHomeLanguage()
     find('.try-demo').click()
     await until(() => seatedPreview() && app.location.hash === '#session', 'Try demo opened a different practice')
-    await checkRecap(select.value)
+    if (find('.voice-language select').value !== calibration.value)
+      throw Error('The Home picker changed the voice language')
+    await checkRecap(calibration.value)
     find('.next-flow').click()
     await until(() => find('.placeholder') && app.location.hash === '#session', 'Recommended preview failed')
     find('.controls button:last-child').click()

@@ -30,7 +30,8 @@ import { documentLanguages, type DocumentLanguage } from './engine/noteTypes'
 import { recapDirection, recapText, translateRecap, type RecapText } from './recapTranslation'
 import { coachLanguage } from './engine/coachLanguage'
 import { Lotus } from './Art'
-import { adaptationQuestion, Home, trial } from './Home'
+import { adaptationQuestion, trial } from './Home'
+import { HomePage } from './HomePage'
 import { Camera, requestCamera } from './Camera'
 import { useVoice } from './voice/useVoice'
 import { guideCaption, voicePresentation, type Guide } from './voice/sessionGuide'
@@ -96,6 +97,7 @@ function PreviewQueue({ state }: { state: SessionState }) {
 
 function Practice({
   language,
+  setLanguage,
   detected,
   setDetected,
   exit,
@@ -107,6 +109,7 @@ function Practice({
   microphone,
 }: Partial<ReturnType<typeof requestPracticeMedia>> & {
   language: Language
+  setLanguage: (language: Language) => void
   detected: Language
   setDetected: (language: Language) => void
   exit: AbortSignal
@@ -138,7 +141,7 @@ function Practice({
   const copy = coachLanguage(code)
   const saved = useStore(preferences)
   const { guardrails } = s.comfort
-  const { status } = useStore(noteScan)
+  const { status, summary: scanSummary } = useStore(noteScan)
   useLayoutEffect(() => {
     session.setState(current => updatePlan(current, saved.guardrails))
   }, [saved.guardrails])
@@ -253,6 +256,25 @@ function Practice({
   }
   const micState = voice.listening ? 'Listening' : voice.state === 'Listening' ? 'Idle' : voice.state
   const label = voiceLabel[micState] ?? micState
+  const voiceLanguage = (
+    <label className="pill voice-language">
+      Voice: <span lang={language === 'unknown' ? 'en' : language}>
+        {languages[language]}
+      </span>
+      <ChevronDown />
+      <select
+        aria-label="Voice language"
+        value={language}
+        onChange={e => setLanguage(e.target.value as Language)}
+      >
+        {Object.entries(languages).map(([code, name]) => (
+          <option value={code} key={code} lang={code === 'unknown' ? 'en' : code}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
   const heard = voice.transcript
   const answer = voice.reply?.speech_text || voice.reply?.caption_text
   const { inDialogue, line } = voicePresentation(s.inTurn, voice, caption, guide.language)
@@ -269,7 +291,9 @@ function Practice({
           </p>
         </div>
       )}
-      {status && <small className="scan-status" role="status">{status}</small>}
+      {status && <small className="scan-status" role="status">
+        {scanSummary && <><bdi>{scanSummary}</bdi> </>}{status}
+      </small>}
       {(s.swaps.length > 0 || guardrails.length > 0) && (
         <div className="swap-note" role="status">
           <Badges guardrails={guardrails} /> {s.swaps.map(swapLabel).join(' · ')}
@@ -388,6 +412,7 @@ function Practice({
           <button className="pill" onClick={home}>
             Back
           </button>
+          {voiceLanguage}
           <button className="pill primary" onClick={bypass}>
             <CameraOff />
             Guided preview
@@ -423,34 +448,39 @@ function Practice({
               </span>
             </button>
             <span id="mic-status" className="sr-only" role="status" aria-live="polite">{label}</span>
-            <div className="voice-text" aria-live="polite">
-              {inDialogue ? (
-                <small className={'mode-pill dialogue-pill state-' + micState.toLowerCase()}>
-                  {voice.state === 'Thinking' ? copy.thinking
-                    : voice.listening ? copy.listening : copy.coach}
-                </small>
-              ) : (
-                <small lang={guide.language} className={'mode-pill phase-pill phase-' + currentBeat.phase}>
-                  {caption.pill}
-                </small>
-              )}
-              {inDialogue && heard && (
-                <small className="heard">
-                  <b>You:</b> {heard}
-                </small>
-              )}
-              <span
-                lang={inDialogue ? voice.reply?.language_code ?? guide.language : guide.language}
-                className={'coach-line' + (inDialogue && answer ? ' is-reply' : ' is-cue')}
-              >
-                {line}
-              </span>
-              {suggestChange && (
-                <small lang={guide.language} className="voice-example">
-                  <Mic size={13} aria-hidden="true" />
-                  <q>{adaptationQuestion(guide.language, pose.slug.startsWith('seated-') && !s.comfort.shoulders && !s.comfort.back)}</q>
-                </small>
-              )}
+            <div className="voice-text">
+              <div className="voice-meta">
+                {inDialogue ? (
+                  <small className={'mode-pill dialogue-pill state-' + micState.toLowerCase()}>
+                    {voice.state === 'Thinking' ? copy.thinking
+                      : voice.listening ? copy.listening : copy.coach}
+                  </small>
+                ) : (
+                  <small lang={guide.language} className={'mode-pill phase-pill phase-' + currentBeat.phase}>
+                    {caption.pill}
+                  </small>
+                )}
+                {voiceLanguage}
+              </div>
+              <div className="voice-copy" aria-live="polite">
+                {inDialogue && heard && (
+                  <small className="heard">
+                    <b>You:</b> {heard}
+                  </small>
+                )}
+                <span
+                  lang={inDialogue ? voice.reply?.language_code ?? guide.language : guide.language}
+                  className={'coach-line' + (inDialogue && answer ? ' is-reply' : ' is-cue')}
+                >
+                  {line}
+                </span>
+                {suggestChange && (
+                  <small lang={guide.language} className="voice-example">
+                    <Mic size={13} aria-hidden="true" />
+                    <q>{adaptationQuestion(guide.language, pose.slug.startsWith('seated-') && !s.comfort.shoulders && !s.comfort.back)}</q>
+                  </small>
+                )}
+              </div>
             </div>
           </div>
           {needsAudioGesture && !voice.micOn && (
@@ -655,59 +685,27 @@ function App() {
     setMedia(undefined)
     setPage(next)
   }
+  if (screen === 'home')
+    return <HomePage start={start} home={home} exit={exit} voiceLanguage={language === 'unknown' ? detected : language} />
+
   return (
     <>
       <header>
-        <nav className={screen === 'home' ? 'home-shell' : undefined}>
+        <nav>
           <button className="brand" onClick={home}>
-            <Lotus />
-            {screen === 'home' ? (
-              <span>YOGAI<small aria-hidden="true">Powered by Sarvam AI</small></span>
-            ) : 'YOGAI'}
+            <Lotus />YOGAI
           </button>
-          <div className="actions">
-            {(screen === 'session' || screen === 'calibration') && (
-              <label className="pill lang">
-                <Globe2 />
-                <span lang={language === 'unknown' ? 'en' : language}>
-                  {languages[language]}
-                </span>
-                <ChevronDown />
-                <select
-                  aria-label="Voice language"
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value as Language)}
-                >
-                  {Object.entries(languages).map(([code, name]) => (
-                    <option value={code} key={code}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {screen === 'home' && (
-              <button
-                className="pill try-demo"
-                onClick={() => start(trial, true)}
-              >
-                <AudioLines />
-                Try demo
-              </button>
-            )}
-          </div>
         </nav>
       </header>
-      <main className={screen === 'home' ? 'home-shell' : undefined}>
-        {screen === 'home' ? (
-          <Home start={start} exit={exit} language={language === 'unknown' ? detected : language} />
-        ) : screen === 'recap' ? (
+      <main>
+        {screen === 'recap' ? (
           <Recap home={home} start={start} result={page.summary ?? exampleRecap} />
         ) : (
           <Practice
             {...media}
             exit={exit}
             language={language}
+            setLanguage={setLanguage}
             detected={detected}
             setDetected={setDetected}
             home={home}

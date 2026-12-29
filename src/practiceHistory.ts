@@ -1,4 +1,4 @@
-import { flows, poses, type FlowId, type Language } from './catalog'
+import { flows, isCustomRoutine, poses, type FlowId, type Language } from './catalog'
 import { poseName } from './engine/guidedLines'
 import { recapLanguage } from './engine/recapLanguage'
 import { observedAlignment, sessionFlow, type MovementMetrics, type PoseMetrics, type SessionState } from './engine/sessionMachine'
@@ -22,6 +22,7 @@ const limit = 10
 type SessionRecord = ReturnType<typeof observedAlignment> & {
   date: string
   flow: string
+  custom?: boolean
   duration: number
   poses: number
   correctionsFixed: number
@@ -112,6 +113,7 @@ export function saveSession(s: SessionState) {
   const entry: SessionRecord = {
     date: new Date().toISOString(),
     flow: sessionFlow(s),
+    custom: isCustomRoutine(s.request) || undefined,
     duration: s.elapsed,
     poses: s.completed,
     ...observedAlignment(s),

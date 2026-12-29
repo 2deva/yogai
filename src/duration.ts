@@ -1,6 +1,10 @@
 /** Whole-minute estimates for the flow picker. */
+export function roundedMinutes(totalSeconds: number) {
+  return Math.max(1, Math.round(totalSeconds / 60))
+}
+
 export function formatMinutes(totalSeconds: number) {
-  return Math.max(1, Math.round(totalSeconds / 60)) + ' min'
+  return roundedMinutes(totalSeconds) + ' min'
 }
 
 // Recaps show completed seconds, even when the hold spans several minutes.

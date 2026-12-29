@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { ChevronDown, Clock3, Leaf, Play } from 'lucide-react'
 import { Badges } from './Badges'
 import { PosePoster } from './ComfortPose'
-import { SpeakButton, type HomeMic } from './Dictation'
+import { dictationStatus, SpeakButton, type HomeMic } from './Dictation'
 import { languages, poses, type Language, type PracticeRequest } from './catalog'
 import { comfortMode, practicePlan } from './engine/comfort'
 import { legacyTags } from './engine/noteTypes'
 import { offlineRoutine, requestedMinutes, routineLanguage, type RoutinePlan } from './engine/routinePlan'
-import { poseName } from './engine/guidedLines'
+import { homeDuration, homePoses, homeSeconds, originalText, type HomeText } from './homeCopy'
+import { routineCopy } from './routineCopy'
 
 type Start = (request: PracticeRequest) => void
 
@@ -76,14 +77,7 @@ export async function createRoutine(prompt: string, language: Language, guardrai
   return offlineRoutine(code, guardrails, prompt)
 }
 
-function formatRoutineLength(seconds: number) {
-  const minutes = Math.floor(seconds / 60)
-  const rest = seconds % 60
-  if (!minutes) return `${seconds} s`
-  return rest ? `${minutes} min ${rest} s` : `${minutes} min`
-}
-
-export function RoutinePreview({ plan, start }: { plan: RoutinePlan; start: Start }) {
+export function RoutinePreview({ plan, start, t = originalText }: { plan: RoutinePlan; start: Start; t?: HomeText }) {
   const { title, goal, poseIndices, holdSeconds, estimatedSeconds, guardrails, language_code, rounds } = plan
   const comfort = comfortMode(guardrails)
   const steps = previewSteps(plan)
@@ -93,26 +87,34 @@ export function RoutinePreview({ plan, start }: { plan: RoutinePlan; start: Star
       <div>
         <h3 lang={language_code} dir="auto">{title}</h3>
         <p lang={language_code} dir="auto">{goal}</p>
-        <Badges guardrails={guardrails} />
-        <div className="meta"><Clock3 />{formatRoutineLength(estimatedSeconds)} <i /> {shown.length} {shown.length === 1 ? 'pose' : 'poses'}{rounds === 2 && <> <i /> 2 rounds</>}</div>
+        <Badges guardrails={guardrails} t={t} />
+        <div className="meta">
+          <Clock3 />{homeDuration(estimatedSeconds, t)} <i /> {homePoses(shown.length, t)}
+          {rounds === 2 && <> <i /> {t(routineCopy.twoRounds)}</>}
+        </div>
       </div>
-      <ol className="strip" aria-label="Routine poses" lang={language_code}>
+      <ol className="strip" aria-label={t(routineCopy.poses)}>
         {shown.map((id, i) => (
           <li key={i}>
             <PosePoster pose={poses[id]} comfort={comfort} />
-            {poseName(poses[id].slug, language_code)}
-            {holdSeconds && <small>{holdSeconds[i]} s{poses[id].activeScreenSide && ' × 2'}</small>}
+            {t(poses[id].name)}
+            {holdSeconds && (
+              <small>
+                {homeSeconds(holdSeconds[i], t)}
+                {poses[id].activeScreenSide && <> <bdi dir="ltr">× 2</bdi></>}
+              </small>
+            )}
           </li>
         ))}
       </ol>
       <button className="pill primary" onClick={() => start({ title, poseIndices, holdSeconds, guardrails, language_code })}>
-        <Play size={16} fill="currentColor" /> Start routine
+        <Play size={16} fill="currentColor" /> {t(routineCopy.start)}
       </button>
     </article>
   )
 }
-export function CustomRoutine({ start, mic, guardrails, language }: {
-  start: Start; mic: HomeMic; guardrails: string[]; language: Language
+export function CustomRoutine({ start, mic, guardrails, language, t = originalText }: {
+  start: Start; mic: HomeMic; guardrails: string[]; language: Language; t?: HomeText
 }) {
   const [prompt, setPrompt] = useState('')
   const [spoken, setSpoken] = useState<Language>()
@@ -146,12 +148,12 @@ export function CustomRoutine({ start, mic, guardrails, language }: {
     }}>
       <summary>
         <Leaf size={20} />
-        <span>Create your own routine <small>Say or type what you need.</small></span>
+        <span>{t(routineCopy.title)} <small>{t(routineCopy.description)}</small></span>
         <ChevronDown size={18} />
       </summary>
       <form onSubmit={event => { event.preventDefault(); void create() }}>
         <div className="routine-request">
-          <input type="text" aria-label="What would you like to practise?" placeholder="A gentle break at my desk"
+          <input type="text" aria-label={t(routineCopy.request)} placeholder={t(routineCopy.placeholder)}
             dir="auto" maxLength={1000} value={prompt} disabled={!!pending || !!recording}
             onChange={event => {
               setPrompt(event.target.value)
@@ -159,7 +161,7 @@ export function CustomRoutine({ start, mic, guardrails, language }: {
               setPlan(undefined)
               setSpoken(undefined)
             }} />
-          <SpeakButton mic={mic} purpose="routine" disabled={!!pending} status={setStatus}
+          <SpeakButton mic={mic} purpose="routine" disabled={!!pending} status={setStatus} t={t}
             receive={({ text, language_code }) => {
               setPrompt(text.slice(0, 1000))
               setSpoken(voiceLanguage(language_code) ? language_code : undefined)
@@ -167,15 +169,14 @@ export function CustomRoutine({ start, mic, guardrails, language }: {
             }} />
         </div>
         <button className="pill scan-note" disabled={!prompt.trim() || !!pending || !!recording}>
-          {pending ? 'Creating…' : 'Create routine'}
+          {t(pending ? routineCopy.creating : routineCopy.create)}
         </button>
       </form>
       <div role="status">
-        {recording && <p>{recording === 'opening' ? 'Waiting for microphone…' : recording === 'sending'
-          ? 'Writing your request…' : 'Listening for up to 15 seconds. Tap to stop.'}</p>}
-        {status && <p>{status}</p>}
-        {plan?.fallback && !recording && <p>Here’s a simple routine. Check that each pose feels right for you.</p>}
-        {plan && !recording && <RoutinePreview plan={plan} start={start} />}
+        {recording && <p>{t(dictationStatus(recording, 'routine'))}</p>}
+        {status && <p>{t(status)}</p>}
+        {plan?.fallback && !recording && <p>{t(routineCopy.fallback)}</p>}
+        {plan && !recording && <RoutinePreview plan={plan} start={start} t={t} />}
       </div>
     </details>
   )

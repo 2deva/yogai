@@ -2,13 +2,15 @@ import { Children, createElement, isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import { Home } from '../src/Home'
+import { homeCopy, homeSources, homeText } from '../src/homeCopy'
+import { noteScan, noteCopy } from '../src/engine/healthNote'
 import { HomeHero } from '../src/HomeHero'
 import { RoutinePreview, createRoutine, previewSteps } from '../src/CustomRoutine'
 import { SpeakButton, useDictation } from '../src/Dictation'
 import { languages, type Language, type PracticeRequest } from '../src/catalog'
 import { savePreferences, preferences } from '../src/engine/guardrails'
 import { fallbackRoutine, offlineRoutine } from '../src/engine/routinePlan'
-import { practiceHistory, sessionFlow } from '../src/practiceHistory'
+import { practiceHistory, saveSession, sessionFlow } from '../src/practiceHistory'
 import { initial, targetMs, tick, updatePlan } from '../src/engine/sessionMachine'
 import { finishHold, practicing } from './sessionFixture'
 
@@ -17,6 +19,7 @@ vi.mock('zustand', () => ({ useStore: (store: { getState(): unknown }) => store.
 afterEach(() => {
   vi.unstubAllGlobals()
   savePreferences()
+  noteScan.setState({ reading: false, status: '' })
 })
 
 it('only breathes while the hero and the document are visible, and stops observing on exit', () => {
@@ -85,9 +88,54 @@ it('groups the note actions before the collapsed voice and text builder, then li
   for (const label of ['Speak your request', 'Create routine', 'type="text"'])
     expect(panel).toContain(label)
   expect(panel).not.toContain('Start routine')
-  expect(html).not.toMatch(/<select|Auto-detect|Read recap in|Two beginner poses|Mountain → Raised Arms/)
+  expect(html).not.toMatch(/<select|Voice language|Auto-detect|Read recap in|Two beginner poses|Mountain → Raised Arms/)
   expect(network).not.toHaveBeenCalled()
   expect(microphone).not.toHaveBeenCalled()
+})
+
+it('translates comfort, routine and history labels while keeping personal text out of the dictionary', () => {
+  const summary = 'कंधे को आराम दें।'
+  const title = 'My lunchtime stretch'
+  const history = { date: '2026-12-28', flow: title, duration: 90000,
+    poses: 5, correctionsFixed: 2, scope: null, alignment: null }
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => key === 'yogai-recent-sessions' ? JSON.stringify([history]) : null,
+  })
+  savePreferences({ summary, guardrails: ['balance-support'], disclaimer: homeCopy.disclaimer })
+  noteScan.setState({ status: noteCopy.unavailable })
+  const source = homeSources('ur-IN')
+  expect(source).not.toContain(title)
+  expect(source).not.toContain(summary)
+  const t = homeText('ur-IN', new Map(source.map(line => [line, '[' + line + ']'])))
+  const html = renderToStaticMarkup(createElement(Home, { start: vi.fn(), language: 'ur-IN', t }))
+  for (const label of [
+    'Comfort note', 'Try a sample', 'Upload a note', 'Speak a note', 'No balance holds', 'Remove balance support',
+    noteCopy.unavailable, homeCopy.disclaimer, 'Clear note', 'Start adapted seated practice', 'Create your own routine',
+    'A gentle break at my desk', 'Speak your request', 'Create routine', 'Recent sessions', 'Seated', 'Standing',
+  ]) expect(html).toContain('[' + label + ']')
+  expect(html).toContain('[Tree] ← [Mountain]')
+  expect(html).toContain('1 [minute] 30 [seconds] · 2 [corrections fixed]')
+  expect(html).toContain('3 [yoga poses]')
+  expect(html).toContain('<bdi>' + summary + '</bdi>')
+  expect(html).toContain('dir="auto">' + title + '</strong>')
+})
+
+it('keeps custom history titles even when they match catalog names or IDs', () => {
+  const data = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+  })
+  for (const title of ['Mountain', 'desk']) {
+    const request = { ...fallbackRoutine('Stretch', 'en-IN', []), title }
+    saveSession({ ...initial(request), elapsed: 5000 })
+  }
+  saveSession({ ...initial([0]), elapsed: 5000 })
+  const html = renderToStaticMarkup(createElement(Home, { start: vi.fn(), language: 'hi-IN' }))
+  const history = html.split('<details class="recent">')[1].split('</details>')[0]
+  expect(history).toContain('dir="auto">desk</strong>')
+  expect(history).toContain('dir="auto">Mountain</strong>')
+  expect(history).toContain('dir="auto">' + homeText('hi-IN')('Mountain') + '</strong>')
 })
 
 function findButton(tree: ReactNode): (() => void) | undefined {

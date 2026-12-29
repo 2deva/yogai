@@ -2,8 +2,16 @@ import { createStore } from 'zustand/vanilla'
 import { useStore } from 'zustand'
 import { Mic, Square, X } from 'lucide-react'
 import { dictateClip, recordClip, type ClipPurpose, type Dictation } from './voice/dictateClient'
+import { originalText, type HomeText } from './homeCopy'
+import { dictationCopy } from './routineCopy'
 
 type Capture = { controller: AbortController; purpose: ClipPurpose; phase: 'opening' | 'recording' | 'sending'; stop?: () => void }
+
+export function dictationStatus(phase: Capture['phase'], purpose: ClipPurpose) {
+  if (phase === 'opening') return dictationCopy.waiting
+  if (phase === 'recording') return dictationCopy.listening
+  return purpose === 'routine' ? dictationCopy.writingRequest : dictationCopy.writingNote
+}
 
 // Both Home controls share a single recording, including the permission prompt.
 const activeClip = createStore<{ capture?: Capture }>(() => ({}))
@@ -36,9 +44,8 @@ export function useDictation(exit?: AbortSignal) {
       const result = await dictateClip(clip, purpose, signal)
       if (!signal.aborted) receive(result)
     } catch {
-      if (!signal.aborted) status(recorded ? 'Couldn’t hear that clearly. Please try again.'
-        : purpose === 'routine' ? 'Microphone unavailable. You can type your request.'
-        : 'Microphone unavailable. You can still upload a note.')
+      if (!signal.aborted) status(recorded ? dictationCopy.unclear
+        : purpose === 'routine' ? dictationCopy.typeInstead : dictationCopy.uploadInstead)
     } finally {
       controller.abort()
     }
@@ -48,16 +55,17 @@ export function useDictation(exit?: AbortSignal) {
 
 export type HomeMic = ReturnType<typeof useDictation>
 
-export function SpeakButton({ mic, purpose, disabled, receive, status }: {
+export function SpeakButton({ mic, purpose, disabled, receive, status, t = originalText }: {
   mic: HomeMic
   purpose: ClipPurpose
   disabled?: boolean
   receive: (result: Dictation) => void
   status: (message: string) => void
+  t?: HomeText
 }) {
   const active = mic.capture?.purpose === purpose ? mic.capture : undefined
-  const label = active?.phase === 'opening' ? 'Cancel' : active?.phase === 'recording' ? 'Stop recording'
-    : active?.phase === 'sending' ? 'Writing…' : purpose === 'comfort' ? 'Speak a note' : 'Speak your request'
+  const label = t(active ? dictationCopy[active.phase]
+    : purpose === 'comfort' ? dictationCopy.speakNote : dictationCopy.speakRequest)
   const Icon = active?.phase === 'recording' ? Square : active?.phase === 'opening' ? X : Mic
   return (
     <button type="button" className="pill speak-clip" aria-label={label} title={label}

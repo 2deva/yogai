@@ -3,7 +3,18 @@ import { vision } from '../voice/sarvamClient'
 import { preferences, preferencesFromScan, savePreferences } from './guardrails'
 import type { DocumentLanguage } from './noteTypes'
 
-export const noteScan = createStore(() => ({ reading: false, status: '' }))
+export const noteCopy = {
+  tooLarge: 'Choose a file up to 8 MB.',
+  reading: 'Reading note…',
+  sample: 'Reading sample…',
+  unavailable: 'Note analysis unavailable. Preferences unchanged.',
+  unchanged: 'Preferences unchanged.',
+  none: 'No confirmed adjustments. Preferences unchanged.',
+}
+
+export const noteScan = createStore<{ reading: boolean; status: string; summary?: string }>(
+  () => ({ reading: false, status: '' }),
+)
 
 async function sampleNote() {
   const response = await fetch('/samples/hindi-physio-note.png')
@@ -17,22 +28,22 @@ async function sampleNote() {
 export async function readNote(file?: File) {
   if (noteScan.getState().reading) return
   if (file && file.size > 8 * 1024 * 1024) {
-    noteScan.setState({ status: 'Choose a file up to 8 MB.' })
+    noteScan.setState({ status: noteCopy.tooLarge, summary: undefined })
     return
   }
   // The voice selection says nothing about the language of an upload.
-  return scan(file ? 'Reading note…' : 'Reading sample…', async () =>
+  return scan(file ? noteCopy.reading : noteCopy.sample, async () =>
     vision(file ?? await sampleNote(), file ? 'unknown' : 'hi-IN'))
 }
 
 export async function readSpokenNote(text: string, language: DocumentLanguage | 'auto' = 'auto') {
   if (!text.trim()) return
-  return scan('Reading note…', () => vision(text.trim(), language))
+  return scan(noteCopy.reading, () => vision(text.trim(), language))
 }
 
 async function scan(status: string, read: () => ReturnType<typeof vision>) {
   if (noteScan.getState().reading) return
-  noteScan.setState({ reading: true, status })
+  noteScan.setState({ reading: true, status, summary: undefined })
   try {
     const result = await read()
     if (result.offline) throw Error('Vision unavailable')
@@ -43,10 +54,12 @@ async function scan(status: string, read: () => ReturnType<typeof vision>) {
     } else {
       const message = result.outcome && result.outcome !== 'restrictions' &&
         typeof result.summary === 'string' && result.summary.trim()
-      noteScan.setState({ status: (message || 'No confirmed adjustments.') + ' Preferences unchanged.' })
+      noteScan.setState(message
+        ? { summary: message, status: noteCopy.unchanged }
+        : { status: noteCopy.none })
     }
   } catch {
-    noteScan.setState({ status: 'Note analysis unavailable. Preferences unchanged.' })
+    noteScan.setState({ status: noteCopy.unavailable })
   } finally {
     noteScan.setState({ reading: false })
   }

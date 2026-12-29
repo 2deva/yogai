@@ -44,7 +44,7 @@ it.each(documentCodes)('routes auto-detected source text correctly for %s', asyn
   expect(url).toBe('https://api.sarvam.ai/translate')
   expect(init.method).toBe('POST')
   expect(init.headers).toMatchObject({ 'api-subscription-key': 'test-only' })
-  expect(timeout).toHaveBeenCalledWith(10000)
+  expect(timeout).toHaveBeenCalledWith(20000)
   expect(init.signal).toBeInstanceOf(AbortSignal)
   const core = Object.hasOwn(languages, target)
   expect(JSON.parse(String(init.body))).toEqual({
@@ -96,13 +96,50 @@ it.each([['pa-IN', 1000], ['ks-IN', 2000]] as const)(
 
 it('preserves the correct line for timeouts, errors or malformed replies', async () => {
   const fetcher = service()
+  const texts = ['A', 'B', 'C', 'D', 'E']
+  // One line per request keeps each failure tied to its own line.
   fetcher.mockRejectedValueOnce(new DOMException('Timeout', 'TimeoutError'))
     .mockResolvedValueOnce(new Response(null, { status: 503 }))
     .mockResolvedValueOnce(Response.json({ translated_text: ' ' }))
     .mockResolvedValueOnce(Response.json({ translated_text: 3 }))
-  const texts = ['A', 'B', 'C', 'D', 'E']
-  const response = await request({ texts, target_language_code: 'te-IN' })
-  expect(await response.json()).toMatchObject({ texts: ['A', 'B', 'C', 'D', 'Translated E'], fallback: true })
+  const separate = await request({ texts: texts.map(text => '# ' + text), target_language_code: 'te-IN' })
+  expect(await separate.json()).toMatchObject({
+    texts: ['# A', '# B', '# C', '# D', 'Translated # E'], fallback: true,
+  })
+
+  // Joined lines that come back without their separators are translated one by
+  // one, and only the lines that still fail stay original.
+  fetcher.mockReset()
+  fetcher.mockImplementation(async (_url: string, init: RequestInit) => {
+    const { input } = JSON.parse(String(init.body)) as { input: string }
+    if (input === 'A') return new Response(null, { status: 503 })
+    if (input.includes('\n#\n') && input.startsWith('A\n')) return Response.json({ translated_text: 'merged without separators' })
+    return Response.json({ translated_text: input.split('\n#\n').map(line => 'Translated ' + line).join('\n#\n') })
+  })
+  const joined = await request({ texts, target_language_code: 'te-IN' })
+  expect(await joined.json()).toMatchObject({
+    texts: ['A', 'Translated B', 'Translated C', 'Translated D', 'Translated E'], fallback: true,
+  })
+  expect(fetcher.mock.calls.map(([, init]) => JSON.parse(String(init.body)).input))
+    .toEqual(['A\n#\nB\n#\nC\n#\nD\n#\nE', 'A', 'B', 'C', 'D', 'E'])
+})
+
+it('translates a batch of lines in one request and retries a brief rate limit', async () => {
+  const fetcher = service()
+  fetcher.mockImplementation(async (_url: string, init: RequestInit) => {
+    const { input } = JSON.parse(String(init.body))
+    return Response.json({ translated_text: String(input).split('\n#\n').map(line => 'Translated ' + line).join('\n#\n') })
+  })
+  const texts = Array.from({ length: 16 }, (_, i) => 'Line ' + i)
+  const response = await request({ texts, target_language_code: 'ur-IN' })
+  expect(await response.json()).toMatchObject({ texts: texts.map(text => 'Translated ' + text), fallback: false })
+  expect(fetcher).toHaveBeenCalledOnce()
+
+  fetcher.mockClear()
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 429 }))
+  const retried = await request({ texts, target_language_code: 'hi-IN' })
+  expect(await retried.json()).toMatchObject({ texts: texts.map(text => 'Translated ' + text), fallback: false })
+  expect(fetcher).toHaveBeenCalledTimes(2)
 })
 
 it('rejects invalid requests before contacting the translator', async () => {
@@ -251,4 +288,33 @@ it('does not cache an incomplete, offline, cancelled or failed translation', asy
   const retry = translator()
   await translateRecap(result, 'desk', 'sa-IN', signal)
   expect(retry).toHaveBeenCalledOnce()
+})
+
+it.each(documentCodes.filter(code => code !== 'en-IN'))('sends unambiguous health-note wording to %s', async target => {
+  const fetcher = service()
+  const texts = ['Comfort note', 'Clear note', 'Comfort preferences only, not a medical assessment.']
+  const expected = [
+    'Note about pain or injury', 'Remove this note',
+    'These are only adjustments for pain or injury. This is not a medical assessment.',
+  ]
+  const batch = await request({ texts, source_language_code: 'en-IN', target_language_code: target })
+  expect((await batch.json()).texts).toEqual(expected.map((text, i) => i === 0 ? 'Translated ' + text : text))
+  const single = await request({ texts: [texts[0]], source_language_code: 'en-IN', target_language_code: target })
+  expect((await single.json()).texts).toEqual(['Translated ' + expected[0]])
+  expect(fetcher).toHaveBeenCalledTimes(2)
+})
+
+it('preserves the original English comfort wording when translating to English or falling back', async () => {
+  const fetcher = service()
+  const texts = ['Comfort note']
+  const same = await request({ texts, source_language_code: 'en-IN', target_language_code: 'en-IN' })
+  expect((await same.json()).texts).toEqual(texts)
+  fetcher.mockResolvedValue(new Response(null, { status: 503 }))
+  const failed = await request({ texts, source_language_code: 'en-IN', target_language_code: 'te-IN' })
+  expect(await failed.json()).toMatchObject({ texts, fallback: true })
+  fetcher.mockClear()
+  fetcher.mockImplementation(async (_url: string, init: RequestInit) =>
+    Response.json({ translated_text: JSON.parse(String(init.body)).input }))
+  await request({ texts, source_language_code: 'hi-IN', target_language_code: 'te-IN' })
+  expect(JSON.parse(String(fetcher.mock.calls[0][1].body)).input).toBe('Comfort note')
 })

@@ -87,15 +87,6 @@ em {
   height: 18px;
   stroke-width: 1.8;
 }
-.lang svg:last-of-type {
-  width: 15px;
-}
-.lang select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-}
 .primary {
   background: var(--terra);
   color: white;
@@ -147,7 +138,10 @@ h2 {
   font-size: var(--body);
 }
 nav.home-shell {
-  height: clamp(72px, 5.35vw, 108px);
+  position: relative;
+  height: auto;
+  gap: 10px;
+  min-height: clamp(72px, 5.35vw, 108px);
 }
 .home-shell .brand {
   min-height: 44px;
@@ -196,6 +190,139 @@ nav.home-shell {
 .home-shell h2 {
   margin-bottom: var(--gap);
   font-size: clamp(32px, 2.7vw, 62px);
+}
+
+.home-shell .actions {
+  min-width: 0;
+  padding-block: 5px;
+}
+.screen-picker {
+  flex: none;
+}
+.home-shell .screen-language {
+  background: var(--panel);
+  color: #3d5e44;
+  padding-inline: 1em;
+}
+.home-shell .screen-language svg:last-child {
+  width: 1em;
+}
+.screen-language[aria-expanded="true"] svg:last-child {
+  rotate: 180deg;
+}
+.home-shell .screen-language:is(:hover, [aria-expanded="true"]) {
+  background: #eef2e9;
+  border-color: #4f775b77;
+}
+.language-popover {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  top: calc(100% - 3px);
+  width: min(100%, 27em);
+  max-height: min(36em, 100dvh - 100% - 8px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 14px 40px #45260921;
+  padding: 1.2em .65em .65em;
+  overflow-wrap: anywhere;
+}
+.language-popover:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+.home-shell .language-popover h2 {
+  margin: 0;
+  padding-inline: .45em;
+  font-size: 1.55em;
+  letter-spacing: normal;
+  line-height: 1.35;
+}
+.language-popover p {
+  padding: .35em .75em .9em;
+  color: var(--muted);
+  line-height: 1.5;
+  font-size: var(--small);
+  border-bottom: 1px solid var(--line);
+}
+.language-popover [role="listbox"] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-top: .35em;
+  scroll-padding: .4em;
+}
+.language-popover [role="option"] {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--control);
+  padding: .5em .65em;
+  border-radius: .75em;
+  gap: .65em;
+  font-weight: 500;
+  text-align: start;
+}
+.language-popover [role="option"] small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: var(--small);
+}
+.language-popover [role="option"] svg {
+  margin-inline-start: auto;
+}
+.language-popover [role="option"]:hover {
+  background: var(--paper);
+}
+.language-popover [aria-selected="true"] {
+  color: #31543c;
+  background: #e7efdf;
+}
+.language-popover [role="option"]:focus-visible {
+  outline-offset: -3px;
+}
+.language-notice {
+  position: fixed;
+  z-index: 5;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 90vw;
+  padding: .85em 1.3em;
+  box-shadow: 0 5px 24px #45260921;
+  border: 1px solid var(--line);
+  border-radius: 1em;
+  color: var(--muted);
+  background: var(--panel);
+  font-size: var(--small);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .screen-language .translating {
+    animation: translate-spin 1.5s linear infinite;
+  }
+  @keyframes translate-spin {
+    to { rotate: 360deg; }
+  }
+}
+@media (max-width: 520px) {
+  .home-shell .screen-language {
+    padding: 0;
+    width: var(--control);
+  }
+  .screen-language bdi,
+  .screen-language svg:last-child {
+    display: none;
+  }
+  .home-shell .try-demo:not(:lang(en)) svg {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .home-shell .try-demo svg {
+    display: none;
+  }
 }
 
 /* Keep all of the copy in one column, clear of the portrait and mat. */
@@ -312,7 +439,8 @@ nav.home-shell {
   --center: clamp(33%, 880px, 64%);
   position: absolute;
   z-index: -1;
-  inset: 0 calc(-1 * var(--gutter)) 0 26%;
+  inset-block: 0;
+  inset-inline: 26% calc(-1 * var(--gutter));
   margin-block: auto;
   height: 100%;
   max-height: min(33vw, 790px);
@@ -413,7 +541,7 @@ nav.home-shell {
   }
   .hero-scene {
     --center: 64%;
-    left: 31%;
+    inset-inline-start: 31%;
     max-height: 45vw;
   }
   .sky-birds {
@@ -426,7 +554,7 @@ nav.home-shell {
 }
 @media (max-width: 560px), (max-width: 700px) and (min-height: 500px) {
   nav.home-shell {
-    height: clamp(60px, 8svh, 72px);
+    min-height: clamp(60px, 8svh, 72px);
   }
   .home-shell .brand {
     font-size: 21px;
@@ -492,7 +620,7 @@ nav.home-shell {
   .hero .voice-example {
     max-width: 100%;
     margin: 14px auto 0;
-    text-align: left;
+    text-align: start;
   }
   .hero .voice-example small {
     font-size: 12px;
@@ -500,7 +628,7 @@ nav.home-shell {
 }
 @media (min-width: 561px) and (max-height: 499px) {
   nav.home-shell {
-    height: 56px;
+    min-height: 56px;
   }
   .home-shell .brand {
     font-size: clamp(26px, 2vw, 32px);
@@ -513,6 +641,37 @@ nav.home-shell {
   .start-row .primary {
     min-height: 48px;
     font-size: 16px;
+  }
+}
+
+/* Keep the portrait opposite the text, including in right-to-left scripts. */
+.home-shell[dir="rtl"] :is(.hero-scene, .branch) {
+  scale: -1 1;
+}
+.home-shell:not(:lang(en)) :is(.hero, h2, .hero-kicker, .pose-group h3, .details strong, .custom-routine summary) {
+  letter-spacing: normal;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.home-shell:not(:lang(en)) .hero h1 {
+  font-size: clamp(32px, 5.15vw, 108px);
+  line-height: 1.35;
+  letter-spacing: normal;
+  text-wrap: balance;
+}
+.home-shell:not(:lang(en)) .hero h1 em,
+.home-shell:not(:lang(en)) .hero-intro p {
+  letter-spacing: normal;
+}
+.home-shell:not(:lang(en)) .hero .voice-example {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.home-shell:not(:lang(en)) .hero .voice-example svg {
+  grid-row: span 3;
+}
+@media (max-width: 560px), (max-width: 700px) and (min-height: 500px) {
+  .home-shell:not(:lang(en)) .hero h1 {
+    font-size: min(9.5vw, 54px);
   }
 }
 
@@ -575,7 +734,8 @@ nav.home-shell {
 }
 .note-languages bdi {
   display: inline-block;
-  padding: .6em .9em 0 0;
+  padding-top: .6em;
+  padding-inline-end: .9em;
   color: #50453d;
 }
 .note-languages[open] {
@@ -585,7 +745,8 @@ nav.home-shell {
   display: flex;
   align-items: center;
   gap: clamp(10px, .9vw, 22px);
-  margin-left: auto;
+  margin-inline-start: auto;
+  max-width: 53%;
   flex: none;
 }
 .home-shell .scan-note {
@@ -613,7 +774,7 @@ nav.home-shell {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
-  padding: 0 0 0 .9em;
+  padding-inline-start: .9em;
   border-radius: 24px;
   background: #dfe8d8;
   color: #354f3b;
@@ -644,7 +805,7 @@ nav.home-shell {
   align-items: center;
   gap: .4em;
   margin-top: .45em;
-  text-align: left;
+  text-align: start;
 }
 .recent {
   margin-top: var(--gap);
@@ -666,7 +827,7 @@ nav.home-shell {
   color: var(--sage);
 }
 :is(.custom-routine, .recent) summary svg:last-child {
-  margin-left: auto;
+  margin-inline-start: auto;
   width: .85em;
 }
 :is(.custom-routine, .recent)[open] summary svg:last-child {
@@ -808,7 +969,8 @@ nav.home-shell {
   .note-actions {
     grid-column: 2;
     flex-wrap: wrap;
-    margin-left: 0;
+    max-width: none;
+    margin-inline-start: 0;
   }
 }
 @media (max-width: 900px) {
@@ -895,7 +1057,7 @@ nav.home-shell {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  text-align: left;
+  text-align: start;
   overflow: hidden;
 }
 .flow {
@@ -936,14 +1098,14 @@ nav.home-shell {
   aspect-ratio: 145 / 170;
   overflow: visible;
   pointer-events: none;
-  right: 0;
+  inset-inline-end: 0;
   top: -8%;
   color: var(--color);
   opacity: .24;
   z-index: -1;
 }
 .tone1 .branch {
-  right: -2%;
+  inset-inline-end: -2%;
 }
 .flow h3 {
   margin: .5em 0 0;
@@ -978,12 +1140,14 @@ nav.home-shell {
   order: -1;
   flex-wrap: wrap;
 }
-.flow-posture {
+.flow .meta > span {
   display: inline-flex;
   align-items: center;
   gap: .45em;
+}
+.flow-posture {
   padding: .35em .8em;
-  margin-right: .6em;
+  margin-inline-end: .6em;
   color: var(--color);
   background: #fffdf7cc;
   font-weight: 600;
@@ -1027,7 +1191,7 @@ nav.home-shell {
   background: var(--paper);
 }
 .flow .strip > * + * {
-  margin-left: calc(-.24 * var(--thumb));
+  margin-inline-start: calc(-.24 * var(--thumb));
 }
 .strip b,
 .play,
@@ -1076,9 +1240,9 @@ nav.home-shell {
 .quick h2 small {
   display: inline-block;
   vertical-align: middle;
-  margin-left: .6em;
-  padding-left: 1em;
-  border-left: 1px solid #d6ccc1;
+  margin-inline-start: .6em;
+  padding-inline-start: 1em;
+  border-inline-start: 1px solid #d6ccc1;
   color: var(--muted);
   font: 400 var(--body) Inter, Arial, sans-serif;
   letter-spacing: normal;
@@ -1116,7 +1280,8 @@ nav.home-shell {
 .poster small {
   position: absolute;
   bottom: .7em;
-  left: .7em;
+  inset-inline-start: .7em;
+  max-width: calc(100% - 1.4em);
   border-radius: 20px;
   padding: .3em .6em;
   background: var(--panel);
@@ -1127,7 +1292,7 @@ nav.home-shell {
   position: absolute;
   flex: none;
   top: .7em;
-  right: .7em;
+  inset-inline-end: .7em;
   width: 2em;
   height: 2em;
   border: 1px solid var(--line);
@@ -1178,7 +1343,7 @@ nav.home-shell {
   .pose-arrow {
     font-size: 12px;
     top: .5em;
-    right: .5em;
+    inset-inline-end: .5em;
   }
   .details {
     padding: 11px;
@@ -1442,12 +1607,6 @@ nav.home-shell {
   .actions {
     gap: 6px;
   }
-  .lang svg {
-    width: 14px;
-  }
-  .lang svg:last-of-type {
-    width: 12px;
-  }
   .voice-example {
     font-size: 12px;
     max-width: 88vw;
@@ -1455,10 +1614,6 @@ nav.home-shell {
   h2 {
     font-size: 27px;
     margin-bottom: 15px;
-  }
-  .lang span {
-    font-size: 13px;
-    line-height: 1.6;
   }
   .stats {
     display: grid;
@@ -1493,9 +1648,6 @@ nav.home-shell {
   }
 }
 @media (max-width: 390px) {
-  .actions .lang svg:first-child {
-    display: none;
-  }
   .pill {
     padding: 0 8px;
   }
@@ -1560,6 +1712,31 @@ nav.home-shell {
 /* Voice coach bar */
 .voicebar {
   align-items: center;
+}
+.voice-meta {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.voice-language {
+  flex: none;
+  gap: 4px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: #655446;
+  background: #fffaf2;
+}
+.voice-language span {
+  color: var(--ink);
+  font-weight: 600;
+}
+.voice-language svg {
+  width: 14px;
+}
+.voicebar .voice-language {
+  height: 30px;
 }
 .voicebar .orb {
   display: flex;
@@ -1676,7 +1853,6 @@ nav.home-shell {
   box-shadow: 0 0 0 3px #c85a3214;
 }
 .studio .voicebar .mode-pill {
-  align-self: flex-start;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2086,10 +2262,15 @@ header:has(+ main .studio) nav {
   flex-direction: column;
   justify-content: safe center;
   gap: 3px;
-  overflow: auto;
   overflow-wrap: anywhere;
 }
-.voice-text > * {
+.voice-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow: auto;
+}
+.voice-copy > * {
   flex-shrink: 0;
 }
 .voice-bar--dialogue .voice-text {
@@ -2203,17 +2384,18 @@ header:has(+ main .studio) nav {
   .voice-bar--guided .coach-line:lang(ta) {
     font-size: clamp(22px, 1.75vw, 28px);
   }
-  .voice-bar--guided .voice-text {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0 14px;
-    align-content: safe center;
+  .voicebar .voice-text {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 14px;
+    align-items: center;
   }
-  .studio .voicebar .phase-pill {
-    align-self: center;
+  .voice-meta {
+    flex-direction: column;
   }
-  .voice-text .voice-example {
-    grid-column: 2;
+  .voice-copy {
+    min-width: 0;
+    max-height: inherit;
   }
   .controls button:not(.pill) {
     min-height: 38px;
@@ -2500,6 +2682,21 @@ header:has(+ main .studio) nav {
   .controls .pill {
     min-height: 40px;
   }
+  .cal .controls button {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 350px) {
+  .cal .controls .primary svg {
+    display: none;
+  }
+  .voice-language {
+    padding-inline: 5px;
+    gap: 2px;
+    font-size: 11px;
+  }
 }
 
 /* On short phones the comfort badge repeats the modification row below it.
@@ -2634,6 +2831,9 @@ header:has(+ main .studio) nav {
     min-height: 62px;
     max-height: 80px;
   }
+  .voicebar .voice-language {
+    height: 24px;
+  }
   .voice-text .coach-line {
     font-size: 20px;
   }
@@ -2662,6 +2862,7 @@ header:has(+ main .studio) nav {
   width: 16px;
   height: 16px;
 }
+.voice-language select,
 .recap-language select {
   position: absolute;
   inset: 0;

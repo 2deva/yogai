@@ -27,19 +27,87 @@ async function renderRoute(path: string, summary?: RecapSummary) {
   return renderToStaticMarkup(root.render.mock.calls[0][0])
 }
 
-it('renders the Home route with the trial, Vision and beginner cards, without the language selector', async () => {
+it('offers all 23 screen languages on Home independently of voice detection', async () => {
   const html = await renderRoute('/')
   expect(html).toContain('Try seated coaching')
   expect(html).not.toContain('Voice language')
   expect(html).not.toContain('Auto-detect')
   expect(html).not.toContain('Two beginner poses')
   expect(html).toContain('Stay seated. We’ll ask for camera and microphone access.')
-  expect(html.match(/<option /g)).toBeNull()
+  const header = html.split('</header>')[0]
+  expect(header).toContain('aria-label="Screen language: English"')
+  expect(header).toContain('aria-haspopup="listbox" aria-expanded="false"')
+  expect(header).toContain('id="screen-heading">Screen language</h2>')
+  expect(header).toContain('Translates this page · Your coach detects the language you speak.')
+  expect(header).toContain('Try demo')
+  expect(header).not.toContain('<select')
+  const list = header.split('role="listbox"')[1].split('</div>')[0]
+  expect(list.match(/role="option"/g)).toHaveLength(23)
+  expect(list.match(/aria-selected="true"/g)).toHaveLength(1)
+  for (const [code, name] of Object.entries(documentLanguages))
+    expect(list).toContain('<bdi lang="' + code + '">' + name + '</bdi>')
+  expect(html).toContain('<main class="home-shell" lang="en-IN" dir="ltr">')
   expect(html).toContain('aria-label="Comfort note"')
   expect(html.split('</button>')[0]).toContain('Powered by Sarvam AI')
   expect(html.replace('Powered by Sarvam AI', '')).not.toMatch(/Sarvam|Prism|Dictate|Mayura|Token Factory|Gemma|Saaras|Bulbul/i)
   expect(html).toContain('Desk &amp; Seated Calm')
   expect(html).toContain('Beginner Standing Surya')
+})
+
+it('keeps English visible during a cache miss for a previously selected screen language', async () => {
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => key === 'yogai-home-language' ? 'mai-IN' : null,
+  })
+  const html = await renderRoute('/')
+  expect(html).toContain('Translating this page…')
+  expect(html).toContain('Try seated coaching')
+  expect(html).toContain('aria-label="Screen language: English"')
+  expect(html).toContain('<main class="home-shell" lang="en-IN" dir="ltr">')
+})
+
+it.each(['hi-IN', 'ur-IN'] as const)('restores a complete %s Home before rendering, including header and catalog', async code => {
+  const data = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+  })
+  const { translateHome, saveHomeLanguage } = await import('../src/homeTranslation')
+  const { homeSources } = await import('../src/homeCopy')
+  const network = vi.fn(async (_url: string, init: RequestInit) => {
+    const { texts } = JSON.parse(String(init.body))
+    return Response.json({
+      target_language_code: code, fallback: false,
+      texts: texts.map((line: string) => '✓' + line),
+    })
+  })
+  vi.stubGlobal('fetch', network)
+  await translateHome(homeSources(code), code, new AbortController().signal)
+  saveHomeLanguage(code)
+  network.mockClear()
+  vi.resetModules()
+  const html = await renderRoute('/')
+  expect(network).not.toHaveBeenCalled()
+  expect(html).toContain('YOGAI<small aria-hidden="true">Powered by Sarvam AI</small>')
+  expect(html).toContain('✓Try demo')
+  expect(html).toContain('✓Find your <em>flow.</em>')
+  expect(html).toContain('✓Guided flows')
+  expect(html).toContain('✓Try seated coaching')
+  expect(html).toContain('✓Quick practice')
+  expect(html).toContain('✓Single poses')
+  expect(html).toContain('✓Screen language: ' + documentLanguages[code])
+  expect(html).not.toMatch(/Translating this page|Auto-detect|Voice language|<select/)
+  if (code === 'ur-IN') {
+    expect(html).toContain('<main class="home-shell" lang="ur-IN" dir="rtl">')
+    expect(html).toContain('✓Mountain')
+    expect(html).toContain('✓Desk &amp; Seated Calm')
+    expect(html).toContain('✓Try right at your laptop')
+    expect(html).toContain('Tadasana')
+    expect(html).not.toContain('✓Tadasana')
+  } else {
+    expect(html).toContain('<main class="home-shell" lang="hi-IN" dir="ltr">')
+    expect(html).toContain(flowCopy('desk', code).name)
+    expect(html.match(/<q lang="([^"]+)"/)?.[1]).toBe(code)
+  }
 })
 
 it.each(['/#session', '/?demo=1'])('renders a camera-free seated preview at %s with a silent arrival and both clips primed', async path => {
@@ -57,7 +125,7 @@ it.each(['/#session', '/?demo=1'])('renders a camera-free seated preview at %s w
   expect(html.match(/<video /g)).toHaveLength(2)
   expect(html).toContain('/poses/seated-namaste.mp4')
   expect(html).toContain('/poses/seated-side-stretch.mp4')
-  expect(html).toContain('aria-label="Voice language"')
+  expect(html.split('</header>')[0]).not.toContain('Voice language')
   expect(html).not.toContain('Powered by Sarvam AI')
   expect(html).toContain('Auto-detect')
   expect(html.match(/<option /g)).toHaveLength(12)
@@ -68,6 +136,11 @@ it('shows the full framing requirement during calibration', async () => {
   expect(html).toContain('Sit tall, with your back comfortably straight.')
   expect(html).toContain('Show your head and both shoulders, plus your elbows, hands or hips.')
   expect(html).toContain('Guided preview')
+  expect(html.split('</header>')[0]).not.toContain('Voice language')
+  const controls = html.slice(html.indexOf('class="controls"'))
+  expect(controls).toContain('Voice: <span lang="en">Auto-detect</span>')
+  expect(controls).toContain('aria-label="Voice language"')
+  expect(controls.match(/<option /g)).toHaveLength(Object.keys(languages).length)
 })
 
 it('keeps the timer, voice bar and practice controls available in preview', async () => {
@@ -81,6 +154,8 @@ it('keeps the timer, voice bar and practice controls available in preview', asyn
   expect(html).not.toContain('Enlarge instructor')
   const bar = html.slice(html.indexOf('class="caption voicebar'), html.indexOf('class="controls"'))
   expect(bar).toContain('aria-keyshortcuts="Space"')
+  expect(bar).toContain('Voice: <span lang="en">Auto-detect</span>')
+  expect(bar).toContain('aria-label="Voice language"')
   expect(bar).toContain('class="coach-line')
   for (const control of ['Pause', 'Easier', 'Flip side', 'Next pose', 'End session'])
     expect(html.slice(html.indexOf('class="controls"'))).toContain(control)
