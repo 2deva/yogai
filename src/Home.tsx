@@ -5,7 +5,7 @@ import { noteScan, readNote, readSpokenNote } from './engine/healthNote'
 import { dictationStatus, SpeakButton, useDictation } from './Dictation'
 import { CustomRoutine } from './CustomRoutine'
 import { documentLanguages, type DocumentLanguage } from './engine/noteTypes'
-import { hasVoiceCopy, homeCopy as copy, homeDuration, homeMinutes, homePoses, homeText, type HomeText } from './homeCopy'
+import { hasVoiceCopy, homeCopy as copy, protections, homeDuration, homeMinutes, homePoses, homeText, type HomeText } from './homeCopy'
 import { roundedMinutes } from './duration'
 import { homeDirection } from './homeTranslation'
 import { recentSessions } from './practiceHistory'
@@ -183,8 +183,14 @@ export function Home({ start, language = 'en-IN', voiceLanguage = 'unknown', exi
         <h2>{t(copy.guided)}</h2>
         <div className="flows">
           {flows.map(({ id, motif }) => {
-            const { ids: queue, estimatedSeconds } = practicePlan(id, saved.guardrails)
-            const { name, description } = homeFlowCopy(id, 'en-IN')
+            const { ids: queue, estimatedSeconds, swaps: adapted } = practicePlan(id, saved.guardrails)
+            const { name, description: original } = homeFlowCopy(id, 'en-IN')
+            // After a comfort swap the original description can name movements
+            // that were replaced. Describe the adjustment with reviewed copy.
+            const effects = adapted.length ? [...new Set(saved.guardrails
+              .filter(tag => Object.hasOwn(protections, tag))
+              .map(tag => protections[tag as keyof typeof protections].effect))] : []
+            const description = effects.length ? effects.join(' · ') : original
             const { Icon, tone } = artwork[motif]
             return (
               <button
